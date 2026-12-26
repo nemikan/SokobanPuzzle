@@ -49,7 +49,7 @@
    2,
    4
   ],
-  "hint": "Crates and plates. Solve the room to pass the gate south. The light panel in this room wants the colours in this order: gold, red, green, blue.",
+  "hint": "Crates and plates. Solve the room to pass the gate south.",
   "rows": [
    "################",
    "#p....#.###....#",
@@ -65,19 +65,17 @@
   "shortest_moves": 61,
   "pushes": 23,
   "chest": {
-   "type": "sequence",
+   "type": "count_match",
    "item": "pyre",
    "start": [
-    3,
-    0,
+    6,
     2,
-    1
+    1,
+    4
    ],
    "solution": [
-    3,
     0,
-    2,
-    1
+    2
    ]
   }
  },
@@ -239,35 +237,22 @@
   "shortest_moves": 34,
   "pushes": 6,
   "chest": {
-   "type": "rotate",
+   "type": "toggle_chain",
    "item": "pyre",
    "start": [
-    2,
-    2,
-    2,
-    3,
-    3,
     0,
     1,
+    0,
+    0,
     1,
-    3
+    0,
+    0,
+    1,
+    0
    ],
    "solution": [
     0,
-    0,
-    1,
-    1,
-    2,
-    2,
-    3,
-    4,
-    6,
-    6,
-    6,
-    7,
-    7,
-    7,
-    8
+    6
    ]
   }
  },

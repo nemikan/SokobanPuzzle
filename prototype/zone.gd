@@ -193,6 +193,11 @@ var bag_placed := {}
 var bp_open := false
 var bp_cursor := Vector2i(0, 0)
 var bp_sel := ""
+# mouse drag in the full backpack: the item held, its origin before the drag, the grabbed cell offset, and the cell under the mouse
+var drag_item := ""
+var drag_from := Vector2i.ZERO
+var drag_grab := Vector2i.ZERO
+var drag_target := Vector2i.ZERO
 var bp_layout := {}
 var floor_items := {}  # room id -> {Vector2i: item id}; dropped items wait here until walked over
 var gate2_open := false  # latched once the bag holds a shaft and a rope touching
@@ -975,6 +980,70 @@ func _bp_item_at(c: Vector2i) -> String:
 	return Backpack.item_at(bp_layout, c, BP_SHAPE)
 
 
+# Full backpack grid: its top-left corner on screen (matches _draw_backpack).
+func _bp_grid_origin() -> Vector2:
+	return ORIGIN + Vector2(120, 40) + Vector2(40, 60)
+
+
+func _bp_cell_at(mouse: Vector2) -> Vector2i:
+	var local := (mouse - _bp_grid_origin()) / BP_FULL_CELL
+	return Vector2i(floori(local.x), floori(local.y))
+
+
+func _input(event: InputEvent) -> void:
+	if not bp_open or not (event is InputEventMouse):
+		return
+	var cell := _bp_cell_at(event.position)
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			var hit := _bp_item_at(cell)
+			if hit != "":
+				drag_item = hit
+				drag_from = bp_layout[hit]["origin"]
+				drag_grab = cell - drag_from
+				drag_target = drag_from
+				bp_sel = hit
+				bp_cursor = cell
+				queue_redraw()
+		elif mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and drag_item != "":
+			_bp_end_drag(cell)
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+			var turn := _bp_item_at(cell)
+			if turn != "" and drag_item == "":
+				var l: Dictionary = bp_layout[turn]
+				var nr := (int(l["rot"]) + 1) % 4
+				if _bp_fits(turn, _bp_cells_for(turn, l["origin"], nr, bool(l.get("flip", false)))):
+					l["rot"] = nr
+					_show("Turned the %s." % ITEM_NAMES[turn])
+				else:
+					_show("It does not fit turned that way.")
+				queue_redraw()
+	elif event is InputEventMouseMotion and drag_item != "":
+		drag_target = cell - drag_grab
+		queue_redraw()
+
+
+# Lets go of a dragged item: it stays where it fits, or goes back where it was.
+func _bp_end_drag(cell: Vector2i) -> void:
+	var item := drag_item
+	var target := cell - drag_grab
+	drag_item = ""
+	var l: Dictionary = bp_layout[item]
+	var cells := _bp_cells_for(item, target, int(l["rot"]), bool(l.get("flip", false)))
+	if _bp_fits(item, cells):
+		l["origin"] = target
+		bp_cursor = target
+		_show("Placed the %s." % ITEM_NAMES[item])
+	else:
+		l["origin"] = drag_from
+		bp_cursor = drag_from
+		_show("No room for the %s there. It went back." % ITEM_NAMES[item])
+	bp_sel = ""
+	_bp_sync()
+	queue_redraw()
+
+
 func _bp_open() -> void:
 	if menu_open or bag_open:
 		return
@@ -1518,9 +1587,23 @@ func _draw_bp_items(origin: Vector2, cell: float, font: Font, full: bool) -> voi
 		for c in cells:
 			lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
 			hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+		var mine := {}
 		for c in cells:
-			var rr := Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)).grow(-3)
-			draw_rect(rr, ITEM_COL[item].darkened(0.25))
+			mine[c] = true
+		for c in cells:
+			# every cell is filled, and overlaps its neighbours by a pixel so the shape reads as one object
+			var cellrect := Rect2(origin + Vector2(c) * cell, Vector2(cell, cell))
+			draw_rect(cellrect.grow(1.0), ITEM_COL[item].darkened(0.25))
+			draw_rect(cellrect.grow(-2.0), ITEM_COL[item])
+			var edge: Color = ITEM_COL[item].darkened(0.5)
+			if not mine.has(c + Vector2i(0, -1)):
+				draw_line(cellrect.position, cellrect.position + Vector2(cell, 0), edge, 2.0)
+			if not mine.has(c + Vector2i(0, 1)):
+				draw_line(cellrect.position + Vector2(0, cell), cellrect.position + Vector2(cell, cell), edge, 2.0)
+			if not mine.has(c + Vector2i(-1, 0)):
+				draw_line(cellrect.position, cellrect.position + Vector2(0, cell), edge, 2.0)
+			if not mine.has(c + Vector2i(1, 0)):
+				draw_line(cellrect.position + Vector2(cell, 0), cellrect.position + Vector2(cell, cell), edge, 2.0)
 		var box := Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-5)
 		_draw_icon(item, box)
 		var count := int(inv.get(item, 0))
@@ -1532,6 +1615,17 @@ func _draw_bp_items(origin: Vector2, cell: float, font: Font, full: bool) -> voi
 				draw_rect(Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)).grow(-1), Color(1.0, 0.85, 0.3, 0.9), false, 3.0)
 		if item == bp_sel:
 			draw_rect(Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-1), Color.WHITE, false, 2.0)
+
+
+func _draw_bp_drag(origin: Vector2, cell: float) -> void:
+	if drag_item == "":
+		return
+	var l: Dictionary = bp_layout[drag_item]
+	var cells := _bp_cells_for(drag_item, drag_target, int(l["rot"]), bool(l.get("flip", false)))
+	var ok := _bp_fits(drag_item, cells)
+	var tint := Color(0.3, 1.0, 0.4, 0.45) if ok else Color(1.0, 0.25, 0.25, 0.45)
+	for c in cells:
+		draw_rect(Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)), tint)
 
 
 func _draw_workbench(font: Font) -> void:
@@ -1585,6 +1679,7 @@ func _draw_backpack(font: Font) -> void:
 	var bo := panel.position + Vector2(40, 60)
 	_draw_bp_grid(bo, BP_FULL_CELL)
 	_draw_bp_items(bo, BP_FULL_CELL, font, true)
+	_draw_bp_drag(bo, BP_FULL_CELL)
 	draw_rect(Rect2(bo + Vector2(bp_cursor) * BP_FULL_CELL, Vector2(BP_FULL_CELL, BP_FULL_CELL)), Color.WHITE, false, 2.0)
 
 	var py := panel.position.y + 60.0 + BP_H * BP_FULL_CELL + 24.0

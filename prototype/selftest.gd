@@ -425,6 +425,24 @@ func side_checks() -> void:
 	_check("the Log Gap chest gives a Pyre Crystal", int(z8.inv.get("pyre", 0)) == 1, "pyre %s" % z8.inv.get("pyre", 0))
 	z8.queue_free()
 
+	# mouse drag in the backpack: a drop on free cells moves the item, a drop on another item sends it back
+	var zb = ZONE.new()
+	root.add_child(zb)
+	zb.bp_layout = {"shaft": {"origin": Vector2i(0, 0), "rot": 0, "flip": false},
+		"head": {"origin": Vector2i(5, 5), "rot": 0, "flip": false}}
+	zb.inv = {"shaft": 1, "head": 1}
+	zb.drag_item = "shaft"
+	zb.drag_from = Vector2i(0, 0)
+	zb.drag_grab = Vector2i(0, 0)
+	zb._bp_end_drag(Vector2i(3, 3))
+	_check("a drag onto free cells moves the item", zb.bp_layout["shaft"]["origin"] == Vector2i(3, 3))
+	zb.drag_item = "shaft"
+	zb.drag_from = Vector2i(3, 3)
+	zb.drag_grab = Vector2i(0, 0)
+	zb._bp_end_drag(Vector2i(5, 5))
+	_check("a drag onto another item sends it back", zb.bp_layout["shaft"]["origin"] == Vector2i(3, 3))
+	zb.queue_free()
+
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.
 # Each check prints one line (ok or FAILED with the reason) after the routes.

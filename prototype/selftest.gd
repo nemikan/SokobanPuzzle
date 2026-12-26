@@ -1,78 +1,179 @@
 extends SceneTree
-## Headless check: plays each craft route through the real move code and reports whether the zone is won.
+## Headless check: plays each craft route through the real game code and reports whether the zone is won.
+## Crate rooms replay the solver's verified solutions from rooms.json. Everything else is walked with a
+## breadth-first planner over the current room, so mazes do not need hand-written paths.
 ## Run: Godot --headless --path . -s res://prototype/selftest.gd
 
 const ZONE := preload("res://prototype/zone.gd")
 
+const TRACE := false
+
 var ran := false
+var solutions := {}
+var failures: Array = []
 
 
-func rep(d: String, n: int) -> Array:
-	var a: Array = []
-	for i in n:
-		a.append(d)
-	return a
+func load_solutions() -> void:
+	var data = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/rooms.json"))
+	for id in data:
+		if data[id]["solution"] != null:
+			solutions[id] = data[id]["solution"]
 
 
-func join(parts: Array) -> Array:
-	var out: Array = []
-	for p in parts:
-		out.append_array(p)
-	return out
+func plan(z, goal: Vector2i) -> Array:
+	# breadth-first search over the current room; the goal may be a gap or an object's neighbour
+	var room: Dictionary = z.rooms[z.cur]
+	var start: Vector2i = z.pos
+	var prev := {start: null}
+	var queue: Array = [start]
+	while not queue.is_empty():
+		var p: Vector2i = queue.pop_front()
+		if p == goal:
+			var moves: Array = []
+			var c: Vector2i = goal
+			while prev[c] != null:
+				var pr: Dictionary = prev[c]
+				moves.push_front(pr["dir"])
+				c = pr["from"]
+			return moves
+		for d in ZONE.DIR_VEC:
+			var n: Vector2i = p + ZONE.DIR_VEC[d]
+			if prev.has(n):
+				continue
+			if n != goal:
+				if z._is_edge(n) or not z._floor(room, n) or room["boxes"].has(n):
+					continue
+			prev[n] = {"from": p, "dir": d}
+			queue.append(n)
+	return []
 
 
-func common_to_workshop() -> Array:
-	# r0: push crate onto plate, leave through the gate
-	var r0 := join([rep("E", 7), ["N"], rep("E", 5), ["S", "E"]])
-	# r1: push crate south onto plate, take the shaft, then the pyre crystal, leave south
-	var r1 := join([["N", "N", "E", "E", "S", "S", "N", "N"], rep("E", 8), ["I"], rep("S", 4), ["E", "I"], rep("W", 5), ["S", "S"]])
-	# r2: push both crates onto plates, take head and rope, leave east
-	var r2 := join([["W", "W", "S", "S", "S", "S", "N", "N", "N"], rep("E", 5), rep("S", 3), rep("W", 8), ["S", "I"], ["N"], rep("E", 11), ["S", "I"], ["N", "N", "E", "E"]])
-	return join([r0, r1, r2])
+func goto_cell(z, goal: Vector2i) -> bool:
+	if z.pos == goal:
+		return true
+	var moves := plan(z, goal)
+	if moves.is_empty():
+		failures.append("no path in %s from %s to %s" % [z.cur, z.pos, goal])
+		return false
+	for d in moves:
+		z._move(d)
+	return true
 
 
-func run_route(label: String, seq: Array) -> void:
+func object_cell(z, ch: String) -> Vector2i:
+	var tiles: Dictionary = z.rooms[z.cur]["tiles"]
+	for p in tiles:
+		if tiles[p] == ch:
+			return p
+	return Vector2i(-1, -1)
+
+
+func face(z, d: String) -> void:
+	z._move(d)
+
+
+func run_step(z, step: String) -> bool:
+	if step.begins_with("moves:"):
+		for d in step.substr(6):
+			z._move(d)
+		return true
+	if step.begins_with("solve:"):
+		var rid: String = step.substr(6)
+		for d in solutions[rid]:
+			z._move(d)
+		return true
+	if step.begins_with("goto:"):
+		var parts := step.substr(5).split(",")
+		return goto_cell(z, Vector2i(int(parts[0]), int(parts[1])))
+	if step.begins_with("gap:"):
+		var d: String = step.substr(4)
+		var before: String = z.cur
+		var goal: Vector2i = ZONE.GAP[d]
+		var moves := plan(z, goal)
+		if moves.is_empty():
+			failures.append("no path to gap %s in %s" % [d, z.cur])
+			return false
+		for m in moves:
+			z._move(m)
+		if z.cur == before and not z.won:
+			z._move(d)
+		if z.cur == before and not z.won:
+			failures.append("could not pass gap %s in %s (pos %s)" % [d, z.cur, z.pos])
+			return false
+		return true
+	if step.begins_with("obj:"):
+		var ch := step.substr(4)
+		var o := object_cell(z, ch)
+		if o.x < 0:
+			failures.append("no object %s in %s" % [ch, z.cur])
+			return false
+		var room: Dictionary = z.rooms[z.cur]
+		for d in ZONE.DIR_VEC:
+			var n: Vector2i = o + -ZONE.DIR_VEC[d]
+			if z._is_edge(n) or not z._floor(room, n) or room["boxes"].has(n):
+				continue
+			if z.pos != n and plan(z, n).is_empty():
+				continue
+			if not goto_cell(z, n):
+				return false
+			if TRACE:
+				print("    object %s at %s, standing at %s, pos now %s" % [ch, o, n, z.pos])
+			face(z, _dir_of(o - n))
+			return true
+		failures.append("cannot reach object %s in %s" % [ch, z.cur])
+		return false
+	if step.begins_with("face:"):
+		z._move(step.substr(5))
+		return true
+	if step == "I":
+		z._interact()
+		return true
+	if step.begins_with("C"):
+		z._craft(int(step.substr(1)))
+		z.menu_open = false
+		return true
+	if step.begins_with("T"):
+		var tool_names := {"T1": "hammer", "T2": "saw", "T3": "cutter"}
+		z._use_tool(tool_names[step])
+		return true
+	if step.begins_with("BAG:"):
+		# BAG:tool:rot:x,y
+		var parts := step.split(":")
+		var tool: String = parts[1]
+		var rot := int(parts[2])
+		var xy := parts[3].split(",")
+		z._bag_select(tool)
+		for i in rot:
+			z._bag_rotate()
+		z.bag_cursor = Vector2i(int(xy[0]), int(xy[1]))
+		z._bag_place()
+		return true
+	if step == "BAGCLOSE":
+		z.bag_open = false
+		return true
+	failures.append("unknown step %s" % step)
+	return false
+
+
+func _dir_of(v: Vector2i) -> String:
+	for d in ZONE.DIR_VEC:
+		if ZONE.DIR_VEC[d] == v:
+			return d
+	return "E"
+
+
+func run_route(label: String, steps: Array) -> void:
+	failures.clear()
 	var z = ZONE.new()
 	root.add_child(z)
-	for step in seq:
-		match step:
-			"I":
-				z._interact()
-			"T1":
-				z._use_tool("hammer")
-			"T2":
-				z._use_tool("saw")
-			"T3":
-				z._use_tool("cutter")
-			"C0":
-				z._craft(0)
-			"C1":
-				z._craft(1)
-			"C2":
-				z._craft(2)
-			"C3":
-				z._craft(3)
-			"BR":
-				z._bag_rotate()
-			"BP":
-				z._bag_place()
-			"BC":
-				z.bag_open = false
-			"BS:hammer":
-				z._bag_select("hammer")
-			"BS:saw":
-				z._bag_select("saw")
-			"BS:cutter":
-				z._bag_select("cutter")
-			"BCUR:0,0":
-				z.bag_cursor = Vector2i(0, 0)
-			"BCUR:2,0":
-				z.bag_cursor = Vector2i(2, 0)
-			"BCUR:3,1":
-				z.bag_cursor = Vector2i(3, 1)
-			_:
-				z._move(step)
-	print("%s: won=%s room=%s pos=%s inv=%s aug_saw=%s msg=%s" % [label, z.won, z.cur, z.pos, z.inv, z.aug_saw, z.message])
+	for step in steps:
+		var ok_step := run_step(z, step)
+		if TRACE:
+			print("  %s -> %s room=%s pos=%s msg=%s" % [step, ok_step, z.cur, z.pos, z.message])
+		if not ok_step:
+			break
+	var ok: bool = z.won and failures.is_empty()
+	print("%s: %s room=%s pos=%s inv=%s aug_saw=%s %s" % [label, "WON" if ok else "FAILED", z.cur, z.pos, z.inv, z.aug_saw, failures])
 	z.queue_free()
 
 
@@ -80,15 +181,16 @@ func _process(_delta: float) -> bool:
 	if ran:
 		return false
 	ran = true
-	# Hammer route: craft hammer at the bench, break the boulder, bag the hammer, exit east
-	var hammer := join([common_to_workshop(), rep("E", 7), ["N", "I", "C0", "W", "N", "N", "N", "N"], ["N"], rep("N", 6), ["T1", "N"], ["N", "N", "N"], rep("E", 5), ["N", "I", "BS:hammer", "BR", "BP", "BC", "S"], rep("E", 2), ["E"]])
+	load_solutions()
+	var common: Array = [
+		"solve:r0", "gap:E",
+		"goto:2,4", "solve:r1", "obj:c", "I", "obj:f", "I", "gap:S",
+		"solve:r2", "obj:h", "I", "obj:r", "I", "gap:E",
+	]
+	var hammer: Array = common + ["obj:W", "I", "C0", "gap:N", "goto:7,1", "face:N", "T1", "gap:N", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E"]
 	run_route("hammer", hammer)
-
-	# Cutter route: craft precision cutter (head + rope), go east through the thicket, bag it, exit east
-	var cutter := join([common_to_workshop(), rep("E", 7), ["N", "I", "C2"], rep("E", 6), ["E"], rep("E", 13), ["T3", "E"], rep("E", 11), ["N", "I", "BS:cutter", "BCUR:3,1", "BP", "BC", "S"], rep("E", 2), ["E"]])
+	var cutter: Array = common + ["obj:W", "I", "C2", "gap:E", "goto:14,4", "T3", "gap:E", "obj:B", "I", "BAG:cutter:0:3,1", "BAGCLOSE", "gap:E"]
 	run_route("cutter", cutter)
-
-	# Saw route: craft hand saw (shaft + rope), augment it with the pyre crystal, go south through the creek, bag it, exit east
-	var saw := join([common_to_workshop(), rep("E", 7), ["N", "I", "C1", "C3"], ["W"], rep("S", 4), rep("S", 6), ["T2", "S"], rep("S", 3), rep("E", 5), ["N", "I", "BS:saw", "BCUR:2,0", "BP", "BC", "S"], rep("E", 2), ["E"]])
+	var saw: Array = common + ["obj:W", "I", "C1", "C3", "gap:S", "goto:7,7", "T2", "gap:S", "obj:B", "I", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E"]
 	run_route("saw", saw)
 	return true

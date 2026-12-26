@@ -1,0 +1,178 @@
+{
+ "r0": {
+  "name": "Crate Hall",
+  "spawn": [
+   2,
+   4
+  ],
+  "hint": "Three crates, three plates. Push every crate onto a plate to open the gate to the east.",
+  "rows": [
+   "################",
+   "##.............#",
+   "#...#..#b.#....#",
+   "#...#.b.......##",
+   "#..p.#.........#",
+   "#.....b....p...#",
+   "#...p#.......#.#",
+   "##..#..........#",
+   "################"
+  ],
+  "solution": "NNNEEEEEESSSWSWWWNWSNNNNEESESSESEEEWWWWWWNWWSSEN",
+  "shortest_moves": 48,
+  "pushes": 17
+ },
+ "r1": {
+  "name": "Storeroom",
+  "spawn": [
+   2,
+   4
+  ],
+  "hint": "Crates and plates. Solve the room to unlock both chests.",
+  "rows": [
+   "################",
+   "#p....#.###....#",
+   "#.......#.b.##.#",
+   "#............#.#",
+   "#..c...........#",
+   "#....#.........#",
+   "#..#.#p..#.b.#.#",
+   "#.#.#.......f.##",
+   "################"
+  ],
+  "solution": "NEEEEEEENESSEEEENNNWWWSSSESWWWWNWSESWSEEEENNNENWWWWWWWWWWSWNN",
+  "shortest_moves": 61,
+  "pushes": 25
+ },
+ "r2": {
+  "name": "Switch Room",
+  "spawn": [
+   7,
+   1
+  ],
+  "hint": "Three crates, three plates again. Solving the room unlocks both chests.",
+  "rows": [
+   "################",
+   "#.###....#.....#",
+   "#.#..r#.......##",
+   "##...##b...bb..#",
+   "#.......p......#",
+   "#p.......h.....#",
+   "#........#..#..#",
+   "#.p.#.#........#",
+   "################"
+  ],
+  "solution": "SSSESWNNNEEEEESWWWEEEESWWWWNWNWSSSWWWWEEEEESWWWWWNWS",
+  "shortest_moves": 52,
+  "pushes": 26
+ },
+ "r3": {
+  "name": "Workshop",
+  "spawn": [
+   1,
+   4
+  ],
+  "hint": "A maze of corridors with the workbench in it. Stand next to the bench, face it, and press E to craft. Crafting is permanent.",
+  "rows": [
+   "################",
+   "#.....#.......##",
+   "##.##.#.###.#.##",
+   "#...#.#.#.....##",
+   "#.#.#.#.#.##...#",
+   "#.W...#.#...#.##",
+   "#.#####.###.#.##",
+   "#.......#.....##",
+   "################"
+  ],
+  "solution": null,
+  "shortest_moves": null,
+  "pushes": null
+ },
+ "r4": {
+  "name": "North Pass",
+  "spawn": [
+   7,
+   7
+  ],
+  "hint": "A maze. A boulder blocks the north exit. Stand next to it, face it, and press 1 for the Heavy Hammer.",
+  "rows": [
+   "################",
+   "#.#...........##",
+   "#.#.###.###.#.##",
+   "#.....#.#.....##",
+   "#.#.#.#.#####.##",
+   "#...#.#.....#.##",
+   "###.#######.#.##",
+   "#...........#.##",
+   "################"
+  ],
+  "solution": null,
+  "shortest_moves": null,
+  "pushes": null
+ },
+ "r5": {
+  "name": "East Thicket",
+  "spawn": [
+   1,
+   4
+  ],
+  "hint": "A maze. Vines cover the east exit. Face them and press 3 for the Precision Cutter, or 2 if the Hand Saw is fire-augmented.",
+  "rows": [
+   "################",
+   "#...#...#.....##",
+   "#.#...#.#.###.##",
+   "#...#.#...#...##",
+   "#.#########....#",
+   "#...........#.##",
+   "########.####.##",
+   "#.............##",
+   "################"
+  ],
+  "solution": null,
+  "shortest_moves": null,
+  "pushes": null
+ },
+ "r6": {
+  "name": "South Creek",
+  "spawn": [
+   7,
+   1
+  ],
+  "hint": "A maze. A fallen log blocks the south exit. Face it and press 2 for the Hand Saw.",
+  "rows": [
+   "################",
+   "#.#...........##",
+   "#.###.#######.##",
+   "#.#...#.......##",
+   "#...###.###.####",
+   "#...#.....#...##",
+   "#####.#.#.###.##",
+   "#.......#.....##",
+   "################"
+  ],
+  "solution": null,
+  "shortest_moves": null,
+  "pushes": null
+ },
+ "r7": {
+  "name": "Gatehouse",
+  "spawn": [
+   7,
+   4
+  ],
+  "hint": "All three routes meet here. Fit your crafted tool into its slot on the bag board (B) to open the door east.",
+  "rows": [
+   "################",
+   "#...#.........##",
+   "#.#.#.#######.##",
+   "#.#.#.......B.##",
+   "#.#.#.######...#",
+   "#...#.......#.##",
+   "#.########.##.##",
+   "#.............##",
+   "################"
+  ],
+  "solution": null,
+  "shortest_moves": null,
+  "pushes": null
+ }
+}

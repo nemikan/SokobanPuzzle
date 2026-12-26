@@ -1,6 +1,8 @@
 extends SceneTree
-## Renders the prototype in a real window and saves the game viewport to a PNG, then quits.
-## Run: Godot --path . -s res://prototype/shot.gd -- <output.png>
+## Renders one room of the prototype in a real window and saves the game viewport to a PNG, then quits.
+## Captures only the game's own viewport, never the desktop.
+## Run: Godot --path . -s res://prototype/shot.gd -- <room id> <output.png> [extra flags]
+## Extra flags: "bag" opens the bag board, "bp" opens the backpack (with sample items).
 
 const ZONE := preload("res://prototype/zone.gd")
 
@@ -11,15 +13,22 @@ var zone: Node2D = null
 func _process(_delta: float) -> bool:
 	frames += 1
 	if frames == 1:
+		var args := OS.get_cmdline_user_args()
 		zone = ZONE.new()
 		root.add_child(zone)
-		zone.inv = {"shaft": 1, "head": 1, "rope": 1, "pyre": 1}
-		zone._bp_open()
-	if frames == 10:
+		if args.size() >= 1:
+			zone.cur = args[0]
+			zone.pos = zone.ROOMS[zone.cur]["spawn"]
+		zone.inv = {"shaft": 1, "head": 1, "rope": 1, "pyre": 1, "hammer": 1}
+		if args.has("bag"):
+			zone.bag_open = true
+		if args.has("bp"):
+			zone._bp_open()
+	if frames == 12:
+		var args := OS.get_cmdline_user_args()
 		var out := "user://shot.png"
-		for arg in OS.get_cmdline_user_args():
-			if arg.ends_with(".png"):
-				out = arg
+		if args.size() >= 2:
+			out = args[1]
 		var img := root.get_texture().get_image()
 		img.save_png(out)
 		print("saved ", out)

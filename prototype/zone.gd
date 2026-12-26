@@ -1,9 +1,9 @@
 extends Node2D
-## First playable slice: one zone of 8 screens.
+## First playable slice: one zone of 8 screens (crate rooms, maze rooms and a bag gatehouse).
 ## Layer 1: crate puzzles. Layer 2: chests unlock items. Layer 3: tools clear obstacles.
 ## Layer 4: permanent workbench crafting and one elemental augment (Pyre Crystal on the Hand Saw).
-## Layer 5: a small bag board. Fit your crafted tool into its slot to open the final door.
-## Not yet: seed generation, dual perspectives, the other game modes, more augments and bag rules.
+## Layer 5: a bag board. Fit your crafted tool into its slot to open the final door.
+## Room layouts come from prototype/rooms.json (built and verified by prototype/tools/build_rooms.py).
 
 const TILE := 48
 const ORIGIN := Vector2(48, 88)
@@ -13,6 +13,8 @@ const STEP_DELAY := 0.12
 const UNDO_LIMIT := 400
 const BAG_W := 6
 const BAG_H := 3
+const BP_W := 6
+const BP_H := 4
 
 const DIR_VEC := {"N": Vector2i(0, -1), "S": Vector2i(0, 1), "W": Vector2i(-1, 0), "E": Vector2i(1, 0)}
 const DIR_ACTION := {"N": "move_up", "S": "move_down", "W": "move_left", "E": "move_right"}
@@ -36,136 +38,7 @@ const LINKS := [
 	["r7", "E", "", "", "k"],
 ]
 
-const ROOMS := {
-	"r0": {
-		"name": "Crate Hall",
-		"spawn": Vector2i(2, 4),
-		"hint": "Walk into a crate to push it. Push the crate onto the plate to open the gate to the east.",
-		"rows": [
-			"################",
-			"#..............#",
-			"#..............#",
-			"#..............#",
-			"#.@..b....p....#",
-			"#..............#",
-			"#..............#",
-			"#..............#",
-			"################",
-		],
-	},
-	"r1": {
-		"name": "Storeroom",
-		"spawn": Vector2i(1, 4),
-		"hint": "Push the crate south onto the plate. Solving the room unlocks both chests.",
-		"rows": [
-			"################",
-			"#..............#",
-			"#...........c..#",
-			"#..b...........#",
-			"#..............#",
-			"#..p...........#",
-			"#............f.#",
-			"#..............#",
-			"################",
-		],
-	},
-	"r2": {
-		"name": "Switch Room",
-		"spawn": Vector2i(7, 1),
-		"hint": "Two crates, two plates. Solve both to unlock both chests.",
-		"rows": [
-			"################",
-			"#..............#",
-			"#..............#",
-			"#....b....b....#",
-			"#..............#",
-			"#..............#",
-			"#....p....p....#",
-			"#.h..........r.#",
-			"################",
-		],
-	},
-	"r3": {
-		"name": "Workshop",
-		"spawn": Vector2i(1, 4),
-		"hint": "Stand next to the workbench, face it, and press E to craft. Crafting is permanent, so pick a path.",
-		"rows": [
-			"################",
-			"#..............#",
-			"#..............#",
-			"#.......W......#",
-			"#..............#",
-			"#..............#",
-			"#..............#",
-			"#..............#",
-			"################",
-		],
-	},
-	"r4": {
-		"name": "North Pass",
-		"spawn": Vector2i(7, 7),
-		"hint": "A boulder blocks the north exit. Stand next to it, face it, and press 1 for the Heavy Hammer.",
-		"rows": [
-			"################",
-			"#..............#",
-			"#...##...##....#",
-			"#..............#",
-			"#...##...##....#",
-			"#..............#",
-			"#..............#",
-			"#..............#",
-			"################",
-		],
-	},
-	"r5": {
-		"name": "East Thicket",
-		"spawn": Vector2i(1, 4),
-		"hint": "Vines cover the east exit. Face them and press 3 for the Precision Cutter, or press 2 if the Hand Saw is fire-augmented.",
-		"rows": [
-			"################",
-			"#..............#",
-			"#.....#........#",
-			"#..............#",
-			"#..............#",
-			"#.........#....#",
-			"#..............#",
-			"#..............#",
-			"################",
-		],
-	},
-	"r6": {
-		"name": "South Creek",
-		"spawn": Vector2i(7, 1),
-		"hint": "A fallen log blocks the south exit. Face it and press 2 for the Hand Saw.",
-		"rows": [
-			"################",
-			"#..............#",
-			"#..............#",
-			"#....##........#",
-			"#..............#",
-			"#.......###....#",
-			"#..............#",
-			"#..............#",
-			"################",
-		],
-	},
-	"r7": {
-		"name": "Gatehouse",
-		"spawn": Vector2i(7, 4),
-		"hint": "All three routes meet here. Fit your crafted tool into its slot on the bag board (B) to open the door east.",
-		"rows": [
-			"################",
-			"#..............#",
-			"#...........B..#",
-			"#....#...#.....#",
-			"#..............#",
-			"#....#...#.....#",
-			"#..............#",
-			"#..............#",
-			"################",
-		],
-	},
-}
+var ROOMS := {}
 
 const ITEM_NAMES := {
 	"shaft": "Wooden Shaft",
@@ -200,8 +73,6 @@ const BAG_TARGET := {
 }
 
 # Backpack: every item you hold gets a spot on a grid. Shapes are the items' footprints.
-const BP_W := 6
-const BP_H := 4
 const BP_SHAPE := {
 	"shaft": [Vector2i(0, 0), Vector2i(0, 1)],
 	"head": [Vector2i(0, 0)],
@@ -221,32 +92,48 @@ const ITEM_DESC := {
 	"cutter": "Precision Cutter. Snips vines.",
 }
 const ITEM_COL := {
-	"shaft": Color(0.6, 0.4, 0.2),
-	"head": Color(0.6, 0.62, 0.66),
-	"rope": Color(0.8, 0.7, 0.4),
-	"pyre": Color(0.95, 0.45, 0.2),
-	"hammer": Color(0.55, 0.56, 0.6),
-	"saw": Color(0.55, 0.36, 0.18),
-	"cutter": Color(0.25, 0.62, 0.3),
+	"shaft": Color(0.62, 0.42, 0.22),
+	"head": Color(0.66, 0.68, 0.74),
+	"rope": Color(0.84, 0.72, 0.42),
+	"pyre": Color(0.96, 0.46, 0.2),
+	"hammer": Color(0.5, 0.52, 0.58),
+	"saw": Color(0.56, 0.36, 0.18),
+	"cutter": Color(0.3, 0.64, 0.32),
 }
 
-const FLOOR_C := Color(0.87, 0.83, 0.74)
-const WALL_C := Color(0.27, 0.24, 0.26)
-const PLATE_C := Color(0.35, 0.55, 0.9)
-const GATE_C := Color(0.65, 0.35, 0.22)
-const BOULDER_C := Color(0.55, 0.56, 0.6)
-const VINE_C := Color(0.25, 0.62, 0.3)
-const LOG_C := Color(0.55, 0.36, 0.18)
-const BENCH_C := Color(0.45, 0.3, 0.15)
-const CHEST_C := Color(0.92, 0.76, 0.22)
-const EXIT_C := Color(0.95, 0.95, 0.5)
-const BOX_C := Color(0.76, 0.5, 0.26)
-const BOARD_C := Color(0.5, 0.4, 0.7)
-const PLAYER_C := Color(0.2, 0.45, 0.9)
-const TEXT_C := Color(0.95, 0.94, 0.9)
-const MUTED_C := Color(0.6, 0.6, 0.63)
-const GOOD_C := Color(0.5, 0.9, 0.55)
-const TOOL_COL := {"hammer": Color(0.55, 0.56, 0.6), "saw": Color(0.55, 0.36, 0.18), "cutter": Color(0.25, 0.62, 0.3)}
+# Palette: warm stone floors, cool blue-grey walls, gold accents (original colours for this game).
+const FLOOR_A := Color(0.80, 0.72, 0.56)
+const FLOOR_B := Color(0.76, 0.67, 0.51)
+const GROUT := Color(0.62, 0.53, 0.40)
+const SPECK := Color(0.68, 0.60, 0.46)
+const WALL_TOP := Color(0.46, 0.50, 0.62)
+const WALL_FACE := Color(0.30, 0.33, 0.42)
+const WALL_SHADE := Color(0.20, 0.22, 0.30)
+const OUTLINE := Color(0.10, 0.08, 0.12)
+const PLATE_C := Color(0.36, 0.62, 0.96)
+const GATE_C := Color(0.42, 0.34, 0.30)
+const BOULDER_C := Color(0.58, 0.58, 0.62)
+const VINE_C := Color(0.22, 0.58, 0.28)
+const VINE_D := Color(0.14, 0.40, 0.20)
+const LOG_C := Color(0.56, 0.36, 0.20)
+const LOG_D := Color(0.38, 0.23, 0.12)
+const BENCH_C := Color(0.52, 0.34, 0.18)
+const CHEST_C := Color(0.90, 0.70, 0.24)
+const CHEST_D := Color(0.56, 0.38, 0.12)
+const EXIT_C := Color(0.98, 0.94, 0.52)
+const BOX_C := Color(0.74, 0.48, 0.24)
+const BOX_D := Color(0.46, 0.28, 0.12)
+const BOARD_C := Color(0.44, 0.34, 0.66)
+const PLAYER_C := Color(0.22, 0.62, 0.36)
+const PLAYER_HAT := Color(0.16, 0.42, 0.24)
+const SKIN_C := Color(0.96, 0.82, 0.66)
+const HUD_BG := Color(0.10, 0.12, 0.30, 0.94)
+const HUD_EDGE := Color(0.92, 0.92, 1.0)
+const TEXT_C := Color(0.97, 0.96, 0.92)
+const MUTED_C := Color(0.66, 0.66, 0.74)
+const GOOD_C := Color(0.56, 0.94, 0.56)
+const WARN_C := Color(1.0, 0.86, 0.45)
+const TOOL_COL := {"hammer": Color(0.5, 0.52, 0.58), "saw": Color(0.56, 0.36, 0.18), "cutter": Color(0.3, 0.64, 0.32)}
 
 var rooms := {}
 var exits := {}
@@ -276,14 +163,31 @@ var cooldown := 0.0
 
 func _ready() -> void:
 	get_window().content_scale_size = Vector2i(1280, 720)
+	_load_rooms()
 	_check_layouts()
 	_setup_actions()
 	_build_links()
 	for id in ROOMS:
 		rooms[id] = _fresh_room(id)
 	pos = ROOMS[cur]["spawn"]
-	_show("Arrow keys or WASD to move. E to use things. Z undo. R resets the room.")
+	_show("Arrow keys or WASD to move. E to use things. I opens the backpack. Z undo. R resets the room.")
 	queue_redraw()
+
+
+func _load_rooms() -> void:
+	var data = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/rooms.json"))
+	if typeof(data) != TYPE_DICTIONARY:
+		push_error("prototype/rooms.json could not be read")
+		return
+	for id in data:
+		var d: Dictionary = data[id]
+		var s: Array = d["spawn"]
+		ROOMS[id] = {
+			"name": d["name"],
+			"spawn": Vector2i(int(s[0]), int(s[1])),
+			"hint": d["hint"],
+			"rows": d["rows"],
+		}
 
 
 func _check_layouts() -> void:
@@ -601,23 +505,7 @@ func _bag_rotate() -> void:
 
 
 func _bag_cells(tool: String, at: Vector2i) -> Array:
-	var pts: Array = []
-	for c in BAG_SHAPE[tool]:
-		pts.append(c)
-	for i in int(bag_rot.get(tool, 0)):
-		var np: Array = []
-		for v in pts:
-			np.append(Vector2i(-v.y, v.x))
-		pts = np
-	var mx := 999
-	var my := 999
-	for v in pts:
-		mx = mini(mx, v.x)
-		my = mini(my, v.y)
-	var out: Array = []
-	for v in pts:
-		out.append(Vector2i(v.x - mx, v.y - my) + at)
-	return out
+	return _shape_cells(BAG_SHAPE[tool], int(bag_rot.get(tool, 0)), at)
 
 
 func _bag_fits(tool: String, cells: Array) -> bool:
@@ -670,7 +558,7 @@ func _bag_solved() -> bool:
 	return owned > 0
 
 
-# ---------- backpack ----------
+# ---------- shared shape helpers ----------
 
 func _shape_cells(shape: Array, rot: int, at: Vector2i) -> Array:
 	var pts: Array = []
@@ -691,6 +579,8 @@ func _shape_cells(shape: Array, rot: int, at: Vector2i) -> Array:
 		out.append(Vector2i(v.x - mx, v.y - my) + at)
 	return out
 
+
+# ---------- backpack ----------
 
 func _bp_cells(item: String) -> Array:
 	var l: Dictionary = bp_layout[item]
@@ -813,142 +703,236 @@ func _reset_room() -> void:
 	_show("Room reset. Crafted tools, augments and collected items stay.")
 
 
-# ---------- drawing ----------
+# ---------- drawing: 16-bit style, all shapes are original ----------
+
+func _hash(p: Vector2i) -> int:
+	return ((p.x * 73856093) ^ (p.y * 19349663)) & 0x7fffffff
+
 
 func _label(font: Font, rect: Rect2, text: String, col: Color) -> void:
-	draw_string(font, Vector2(rect.position.x, rect.get_center().y + 4), text, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 11, col)
+	draw_string(font, Vector2(rect.position.x, rect.get_center().y + 4), text, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, 10, col)
+
+
+func _panel(rect: Rect2) -> void:
+	draw_rect(rect, HUD_BG)
+	draw_rect(rect, HUD_EDGE, false, 3.0)
+	draw_rect(rect.grow(-4), Color(0.3, 0.34, 0.6, 0.9), false, 1.0)
+
+
+func _floor_tile(rect: Rect2, p: Vector2i) -> void:
+	var h := _hash(p)
+	draw_rect(rect, FLOOR_A if (p.x + p.y) % 2 == 0 else FLOOR_B)
+	draw_rect(Rect2(rect.position, Vector2(TILE, 2)), Color(0.9, 0.84, 0.7, 0.35))
+	draw_rect(Rect2(rect.position + Vector2(0, TILE - 2), Vector2(TILE, 2)), Color(0.45, 0.38, 0.28, 0.35))
+	draw_rect(rect, GROUT, false, 1.0)
+	if h % 5 == 0:
+		draw_rect(Rect2(rect.position + Vector2(8 + h % 26, 10 + (h >> 4) % 24), Vector2(3, 3)), SPECK)
+
+
+func _wall_tile(rect: Rect2, p: Vector2i) -> void:
+	draw_rect(rect, WALL_FACE)
+	draw_rect(Rect2(rect.position, Vector2(TILE, 12)), WALL_TOP)
+	draw_rect(Rect2(rect.position + Vector2(0, TILE - 6), Vector2(TILE, 6)), WALL_SHADE)
+	var row_off := 0 if p.y % 2 == 0 else 12
+	draw_line(rect.position + Vector2(0, 24), rect.position + Vector2(TILE, 24), WALL_SHADE, 2.0)
+	draw_line(rect.position + Vector2(row_off + 12, 12), rect.position + Vector2(row_off + 12, 24), WALL_SHADE, 2.0)
+	draw_line(rect.position + Vector2(row_off + 36, 24), rect.position + Vector2(row_off + 36, TILE), WALL_SHADE, 2.0)
+	draw_rect(rect, OUTLINE, false, 1.0)
+
+
+func _draw_crate(rect: Rect2, on_plate: bool) -> void:
+	var r := rect.grow(-6)
+	draw_rect(r, BOX_D)
+	draw_rect(r.grow(-3), BOX_C)
+	for i in 3:
+		var y := r.position.y + 3 + (r.size.y - 6) * (i + 1) / 4.0
+		draw_line(Vector2(r.position.x + 3, y), Vector2(r.end.x - 3, y), BOX_D, 2.0)
+	for c in [r.position + Vector2(4, 4), Vector2(r.end.x - 4, r.position.y + 4), Vector2(r.position.x + 4, r.end.y - 4), r.end - Vector2(4, 4)]:
+		draw_circle(c, 2.0, BOX_D)
+	if on_plate:
+		draw_rect(r.grow(2), GOOD_C, false, 2.0)
+
+
+func _draw_player(c: Vector2) -> void:
+	# shadow, tunic, head, hat, eyes; outlined so it reads on busy floors
+	draw_circle(c + Vector2(0, 14), 10, Color(0, 0, 0, 0.25))
+	draw_rect(Rect2(c + Vector2(-10, -2), Vector2(20, 16)).grow(1), OUTLINE)
+	draw_rect(Rect2(c + Vector2(-9, -1), Vector2(18, 14)), PLAYER_C)
+	draw_circle(c + Vector2(0, -6), 10, OUTLINE)
+	draw_circle(c + Vector2(0, -6), 9, SKIN_C)
+	draw_rect(Rect2(c + Vector2(-10, -17), Vector2(20, 7)), PLAYER_HAT)
+	draw_rect(Rect2(c + Vector2(-12, -11), Vector2(24, 3)), PLAYER_HAT)
+	var eye := Vector2.ZERO
+	if facing == "N":
+		eye = Vector2(0, -4)
+	elif facing == "S":
+		eye = Vector2(0, 0)
+	elif facing == "W":
+		eye = Vector2(-3, -2)
+	else:
+		eye = Vector2(3, -2)
+	draw_circle(c + Vector2(-3, -6) + eye, 1.6, OUTLINE)
+	draw_circle(c + Vector2(3, -6) + eye, 1.6, OUTLINE)
 
 
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
-	draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.13, 0.12, 0.15))
+	draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.07, 0.06, 0.10))
+	if rooms.is_empty():
+		draw_string(font, Vector2(48, 60), "Missing prototype/rooms.json", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, WARN_C)
+		return
 	var r: Dictionary = rooms[cur]
 	var tiles: Dictionary = r["tiles"]
+	# room frame
+	draw_rect(Rect2(ORIGIN - Vector2(8, 8), Vector2(COLS * TILE + 16, ROWS * TILE + 16)), OUTLINE)
 
 	for p in tiles:
 		var t: String = tiles[p]
 		var rect := Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE))
 		if t == "#":
-			draw_rect(rect, WALL_C)
+			_wall_tile(rect, p)
 			continue
-		draw_rect(rect, FLOOR_C)
-		draw_rect(rect, Color(0.8, 0.76, 0.66), false, 1.0)
+		_floor_tile(rect, p)
 		match t:
 			"p":
-				draw_rect(rect.grow(-12), PLATE_C, false, 3.0)
+				draw_circle(rect.get_center(), 14, Color(0.2, 0.36, 0.7))
+				draw_circle(rect.get_center(), 11, PLATE_C)
+				draw_circle(rect.get_center(), 5, Color(0.7, 0.86, 1.0))
 			"g":
 				if not _solved(cur):
 					draw_rect(rect, GATE_C)
+					for i in 4:
+						draw_line(rect.position + Vector2(8 + i * 10, 4), rect.position + Vector2(8 + i * 10, TILE - 4), OUTLINE, 2.0)
 					_label(font, rect, "gate", TEXT_C)
 			"k":
 				if _bag_solved():
 					draw_rect(rect, EXIT_C)
 				else:
 					draw_rect(rect, GATE_C)
+					for i in 4:
+						draw_line(rect.position + Vector2(8 + i * 10, 4), rect.position + Vector2(8 + i * 10, TILE - 4), OUTLINE, 2.0)
 					_label(font, rect, "bag door", TEXT_C)
 			"o":
-				draw_circle(rect.get_center(), 18, BOULDER_C)
+				var c := rect.get_center()
+				draw_circle(c + Vector2(2, 3), 19, Color(0, 0, 0, 0.3))
+				draw_circle(c, 18, BOULDER_C)
+				draw_circle(c + Vector2(-5, -6), 6, Color(0.78, 0.78, 0.82))
+				draw_line(c + Vector2(-8, 4), c + Vector2(4, -2), OUTLINE, 2.0)
 				_label(font, rect, "boulder", TEXT_C)
 			"v":
-				draw_rect(rect.grow(-6), VINE_C)
+				var c2 := rect.get_center()
+				draw_circle(c2 + Vector2(-8, 4), 10, VINE_D)
+				draw_circle(c2 + Vector2(8, -4), 10, VINE_D)
+				draw_circle(c2, 11, VINE_C)
+				draw_circle(c2 + Vector2(-3, -4), 4, Color(0.4, 0.78, 0.4))
 				_label(font, rect, "vine", TEXT_C)
 			"l":
-				draw_rect(rect.grow(-4), LOG_C)
+				draw_rect(Rect2(rect.position + Vector2(4, 14), Vector2(TILE - 8, 20)), LOG_D)
+				draw_rect(Rect2(rect.position + Vector2(4, 12), Vector2(TILE - 8, 18)), LOG_C)
+				draw_circle(rect.position + Vector2(TILE - 8, 22), 7, Color(0.7, 0.5, 0.3))
+				draw_circle(rect.position + Vector2(TILE - 8, 22), 3, LOG_D)
 				_label(font, rect, "log", TEXT_C)
 			"W":
-				draw_rect(rect.grow(-4), BENCH_C)
+				draw_rect(rect.grow(-3), Color(0, 0, 0, 0.3))
+				draw_rect(Rect2(rect.position + Vector2(4, 8), Vector2(TILE - 8, TILE - 16)), BENCH_C)
+				draw_rect(Rect2(rect.position + Vector2(4, 8), Vector2(TILE - 8, 4)), Color(0.7, 0.5, 0.3))
+				draw_rect(Rect2(rect.position + Vector2(10, 14), Vector2(8, 8)), Color(0.6, 0.6, 0.66))
+				draw_rect(Rect2(rect.position + Vector2(26, 14), Vector2(8, 8)), Color(0.9, 0.7, 0.3))
 				_label(font, rect, "bench", TEXT_C)
 			"B":
 				draw_rect(rect.grow(-4), BOARD_C)
+				draw_rect(rect.grow(-4), HUD_EDGE, false, 2.0)
+				for i in 3:
+					draw_rect(Rect2(rect.position + Vector2(10 + i * 11, 14), Vector2(7, 7)), Color(0.8, 0.8, 1.0, 0.7))
 				_label(font, rect, "bag board", TEXT_C)
 			"x":
 				draw_rect(rect.grow(-6), EXIT_C)
 				_label(font, rect, "exit", Color(0.2, 0.2, 0.2))
 			"c", "h", "r", "f":
 				var key := "%s:%d:%d" % [cur, p.x, p.y]
-				var col: Color = MUTED_C if collected.has(key) else CHEST_C
-				draw_rect(rect.grow(-6), col)
-				_label(font, rect, CHEST_NAME[t], Color(0.2, 0.15, 0.05))
+				var opened: bool = collected.has(key)
+				var body: Color = Color(0.5, 0.5, 0.52) if opened else CHEST_C
+				draw_rect(Rect2(rect.position + Vector2(8, 14), Vector2(TILE - 16, TILE - 20)), CHEST_D)
+				draw_rect(Rect2(rect.position + Vector2(10, 16), Vector2(TILE - 20, TILE - 24)), body)
+				draw_rect(Rect2(rect.position + Vector2(10, 16), Vector2(TILE - 20, 6)), body.lightened(0.25))
+				draw_rect(Rect2(rect.position + Vector2(TILE / 2.0 - 3, 24), Vector2(6, 6)), HUD_EDGE)
+				_label(font, rect, CHEST_NAME[t], TEXT_C)
 
 	for p in r["boxes"]:
-		var rect := Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE)).grow(-7)
-		draw_rect(rect, BOX_C)
-		draw_rect(rect, Color(0.45, 0.28, 0.12), false, 3.0)
-		if tiles[p] == "p":
-			draw_rect(rect.grow(-5), GOOD_C, false, 3.0)
+		_draw_crate(Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE)), tiles[p] == "p")
 
-	var pc := ORIGIN + Vector2(pos) * TILE + Vector2(TILE, TILE) * 0.5
-	draw_circle(pc, 16, PLAYER_C)
-	draw_circle(pc + Vector2(DIR_VEC[facing]) * 12.0, 5.0, Color.WHITE)
+	_draw_player(ORIGIN + Vector2(pos) * TILE + Vector2(TILE, TILE) * 0.5)
 
 	# HUD
 	var hx := 840.0
 	draw_string(font, Vector2(48, 56), "Zone 1 · %s" % ROOMS[cur]["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, TEXT_C)
-	draw_string(font, Vector2(hx, 110), "Ingredients", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
-	var y := 140.0
+	_panel(Rect2(hx - 16, 84, 400, 290))
+	draw_string(font, Vector2(hx, 118), "Ingredients", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
+	var y := 146.0
 	for item in ["shaft", "head", "rope", "pyre"]:
 		draw_string(font, Vector2(hx, y), "%s  x%d" % [ITEM_NAMES[item], int(inv.get(item, 0))], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
 		y += 26.0
-	y += 16.0
-	draw_string(font, Vector2(hx, y), "Tools (face the obstacle, press key)", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
-	y += 30.0
+	y += 14.0
+	draw_string(font, Vector2(hx, y), "Tools (face the obstacle, press key)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
+	y += 28.0
 	for i in TOOLS.size():
 		var tool: String = TOOLS[i]
 		var have := int(inv.get(tool, 0)) > 0
 		var col: Color = TEXT_C if have else MUTED_C
 		draw_string(font, Vector2(hx, y), "%d  %s  %s" % [i + 1, ITEM_NAMES[tool], "ready" if have else "not crafted"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, col)
-		y += 26.0
+		y += 24.0
 	if aug_saw:
 		draw_string(font, Vector2(hx, y), "Hand Saw is fire-augmented (also burns vines)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOOD_C)
-		y += 24.0
-	y += 16.0
+		y += 22.0
 	if _solved(cur):
-		draw_string(font, Vector2(hx, y), "Crates solved", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C)
-	draw_string(font, Vector2(hx, 640), "Move: arrows / WASD", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-	draw_string(font, Vector2(hx, 662), "I backpack · E use · 1-3 tools · Z undo · R reset", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+		draw_string(font, Vector2(hx, 352), "Crates solved", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C)
+	_panel(Rect2(hx - 16, 600, 400, 92))
+	draw_string(font, Vector2(hx, 628), "Move: arrows / WASD", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+	draw_string(font, Vector2(hx, 650), "I backpack · E use · 1-3 tools", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+	draw_string(font, Vector2(hx, 672), "Z undo · R reset room", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 
 	draw_multiline_string(font, Vector2(48, 560), ROOMS[cur]["hint"], HORIZONTAL_ALIGNMENT_LEFT, 760.0, 18, -1, TEXT_C)
 	if message_time > 0.0:
-		draw_string(font, Vector2(48, 690), message, HORIZONTAL_ALIGNMENT_LEFT, 1180.0, 18, Color(1.0, 0.9, 0.5))
+		draw_multiline_string(font, Vector2(48, 676), message, HORIZONTAL_ALIGNMENT_LEFT, 760.0, 18, 2, WARN_C)
 
 	if menu_open:
-		var box := Rect2(ORIGIN + Vector2(120, 96), Vector2(528, 330))
-		draw_rect(box, Color(0.1, 0.09, 0.12, 0.96))
-		draw_rect(box, Color(0.6, 0.55, 0.4), false, 2.0)
-		var my := box.position.y + 36.0
-		draw_string(font, Vector2(box.position.x + 24, my), "Workbench: pick a recipe", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
-		for i in RECIPES.size():
-			my += 52.0
-			var rec: Dictionary = RECIPES[i]
-			draw_string(font, Vector2(box.position.x + 24, my), "%d  %s" % [i + 1, rec["line"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
-			draw_string(font, Vector2(box.position.x + 44, my + 20), rec["desc"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-		draw_string(font, Vector2(box.position.x + 24, box.end.y - 42), "Crafting is permanent. Every path still reaches the exit.", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-		draw_string(font, Vector2(box.position.x + 24, box.end.y - 20), "E or Esc to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-
+		_draw_workbench(font)
 	if bp_open:
 		_draw_backpack(font)
-
 	if bag_open:
 		_draw_bag(font)
-
 	if won:
-		draw_string(font, ORIGIN + Vector2(220, 260), "ZONE 1 COMPLETE", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, EXIT_C)
+		_panel(Rect2(ORIGIN + Vector2(170, 220), Vector2(430, 110)))
+		draw_string(font, ORIGIN + Vector2(200, 290), "ZONE 1 COMPLETE", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, EXIT_C)
+
+
+func _draw_workbench(font: Font) -> void:
+	var box := Rect2(ORIGIN + Vector2(120, 96), Vector2(528, 330))
+	_panel(box)
+	var my := box.position.y + 36.0
+	draw_string(font, Vector2(box.position.x + 24, my), "Workbench: pick a recipe", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
+	for i in RECIPES.size():
+		my += 52.0
+		var rec: Dictionary = RECIPES[i]
+		draw_string(font, Vector2(box.position.x + 24, my), "%d  %s" % [i + 1, rec["line"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
+		draw_string(font, Vector2(box.position.x + 44, my + 20), rec["desc"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+	draw_string(font, Vector2(box.position.x + 24, box.end.y - 42), "Crafting is permanent. Every path still reaches the exit.", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+	draw_string(font, Vector2(box.position.x + 24, box.end.y - 20), "E or Esc to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 
 
 func _draw_bag(font: Font) -> void:
 	var panel := Rect2(ORIGIN + Vector2(60, 36), Vector2(648, 360))
-	draw_rect(panel, Color(0.1, 0.09, 0.12, 0.97))
-	draw_rect(panel, Color(0.6, 0.55, 0.4), false, 2.0)
+	_panel(panel)
 	draw_string(font, panel.position + Vector2(20, 34), "Bag board: fit each crafted tool into its slot", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
 	var bo := panel.position + Vector2(60, 70)
 	for y in BAG_H:
 		for x in BAG_W:
 			var rr := Rect2(bo + Vector2(x, y) * 48.0, Vector2(48, 48))
-			draw_rect(rr, Color(0.22, 0.2, 0.24))
-			draw_rect(rr, Color(0.35, 0.32, 0.36), false, 1.0)
+			draw_rect(rr, Color(0.16, 0.14, 0.26))
+			draw_rect(rr, Color(0.36, 0.34, 0.56), false, 1.0)
 	for tool in TOOLS:
 		for c in BAG_TARGET[tool]:
-			draw_rect(Rect2(bo + Vector2(c) * 48.0, Vector2(48, 48)).grow(-8), Color(TOOL_COL[tool], 0.45), false, 2.0)
+			draw_rect(Rect2(bo + Vector2(c) * 48.0, Vector2(48, 48)).grow(-8), Color(TOOL_COL[tool], 0.5), false, 2.0)
 	for tool in bag_placed:
 		var col: Color = TOOL_COL[tool]
 		for c in bag_placed[tool]:
@@ -970,15 +954,14 @@ func _draw_bag(font: Font) -> void:
 
 func _draw_backpack(font: Font) -> void:
 	var panel := Rect2(ORIGIN + Vector2(120, 40), Vector2(528, 470))
-	draw_rect(panel, Color(0.1, 0.09, 0.12, 0.97))
-	draw_rect(panel, Color(0.6, 0.55, 0.4), false, 2.0)
+	_panel(panel)
 	draw_string(font, panel.position + Vector2(20, 34), "Backpack", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
 	var bo := panel.position + Vector2(40, 60)
 	for y in BP_H:
 		for x in BP_W:
 			var rr := Rect2(bo + Vector2(x, y) * 56.0, Vector2(56, 56))
-			draw_rect(rr, Color(0.22, 0.2, 0.24))
-			draw_rect(rr, Color(0.35, 0.32, 0.36), false, 1.0)
+			draw_rect(rr, Color(0.16, 0.14, 0.26))
+			draw_rect(rr, Color(0.36, 0.34, 0.56), false, 1.0)
 	for item in bp_layout.keys():
 		var col: Color = ITEM_COL[item]
 		for c in _bp_cells(item):

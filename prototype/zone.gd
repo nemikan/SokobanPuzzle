@@ -232,6 +232,7 @@ var bp_layout := {}
 var floor_items := {}  # room id -> {Vector2i: item id}; dropped items wait here until walked over
 var gate2_open := false  # latched once the bag holds a shaft and a rope touching
 var won := false
+var save_prompt := false  # the start prompt: continue the saved game or start a new one
 var message := ""
 var message_time := 0.0
 var cooldown := 0.0
@@ -267,6 +268,7 @@ func _ready() -> void:
 	for id in ROOMS:
 		rooms[id] = _fresh_room(id)
 	pos = ROOMS[cur]["spawn"]
+	save_prompt = SaveGame.start_prompt_needed()
 	queue_redraw()
 
 
@@ -328,6 +330,8 @@ func _setup_actions() -> void:
 		"pickup": [KEY_X],
 		"inventory": [KEY_I],
 		"inspect": [KEY_C],
+		"save_game": [KEY_F5],
+		"load_game": [KEY_F9],
 	}
 	for action in bindings:
 		if not InputMap.has_action(action):
@@ -654,6 +658,9 @@ func _show(text: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if save_prompt:
+		queue_redraw()
+		return
 	if pause_open:
 		_pause_input()
 		queue_redraw()
@@ -732,6 +739,10 @@ func _process(delta: float) -> void:
 		_undo()
 	if Input.is_action_just_pressed("reset"):
 		_reset_room()
+	if Input.is_action_just_pressed("save_game"):
+		SaveGame.manual_save(self)
+	if Input.is_action_just_pressed("load_game"):
+		SaveGame.manual_load(self)
 	if Input.is_action_just_pressed("interact"):
 		_interact()
 	for i in USE_TOOLS.size():
@@ -769,6 +780,7 @@ func _move(d: String) -> void:
 			pos = e["arrive"]
 			anim_t = 1.0
 			box_anim = {}
+			SaveGame.autosave(self)
 		return
 	if t == "T":
 		# the player pushes a two-cell log piece one step and takes the cell it leaves
@@ -1017,6 +1029,7 @@ func _craft(i: int) -> void:
 		aug_saw = true
 		menu_open = false
 		_show("Fire-augmented the Hand Saw. It now also burns vines. Augments are permanent too.")
+		SaveGame.autosave(self)
 		return
 	if int(inv.get(out, 0)) > 0:
 		_show("You already crafted the %s." % ITEM_NAMES[out])
@@ -1034,6 +1047,7 @@ func _craft(i: int) -> void:
 	inv[out] = 1
 	menu_open = false
 	_show("Crafted the %s. Crafting is permanent: its parts are used up." % ITEM_NAMES[out])
+	SaveGame.autosave(self)
 
 
 # Workbench: a two-part recipe also needs its two parts to touch in the bag. The craft rule itself
@@ -1308,6 +1322,10 @@ func _bp_cell_at(mouse: Vector2) -> Vector2i:
 
 
 func _input(event: InputEvent) -> void:
+	if save_prompt and event is InputEventKey and event.pressed and not event.echo:
+		SaveGame.prompt_key(self, event.keycode)
+		queue_redraw()
+		return
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		last_device = "pad"
 	elif event is InputEventKey and event.pressed:
@@ -1445,6 +1463,7 @@ const Backpack := preload("res://prototype/game/backpack.gd")
 const Tools := preload("res://prototype/game/tools.gd")
 const Describe := preload("res://prototype/game/describe.gd")
 const BackpackScreen := preload("res://prototype/game/backpack_screen.gd")
+const SaveGame := preload("res://prototype/game/save_game.gd")
 const ChestPanel := preload("res://prototype/game/chest_panel.gd")
 const CraftScreens := preload("res://prototype/game/craft_screens.gd")
 const Controls := preload("res://prototype/game/controls.gd")
@@ -1505,6 +1524,7 @@ func _chest_open(id: String) -> void:
 	inv[item] = int(inv.get(item, 0)) + 1
 	panel_open = false
 	_show("The chest opens. Found the %s." % ITEM_NAMES[item])
+	SaveGame.autosave(self)
 
 
 func _panel_input() -> void:
@@ -1935,6 +1955,8 @@ func _draw() -> void:
 	if won:
 		_panel(Rect2(ORIGIN + Vector2(170, 220), Vector2(430, 110)))
 		draw_string(font, ORIGIN + Vector2(200, 290), "ZONE 1 COMPLETE", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, EXIT_C)
+	if save_prompt:
+		SaveGame.draw_prompt(self, font)
 
 
 func _draw_bp_grid(origin: Vector2, cell: float) -> void:

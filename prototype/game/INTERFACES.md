@@ -56,6 +56,19 @@ Game side (zone.gd `_push_piece`): the piece is the `T` tile on each cell plus a
 The Log Gap is room r8 in `prototype/side_rooms.json` (linked from r5's south edge). Side areas live in that file, not rooms.json, so build_rooms.py does not overwrite them. The player can push a piece too (`_push_piece` in zone.gd, `push_piece` in the solver).
 Tests: `prototype/tools/test_log_piece.py` (solver) and `log_checks()` in `prototype/selftest.gd` (game, also covers r9).
 
+## Save and load (prototype/game/save_game.gd)
+One file owns saving. zone.gd calls it; a home screen can call it later.
+- Persistent state is the list `FIELDS` in save_game.gd. A new persistent zone variable goes there.
+- File: `user://saves/slot_N.json` (slot 0 is the game's save; slots 0 to 2 exist). The file holds `version`
+  (currently 1), `saved_at`, `room` (its name, for the start prompt) and `state`.
+- Values are tagged so Vector2i and dictionary keys survive JSON: `{"__v2i": [x, y]}` and `{"__dict": [[k, v], ...]}`.
+- Load checks the whole save before it changes anything. Missing, damaged, newer-version or wrong-shape saves are
+  refused and the game is left as it was. Older versions are converted in `_upgrade()`, one version at a time.
+- Calls: `write(z, slot)`, `load_slot(z, slot)`, `slot_info(slot)`, `delete_slot(slot)`; each returns "" on success
+  or a message for the player. `autosave(z)` runs on room entry, chest opened and craft. F5 saves, F9 loads.
+- Start: if slot 0 exists, the zone shows a prompt (C continues, N starts new). `prompt_on_start` turns this off.
+- Tests: the selftest sets `SaveGame.dir` to `user://test_saves`, so the player's own save is never touched.
+
 ## Room state a save must keep (Glue Pot)
 Everything that changes during play, kept in plain data per room (zone.gd `_fresh_room` builds it, `rooms[id]`
 holds it, and undo copies it):

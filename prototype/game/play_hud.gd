@@ -24,6 +24,34 @@ const WARN := Color(1.0, 0.86, 0.45)
 const CHIP_BG := Color(0.16, 0.14, 0.22)
 
 
+const LEADING := 1.5  # line spacing: lines sit 1.5 times the font size apart, so they never touch
+
+
+# Splits text into lines that fit the width. Used for the paragraphs on the play screen and by the selftest,
+# which checks every room hint against the dialogue box.
+static func wrap_lines(font: Font, text: String, width: float, size: int) -> Array:
+	var lines: Array = []
+	var line := ""
+	for word in text.split(" ", false):
+		var trial := word if line == "" else line + " " + word
+		if font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= width:
+			line = trial
+		else:
+			if line != "":
+				lines.append(line)
+			line = word
+	if line != "":
+		lines.append(line)
+	return lines
+
+
+# Draws wrapped text with line spacing; at most max_lines are drawn.
+static func paragraph(z, font: Font, pos: Vector2, text: String, width: float, size: int, color: Color, max_lines: int) -> void:
+	var lines := wrap_lines(font, text, width, size)
+	for i in mini(lines.size(), max_lines):
+		z.draw_string(font, pos + Vector2(0, i * size * LEADING), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+
 # Draws a nine-patch frame from a 12x12 texture with 3-texel margins.
 static func frame(z, rect: Rect2, tex: Texture2D, tint: Color = Color.WHITE) -> void:
 	var c := FRAME
@@ -72,12 +100,12 @@ static func _column(z, font: Font) -> void:
 	frame(z, card, z.ui_stone)
 	var focus := _focus(z)
 	if focus == "":
-		z.draw_multiline_string(font, card.position + Vector2(20, 40), "Nothing in the bag yet.", HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 40, 16, 2, MUTED)
+		paragraph(z, font, card.position + Vector2(20, 40), "Nothing in the bag yet.", card.size.x - 40, 16, MUTED, 2)
 		return
 	var d: Dictionary = Describe.entry("items", focus)
 	z.draw_texture_rect(z.item_tex.get(focus, z.placeholder_tex), Rect2(card.position + Vector2((card.size.x - 112) * 0.5, 16), Vector2(112, 112)), false)
-	z.draw_multiline_string(font, card.position + Vector2(20, 156), d.get("name", focus), HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 40, 16, 2, TEXT)
-	z.draw_multiline_string(font, card.position + Vector2(20, 200), d.get("line", ""), HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 40, 16, 4, TEXT)
+	paragraph(z, font, card.position + Vector2(20, 156), d.get("name", focus), card.size.x - 40, 16, TEXT, 2)
+	paragraph(z, font, card.position + Vector2(20, 200), d.get("line", ""), card.size.x - 40, 16, TEXT, 3)
 
 
 # The item the card shows: the one under the mouse, else the selected one, else the first item in the bag.
@@ -108,15 +136,15 @@ static func _bar(z, font: Font) -> void:
 		else:
 			z.draw_texture_rect(tex, r.grow(-8), false, Color(0.5, 0.5, 0.56, 0.45))
 		z.draw_string(font, r.position + Vector2(4, SLOT + 16), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD if have else MUTED)
-	# dialogue box: a message when there is one, else the room's hint
-	var dr := Rect2(540, BAR_Y + 16, COL_X - 556, 112)
+	# dialogue box: a message when there is one, else the room's hint; four lines at most
+	var dr := Rect2(540, BAR_Y + 8, COL_X - 556, 128)
 	frame(z, dr, z.ui_stone)
 	var line: String = z.ROOMS[z.cur]["hint"]
 	var col := TEXT
 	if z.message_time > 0.0 and z.message != "":
 		line = z.message
 		col = WARN
-	z.draw_multiline_string(font, dr.position + Vector2(20, 34), line, HORIZONTAL_ALIGNMENT_LEFT, dr.size.x - 40, 16, 4, col)
+	paragraph(z, font, dr.position + Vector2(20, 34), line, dr.size.x - 40, 16, col, 4)
 
 
 # Key prompts that appear only where they help: the thing the hero faces, if it can be used.

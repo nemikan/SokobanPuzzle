@@ -1572,11 +1572,9 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 		"B":
 			_spr("bagboard", rect, tint)
 		"a":
-			# a low arch: crates pass under it; the player never stands on it
+			# a low arch: crates pass under it; the player never stands on it. The arch itself is drawn over the crate
+			# (see _draw_arch), so its posts and lintel show even with a crate on it.
 			_spr(floor_name, rect, tint)
-			draw_arc(rect.get_center() + Vector2(0, rect.size.y * 0.25), rect.size.x * 0.36, PI, TAU, 16, Color(0.36, 0.30, 0.24), 3.0)
-			draw_line(rect.position + Vector2(rect.size.x * 0.14, rect.size.y * 0.75), rect.position + Vector2(rect.size.x * 0.14, rect.size.y * 0.92), Color(0.36, 0.30, 0.24), 3.0)
-			draw_line(rect.position + Vector2(rect.size.x * 0.86, rect.size.y * 0.75), rect.position + Vector2(rect.size.x * 0.86, rect.size.y * 0.92), Color(0.36, 0.30, 0.24), 3.0)
 		"d":
 			_spr("gate", rect, tint)
 		"x":
@@ -1609,6 +1607,27 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 	# shadow along the top of a floor cell that sits under a wall
 	if tiles.get(p + Vector2i(0, -1), ".") == "#" and t != "#":
 		draw_rect(Rect2(rect.position, Vector2(TILE, 10)), Color(0, 0, 0, 0.26))
+
+
+# A low arch: two stone posts down the sides and a lintel across the top. The middle stays open, so a crate under it shows.
+func _draw_arch(rect: Rect2) -> void:
+	var stone := Color(0.52, 0.49, 0.55)
+	var stone_l := Color(0.70, 0.67, 0.74)
+	var stone_d := Color(0.30, 0.28, 0.34)
+	var w := rect.size.x
+	var h := rect.size.y
+	var post := w * 0.22
+	for x in [rect.position.x, rect.end.x - post]:
+		var pr := Rect2(x, rect.position.y + h * 0.12, post, h * 0.88)
+		draw_rect(pr, stone)
+		draw_rect(Rect2(pr.position, Vector2(post, 4)), stone_l)
+		draw_rect(Rect2(pr.position + Vector2(0, pr.size.y - 4), Vector2(post, 4)), stone_d)
+	var lintel := Rect2(rect.position.x, rect.position.y, w, h * 0.22)
+	draw_rect(lintel, stone)
+	draw_rect(Rect2(lintel.position, Vector2(w, 4)), stone_l)
+	draw_rect(Rect2(lintel.position + Vector2(0, lintel.size.y - 4), Vector2(w, 4)), stone_d)
+	draw_rect(Rect2(rect.position.x + post, rect.position.y + h * 0.22, w - 2 * post, 3), stone_d)
+	draw_rect(rect, Color(0.12, 0.10, 0.14), false, 2.0)
 
 
 func _draw_motes(tint: Color) -> void:
@@ -1701,6 +1720,11 @@ func _draw() -> void:
 	if box_anim.size() > 0 and box_anim.get("sink", false):
 		var sink_at := Vector2(box_anim["from"]).lerp(Vector2(box_anim["to"]), _ease()) * TILE
 		_spr("crate", Rect2(ORIGIN + sink_at, Vector2(TILE, TILE)), Color(1, 1, 1, 1.0 - _ease()))
+
+	# low arches: stone posts and a lintel drawn over the crate, so the arch reads at a glance
+	for p in tiles:
+		if tiles[p] == "a":
+			_draw_arch(Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE)))
 
 	# player: idle, two walk frames, or two push frames while a crate moves
 	var col := 0

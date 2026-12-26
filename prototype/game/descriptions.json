@@ -19,7 +19,8 @@
 		"C": {"name": "Chest", "line": "A locked chest with an item inside.", "nudge": "Solve the panel on it to open it."},
 		"W": {"name": "Workbench", "line": "A bench for crafting tools from parts.", "nudge": "Stand next to it and press E."},
 		"B": {"name": "Bag board", "line": "A board that checks how your bag is packed.", "nudge": "Tools placed in the right slots open the door."},
-		"x": {"name": "Exit", "line": "The way out of this zone."}
+		"x": {"name": "Exit", "line": "The way out of this zone."},
+		"a": {"name": "Low arch", "line": "A stone arch too low to walk under.", "nudge": "A crate can be pushed beneath it."}
 	},
 	"boxes": {
 		"crate": {"name": "Crate", "line": "A wooden crate. Walk into it to push it.", "nudge": "Push crates onto plates or into pits."},

@@ -295,6 +295,7 @@ func _process(_delta: float) -> bool:
 	if OS.get_cmdline_user_args().has("backpack"):
 		backpack_checks()
 	log_checks()
+	side_checks()
 	return true
 
 
@@ -364,6 +365,65 @@ func log_checks() -> void:
 	z4._use_tool("magnet")
 	_check("the Magnet Glove pulls the metal crate toward the player", z4.rooms["r9"]["boxes"].has(Vector2i(11, 5)))
 	z4.queue_free()
+
+
+# Side area checks: the Pit Pull (r10) with the Magnet Glove, and each side chest's own puzzle.
+func side_checks() -> void:
+	var side: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json"))
+	var z = ZONE.new()
+	root.add_child(z)
+	z.cur = "r0"
+	z.pos = Vector2i(1, 4)
+	z._move("W")
+	_check("r0 west edge leads into the Pit Pull", z.cur == "r10" and z.pos == Vector2i(14, 4), "in %s at %s" % [z.cur, z.pos])
+	_check("the metal crate sits past the pit", z.rooms["r10"]["boxes"].get(Vector2i(6, 4), "") == "metal" and z.rooms["r10"]["tiles"][Vector2i(7, 4)] == "h")
+	for d in side["r10"]["solution"]:
+		z._move(d)
+	_check("the Pit Pull gate opens on the crate plate", z._solved("r10"))
+	goto_cell(z, Vector2i(8, 4))
+	z._move("W")  # faces the pit with the crate two cells away
+	z.inv["magnet"] = 1
+	z._use_tool("magnet")
+	_check("the Magnet Glove drops the crate into the pit", z.rooms["r10"]["tiles"][Vector2i(7, 4)] == "." and not z.rooms["r10"]["boxes"].has(Vector2i(6, 4)) and not z.rooms["r10"]["boxes"].has(Vector2i(7, 4)))
+	goto_cell(z, Vector2i(3, 4))
+	z._interact()
+	for i in side["r10"]["chest"]["solution"]:
+		z._panel_press(i)
+	_check("the Pit Pull chest gives a Coiled Rope", int(z.inv.get("rope", 0)) == 1, "rope %s" % z.inv.get("rope", 0))
+	z.queue_free()
+
+	# Metal Cache chest (r9): behind the repulsor gate, with its own sequence lock
+	var z9 = ZONE.new()
+	root.add_child(z9)
+	z9.cur = "r9"
+	z9.pos = Vector2i(14, 4)
+	z9.rooms["r9"] = z9._fresh_room("r9")
+	for d in side["r9"]["solution"]:
+		z9._move(d)
+	z9.inv["repulsor"] = 1
+	z9._use_tool("repulsor")
+	goto_cell(z9, Vector2i(3, 4))
+	z9._interact()
+	for i in side["r9"]["chest"]["solution"]:
+		z9._panel_press(i)
+	_check("the Metal Cache chest gives a Hardened Steel Head", int(z9.inv.get("head", 0)) == 1, "head %s" % z9.inv.get("head", 0))
+	z9.queue_free()
+
+	# Log Gap chest (r8): behind the log, with its own toggle-chain lock
+	var z8 = ZONE.new()
+	root.add_child(z8)
+	z8.cur = "r8"
+	z8.pos = Vector2i(7, 1)
+	z8.rooms["r8"] = z8._fresh_room("r8")
+	for d in side["r8"]["solution"]:
+		z8._move(d)
+	goto_cell(z8, Vector2i(11, 6))
+	z8._move("E")  # faces the chest at (12,6)
+	z8._interact()
+	for i in side["r8"]["chest"]["solution"]:
+		z8._panel_press(i)
+	_check("the Log Gap chest gives a Pyre Crystal", int(z8.inv.get("pyre", 0)) == 1, "pyre %s" % z8.inv.get("pyre", 0))
+	z8.queue_free()
 
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.

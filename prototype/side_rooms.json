@@ -25,25 +25,22 @@
    ]
   ],
   "chest": {
-   "type": "lights",
+   "type": "toggle_chain",
    "item": "pyre",
    "start": [
     0,
+    1,
     0,
+    1,
     0,
+    1,
     0,
-    0,
-    0,
-    0,
-    0,
-    1
+    1,
+    0
    ],
    "solution": [
-    1,
-    2,
-    3,
-    6,
-    8
+    0,
+    3
    ]
   },
   "solution": "SSSS"
@@ -68,28 +65,58 @@
   ],
   "pieces": [],
   "chest": {
-   "type": "lights",
-   "item": "pyre",
+   "type": "sequence",
+   "item": "head",
    "start": [
+    2,
     0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
+    3,
     1
    ],
    "solution": [
-    1,
     2,
+    0,
     3,
-    6,
-    8
+    1
    ]
   },
   "solution": "WWSWN",
   "needs": "repulsor"
+ },
+ "r10": {
+  "name": "Pit Pull",
+  "spawn": [
+   14,
+   4
+  ],
+  "hint": "A metal crate sits past a pit, out of reach. Open the gate with the crate on the south plate, then stand beside the pit and use the Magnet Glove: the crate drops into the pit and fills it.",
+  "needs": "magnet",
+  "rows": [
+   "################",
+   "##########.....#",
+   "##########.....#",
+   "##########.....#",
+   "#.C...mh.g.....#",
+   "##########.....#",
+   "##########.p.b.#",
+   "##########.....#",
+   "################"
+  ],
+  "pieces": [],
+  "chest": {
+   "type": "count_match",
+   "item": "rope",
+   "start": [
+    7,
+    3,
+    4,
+    6
+   ],
+   "solution": [
+    0,
+    1
+   ]
+  },
+  "solution": "SSWW"
  }
 }

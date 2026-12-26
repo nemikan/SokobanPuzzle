@@ -46,6 +46,7 @@ const LINKS := [
 	["r7", "E", "", "", "k"],
 	["r5", "S", "r8", "N", "."],  # side area: the Log Gap (a two-cell log across a pit gap)
 	["r4", "W", "r9", "E", "."],  # side area: the Metal Cache (metal crate on a side plate opens its gate)
+	["r0", "W", "r10", "E", "."],  # side area: Pit Pull (the Magnet Glove drops a metal crate into a pit)
 ]
 
 var ROOMS := {}
@@ -672,7 +673,8 @@ func _use_tool(tool: String) -> void:
 	var r: Dictionary = rooms[cur]
 	var t: String = r["tiles"].get(target, "#")
 	if tool in Tools.LODESTONE_TOOLS:
-		var free := func(p: Vector2i) -> bool: return _is_interior(p) and _floor(r, p) and not r["boxes"].has(p)
+		# a lodestone can drop a crate into a pit: the crate fills the pit, as a push does
+		var free := func(p: Vector2i) -> bool: return _is_interior(p) and (_floor(r, p) or r["tiles"].get(p, "#") == "h") and not r["boxes"].has(p)
 		var mv := Tools.lodestone_move(tool, pos, DIR_VEC[facing], r["boxes"], free)
 		if mv.is_empty():
 			_show("The %s finds no crate it can move there." % ITEM_NAMES[tool])
@@ -680,8 +682,12 @@ func _use_tool(tool: String) -> void:
 		_snapshot()
 		var kind: Variant = r["boxes"][mv["from"]]
 		r["boxes"].erase(mv["from"])
-		r["boxes"][mv["to"]] = kind
-		_show("The %s moves the crate." % ITEM_NAMES[tool] + (" Crates solved." if _solved(cur) else ""))
+		if r["tiles"].get(mv["to"], "#") == "h":
+			r["tiles"][mv["to"]] = "."
+			_show("The crate drops into the pit and fills it.")
+		else:
+			r["boxes"][mv["to"]] = kind
+			_show("The %s moves the crate." % ITEM_NAMES[tool] + (" Crates solved." if _solved(cur) else ""))
 		return
 	if _tool_works(tool, t):
 		_snapshot()

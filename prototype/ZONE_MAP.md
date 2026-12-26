@@ -25,8 +25,8 @@ The bag door ("k") opens when the bag board is solved.
 | Part | Count in the zone | Where |
 |---|---|---|
 | Wooden Shaft | 2 | r0 chest, r3 chest |
-| Hardened Steel Head | 1 | r2 chest |
-| Coiled Rope | 1 | r4 chest |
+| Hardened Steel Head | 2 | r2 chest, r9 Metal Cache (side area) |
+| Coiled Rope | 2 | r4 chest, r10 Pit Pull (side area) |
 | Pyre Crystal | 4 | r1, r5, r6, r7 chests (not limited in the design) |
 | Lodestone | 1 | second-door cache in r7 (shaft and rope touching in the bag) |
 
@@ -86,13 +86,16 @@ The side areas must not be needed for the ending; the paper check above is repea
 ## Side areas (optional, not needed for the ending)
 
 Hand-made rooms live in `side_rooms.json` and are linked in `LINKS` in zone.gd. The main route above never
-enters them.
+enters them. Each side area has its own chest puzzle, and each reward is a part no other chest gives.
 
-| Room | Name | Entered from | What it needs | Reward |
-|---|---|---|---|---|
-| r8 | Log Gap | r5 south edge | A two-cell log drops into a two-cell pit gap, then one crate goes onto the plate. The log is the only way, because one crate fills only one pit. | Chest: Pyre Crystal |
-| r9 | Metal Cache | r4 west edge | The Repulsor Badge pushes the metal crate onto the side plate, which opens the inner gate. Hand pushes do not move metal crates. | Chest: Pyre Crystal (reward still to decide) |
+| Room | Name | Entered from | What it needs | Chest puzzle | Reward |
+|---|---|---|---|---|---|
+| r8 | Log Gap | r5 south edge | The log drops into a two-cell pit gap (pushed by the player or a crate), then one crate goes onto the plate. | toggle chain | Pyre Crystal |
+| r9 | Metal Cache | r4 west edge | The Repulsor Badge pushes the metal crate onto the side plate, which opens the inner gate. | sequence (2, 0, 3, 1) | Hardened Steel Head |
+| r10 | Pit Pull | r0 west edge | The crate on the south plate opens the gate. Then the Magnet Glove pulls the metal crate into the one-cell pit, which fills it. | count match | Coiled Rope |
 
-The log piece can be pushed by the player or a crate, like any block (see INTERFACES.md). Side area two (Magnet Glove) is still to build.
+So a run with the Repulsor Badge gets the Metal Cache head, and a run with the Magnet Glove gets the Pit Pull rope. The
+lodestone is one part, so a run gets one of the two. The Hammer and the Cutter both need a head, so a run that opens
+the Metal Cache can have both. The side areas are not checked against the main route yet; that is the route check.
 
 Metal crates cannot be pushed by hand, by the player or a crate. Only the Magnet Glove and the Repulsor Badge move them (zone.gd `_move`, crate_solver.py treats 'm' as a solid cell).

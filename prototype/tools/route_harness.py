@@ -29,7 +29,7 @@ import sys
 from collections import deque
 
 PARTS = ("shaft", "head", "rope", "pyre", "lode", "resin")
-TOOLS = ("hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor", "oil")
+TOOLS = ("hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor", "oil", "glue")
 RECIPES = {
     "hammer": {"shaft": 1, "head": 1},
     "saw": {"shaft": 1, "rope": 1},
@@ -39,6 +39,7 @@ RECIPES = {
     "magnet": {"lode": 1},
     "repulsor": {"lode": 1},
     "oil": {"resin": 1},
+    "glue": {"resin": 1},
 }
 BAG_TOOLS = ("hammer", "saw", "cutter")
 # chest id -> (part, condition on the state)
@@ -51,7 +52,8 @@ CHEST_IDS = list(CHESTS)
 
 def obstacle_open(tools, aug):
     # the Oil Arch is a fourth way into the Gatehouse: oil the floor, shove the crate onto its plate
-    return ("hammer" in tools or "ladder" in tools or "repulsor" in tools or "oil" in tools) or \
+    # the Glue Gap (r12) is a fifth way: glue binds two crates into a bridge across its deep gap
+    return ("hammer" in tools or "ladder" in tools or "repulsor" in tools or "oil" in tools or "glue" in tools) or \
            ("cutter" in tools or "tether" in tools or ("saw" in tools and aug)) or \
            ("saw" in tools or "tether" in tools)
 

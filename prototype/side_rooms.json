@@ -141,5 +141,69 @@
   "pieces": [],
   "chest": {},
   "solution": null
+ },
+ "r12": {
+  "name": "Glue Gap",
+  "spawn": [
+   13,
+   7
+  ],
+  "hint": "A deep gap splits the chamber. Something sticky could bind two crates into a bridge.",
+  "rows": [
+   "#############.##",
+   "#.............##",
+   "#.............##",
+   "#############D##",
+   "#############D##",
+   "#............b##",
+   "#............b##",
+   "#.............##",
+   "#############.##"
+  ],
+  "pieces": [],
+  "chest": {},
+  "solution": null,
+  "glue": 1
+ },
+ "r13": {
+  "name": "Glue Cellar",
+  "spawn": [
+   14,
+   5
+  ],
+  "hint": "A chest sits past a gap of two deep cells. Two crates could be bound and pushed across.",
+  "rows": [
+   "################",
+   "################",
+   "################",
+   "################",
+   "################",
+   "#C...DD..bb....#",
+   "################",
+   "################",
+   "################"
+  ],
+  "pieces": [],
+  "chest": {
+   "type": "toggle_chain",
+   "item": "pyre",
+   "start": [
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0
+   ],
+   "solution": [
+    0,
+    3
+   ]
+  },
+  "solution": null,
+  "glue": 1
  }
 }

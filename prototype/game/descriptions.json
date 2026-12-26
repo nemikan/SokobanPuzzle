@@ -6,7 +6,7 @@
 		"g": {"name": "Gate", "line": "A barred gate.", "nudge": "It opens when this room's crate puzzle is solved."},
 		"d": {"name": "Sealed door", "line": "A door with no lock you can see. It will not open by force.", "nudge": "Something in your bag may open it."},
 		"k": {"name": "Bag door", "line": "A door that answers to your bag.", "nudge": "Arrange your tools in the bag board."},
-		"o": {"name": "Boulder", "line": "A heavy boulder blocks the way.", "nudge": "A tool that breaks stone may clear it."},
+		"o": {"name": "Boulder", "line": "A heavy boulder blocks the way.", "nudge": "Something heavy might break it. A tool that breaks stone may clear it too."},
 		"v": {"name": "Vine", "line": "A thick tangle of vine.", "nudge": "A tool that snips may clear it."},
 		"l": {"name": "Log", "line": "A fallen log across the way.", "nudge": "A tool that cuts wood may clear it."},
 		"T": {"name": "Log piece", "line": "Two cells of one log. It moves as a whole.", "nudge": "Push it along its length or across it."},

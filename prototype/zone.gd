@@ -13,8 +13,11 @@ const STEP_DELAY := 0.12
 const UNDO_LIMIT := 400
 const BAG_W := 6
 const BAG_H := 3
-const BP_W := 5
-const BP_H := 3
+# The backpack grid. One setting: change these two numbers to resize the bag.
+const BP_W := 10
+const BP_H := 10
+const BP_SIDE_CELL := 18.0  # square size in the always-on side panel
+const BP_FULL_CELL := 34.0  # square size in the full backpack view (I)
 
 const DIR_VEC := {"N": Vector2i(0, -1), "S": Vector2i(0, 1), "W": Vector2i(-1, 0), "E": Vector2i(1, 0)}
 const DIR_ACTION := {"N": "move_up", "S": "move_down", "W": "move_left", "E": "move_right"}
@@ -1268,11 +1271,11 @@ func _draw() -> void:
 	var hx := 840.0
 	draw_string(font, Vector2(48, 56), "Zone 1 · %s" % ROOMS[cur]["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, TEXT_C)
 	if not bp_open:
-		_panel(Rect2(hx - 16, 84, 400, 336))
+		_panel(Rect2(hx - 16, 84, 400, 392))
 		draw_string(font, Vector2(hx, 108), "Backpack · press I to organise", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
-		_draw_bp_grid(Vector2(hx, 122), 40.0)
-		_draw_bp_items(Vector2(hx, 122), 40.0, font, false)
-		var y := 306.0
+		_draw_bp_grid(Vector2(hx, 122), BP_SIDE_CELL)
+		_draw_bp_items(Vector2(hx, 122), BP_SIDE_CELL, font, false)
+		var y := 322.0
 		draw_string(font, Vector2(hx, y), "Tools (face the obstacle, press key)", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TEXT_C)
 		y += 26.0
 		for i in USE_TOOLS.size():
@@ -1286,9 +1289,9 @@ func _draw() -> void:
 		elif _saw_powered():
 			draw_string(font, Vector2(hx, y), "Hand Saw is fire-powered by a Pyre Crystal beside it", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOOD_C)
 		if DOOR2_CELL.has(cur) and not gate2_open:
-			draw_string(font, Vector2(hx, 478), "Second door: a Wooden Shaft touching a Coiled Rope in the bag opens it.", HORIZONTAL_ALIGNMENT_LEFT, 380, 13, MUTED_C)
+			draw_multiline_string(font, Vector2(hx, 500), "Second door: a Wooden Shaft touching a Coiled Rope in the bag opens it.", HORIZONTAL_ALIGNMENT_LEFT, 380.0, 13, 2, MUTED_C)
 		if _solved(cur):
-			draw_string(font, Vector2(hx, 462), "Crates solved", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C)
+			draw_string(font, Vector2(hx, 540), "Crates solved", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C)
 		_panel(Rect2(hx - 16, 600, 400, 92))
 		draw_string(font, Vector2(hx, 628), "Move: arrows / WASD", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 		draw_string(font, Vector2(hx, 650), "I backpack · E use · 1-3 tools", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
@@ -1390,15 +1393,15 @@ func _draw_bag(font: Font) -> void:
 
 
 func _draw_backpack(font: Font) -> void:
-	var panel := Rect2(ORIGIN + Vector2(120, 40), Vector2(528, 470))
+	var panel := Rect2(ORIGIN + Vector2(120, 40), Vector2(528, 580))
 	_panel(panel)
 	draw_string(font, panel.position + Vector2(20, 34), "Backpack", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
 	var bo := panel.position + Vector2(40, 60)
-	_draw_bp_grid(bo, 56.0)
-	_draw_bp_items(bo, 56.0, font, true)
-	draw_rect(Rect2(bo + Vector2(bp_cursor) * 56.0, Vector2(56, 56)), Color.WHITE, false, 2.0)
+	_draw_bp_grid(bo, BP_FULL_CELL)
+	_draw_bp_items(bo, BP_FULL_CELL, font, true)
+	draw_rect(Rect2(bo + Vector2(bp_cursor) * BP_FULL_CELL, Vector2(BP_FULL_CELL, BP_FULL_CELL)), Color.WHITE, false, 2.0)
 
-	var py := panel.position.y + 60.0 + BP_H * 56.0 + 24.0
+	var py := panel.position.y + 60.0 + BP_H * BP_FULL_CELL + 24.0
 	var text_w := panel.size.x - 40.0
 	var focus := bp_sel
 	if focus == "":

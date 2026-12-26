@@ -157,22 +157,22 @@
   "name": "Gatehouse",
   "spawn": [
    7,
-   4
+   3
   ],
   "hint": "All three routes meet here. Solve the crate to unlock the bag board (B). Fit your crafted tool into its slot to open the door east.",
   "rows": [
    "################",
-   "#...#...b....p##",
-   "#.#.#.#######.##",
-   "#.#.#.......B.##",
+   "#...#.........##",
+   "#B#.#.#######p##",
+   "#.#.#.........##",
    "#.#.#.######...#",
-   "#...#.......#.##",
+   "#...#.......#b##",
    "#.########.##.##",
    "#.............##",
    "################"
   ],
-  "solution": "NWWNNEEEEEEE",
-  "shortest_moves": 12,
-  "pushes": 5
+  "solution": "WWSSEEEEESSEEENNNN",
+  "shortest_moves": 18,
+  "pushes": 3
  }
 }

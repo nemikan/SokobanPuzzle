@@ -959,9 +959,11 @@ func _draw() -> void:
 		draw_string(font, Vector2(hx, 650), "I backpack · E use · 1-3 tools", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 		draw_string(font, Vector2(hx, 672), "Z undo · R reset room", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 
-	draw_multiline_string(font, Vector2(48, 560), ROOMS[cur]["hint"], HORIZONTAL_ALIGNMENT_LEFT, 760.0, 18, -1, TEXT_C)
-	if message_time > 0.0:
-		draw_multiline_string(font, Vector2(48, 676), message, HORIZONTAL_ALIGNMENT_LEFT, 760.0, 18, 2, WARN_C)
+	# hint and message sit under the backpack overlay, so they are hidden while it is open
+	if not bp_open:
+		draw_multiline_string(font, Vector2(48, 560), ROOMS[cur]["hint"], HORIZONTAL_ALIGNMENT_LEFT, 760.0, 18, -1, TEXT_C)
+		if message_time > 0.0:
+			draw_multiline_string(font, Vector2(48, 676), message, HORIZONTAL_ALIGNMENT_LEFT, 760.0, 18, 2, WARN_C)
 
 	if menu_open:
 		_draw_workbench(font)

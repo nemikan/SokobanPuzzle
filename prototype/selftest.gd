@@ -195,19 +195,19 @@ func _process(_delta: float) -> bool:
 	var hammer: Array = common + [
 		"obj:W", "I", "C0", "gap:N",
 		"solve:r4", "obj:f", "I", "goto:7,1", "face:N", "T1", "gap:N",
-		"goto:7,4", "solve:r7", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
+		"goto:7,3", "solve:r7", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("hammer", hammer)
 	var cutter: Array = common + [
 		"obj:W", "I", "C2", "gap:E",
 		"solve:r5", "obj:e", "I", "goto:14,4", "face:E", "T3", "gap:E",
-		"goto:7,4", "solve:r7", "obj:B", "I", "BAG:cutter:0:3,1", "BAGCLOSE", "gap:E",
+		"goto:7,3", "solve:r7", "obj:B", "I", "BAG:cutter:0:3,1", "BAGCLOSE", "gap:E",
 	]
 	run_route("cutter", cutter)
 	var saw: Array = common + [
 		"obj:W", "I", "C1", "C3", "gap:S",
 		"solve:r6", "obj:f", "I", "goto:7,7", "face:S", "T2", "gap:S",
-		"goto:7,4", "solve:r7", "obj:B", "I", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
+		"goto:7,3", "solve:r7", "obj:B", "I", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("saw", saw)
 
@@ -216,7 +216,7 @@ func _process(_delta: float) -> bool:
 	var hammer_saw: Array = common + [
 		"obj:W", "I", "C0", "C1", "gap:N",
 		"solve:r4", "obj:f", "I", "goto:7,1", "face:N", "T1", "gap:N",
-		"goto:7,4", "solve:r7", "obj:B", "I", "BAG:hammer:1:0,0", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
+		"goto:7,3", "solve:r7", "obj:B", "I", "BAG:hammer:1:0,0", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("hammer+saw", hammer_saw)
 	# Cutter + Saw: needs the East Thicket rope before crafting, because the Cutter and Saw together take both ropes.
@@ -224,7 +224,7 @@ func _process(_delta: float) -> bool:
 		"gap:E", "solve:r5", "obj:e", "I", "gap:W",
 		"obj:W", "I", "C2", "C1", "gap:E",
 		"goto:14,4", "face:E", "T3", "gap:E",
-		"goto:7,4", "solve:r7", "obj:B", "I", "BAG:cutter:0:3,1", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
+		"goto:7,3", "solve:r7", "obj:B", "I", "BAG:cutter:0:3,1", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("cutter+saw", cutter_saw)
 	# Hammer + Cutter: both need the one Heavy Head, so only one can be crafted.

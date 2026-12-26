@@ -72,7 +72,7 @@ MAZE_ROOMS = {
            "hint": "A maze. Solve the crate for a Coiled Rope. Vines cover the east exit: face them and press 3, or 2 if the Hand Saw is fire-augmented."},
     "r6": {"name": "South Creek", "spawn": (7, 1), "gaps": "NSW", "special": [], "chests": ["f"],
            "hint": "A maze. Solve the crate for a Pyre Crystal. A fallen log blocks the south exit: face it and press 2 for the Hand Saw."},
-    "r7": {"name": "Gatehouse", "spawn": (7, 4), "gaps": "SWNE", "special": ["B"], "chests": [],
+    "r7": {"name": "Gatehouse", "spawn": (7, 3), "gaps": "SWNE", "special": ["B"], "chests": [],
            "hint": "All three routes meet here. Solve the crate to unlock the bag board (B). Fit your crafted tool into its slot to open the door east."},
 }
 
@@ -207,6 +207,8 @@ def main():
         rows = build_maze(mrng, list(spec["gaps"]))
         gap_cells = arrive_cells(spec["gaps"])
         rows, solution, steps = place_crate_puzzle(rows, spec["spawn"], gap_cells, rng, min_steps=6)
+        if rows[spec["spawn"][1]][spec["spawn"][0]] != ".":
+            raise RuntimeError(f"{rid}: spawn {spec['spawn']} is not open floor")
         objects = spec["chests"] + spec["special"]
         if objects:
             rows = place_objects(rows, spec["spawn"], objects, gap_cells, rng, must_keep_solution=True)

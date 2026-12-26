@@ -532,6 +532,9 @@ def player_frame(direction, step, pushing):
         elif direction == "E":
             p.fill(9, 4, 2, 2, EYE)
             p.set(9, 4, (255, 255, 255, 255))
+    # scarf drawn after the head so it shows at the neck
+    p.fill(5, 8, 6, 2, SCARF)
+    p.fill(5, 8, 6, 1, mix((224, 121, 42, 255), (255, 255, 255, 255), 0.25))
     p.outline(OUTLINE)
     return p
 

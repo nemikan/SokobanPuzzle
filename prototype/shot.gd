@@ -56,6 +56,8 @@ func _process(_delta: float) -> bool:
 				"hammer": {"origin": Vector2i(0, 3), "rot": 0, "flip": false},
 				"lodestone": {"origin": Vector2i(3, 4), "rot": 0, "flip": false},
 			}
+		if args.has("pause"):
+			zone.pause_open = true
 		if args.has("menu"):
 			zone.menu_open = true
 		if args.has("panel"):

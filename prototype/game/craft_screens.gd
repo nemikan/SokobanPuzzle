@@ -10,14 +10,58 @@ const GOLD := Color(0.93, 0.77, 0.38)
 const GOOD := Color(0.56, 0.94, 0.56)
 const SLOT_BG := Color(0.12, 0.10, 0.18)
 
-const WORK_BOX := Rect2(212, 24, 600, 608)  # nine recipes need the height
+const WORK_BOX := Rect2(212, 24, 600, 620)  # ten recipes need the height
 const BAG_BOX := Rect2(152, 40, 720, 500)
-const WORK_KEYS := [["1-9", "Craft"], ["E", "Close"]]
+const WORK_KEYS := [["E", "Craft"], ["Esc", "Close"], ["1-9", "Shortcut"]]
 const BAG_KEYS := [["1-3", "Pick tool"], ["F", "Rotate"], ["E", "Place"], ["X", "Take back"], ["Esc", "Close"]]
 
 
 static func _dim(z) -> void:
 	z.draw_rect(Rect2(0, 0, 1024, 576), Color(0.04, 0.03, 0.07, 0.6))
+
+
+const READY := Color(0.96, 0.94, 0.90)
+const MISSING := Color(0.46, 0.44, 0.52)
+const RULED := Color(0.62, 0.42, 0.44)
+const ROW_X := 200.0  # every description starts at this x, measured from the row's left edge
+# one short line per recipe (about 20 characters, so it never wraps): the name is on the line above it
+const SHORT := {
+	"hammer": "breaks boulders", "saw": "cuts logs", "cutter": "snips vines", "augment": "burns vines too",
+	"tether": "hooks over gaps", "ladder": "climbs boulders", "magnet": "pulls crates in", "repulsor": "pushes crates away",
+	"oil": "crates slide", "glue": "joins two crates",
+}
+
+
+# ready (bright), missing a part (dim), ruled out by an earlier permanent choice (red-grey), or already made.
+static func recipe_state(z, i: int) -> Dictionary:
+	var rec: Dictionary = z.RECIPES[i]
+	var out: String = rec["out"]
+	if rec.get("augment", false):
+		if z.aug_saw:
+			return {"state": "done", "why": "Already applied."}
+	elif int(z.inv.get(out, 0)) >= 1:
+		return {"state": "done", "why": "Already made."}
+	for other in z.RECIPES:
+		# exclusive pairs: two recipes that each take one and the same part (lodestone, resin, coiled rope)
+		if other["out"] != out and rec["ins"].size() == 1 and other["ins"].size() == 1 and other["ins"][0] == rec["ins"][0] and not other.get("augment", false):
+			if int(z.inv.get(other["out"], 0)) >= 1:
+				return {"state": "ruled", "why": "Ruled out by %s" % z.ITEM_NAMES[other["out"]].split(" ")[-1]}
+	for ing in rec["ins"]:
+		if int(z.inv.get(ing, 0)) < 1:
+			return {"state": "missing", "why": "Needs a %s." % z.ITEM_NAMES[ing]}
+	return {"state": "ready", "why": ""}
+
+
+# true when a part this craft would use up is also needed by a recipe that is still open
+static func uses_shared_part(z, i: int) -> bool:
+	var rec: Dictionary = z.RECIPES[i]
+	for j in z.RECIPES.size():
+		if j == i or recipe_state(z, j)["state"] == "done" or recipe_state(z, j)["state"] == "ruled":
+			continue
+		for ing in rec["ins"]:
+			if z.RECIPES[j]["ins"].has(ing):
+				return true
+	return false
 
 
 static func workbench(z, font: Font) -> void:
@@ -26,23 +70,52 @@ static func workbench(z, font: Font) -> void:
 	var x := WORK_BOX.position.x + 24.0
 	var w := WORK_BOX.size.x - 48.0
 	z.draw_string(font, Vector2(x, WORK_BOX.position.y + 40), "Workbench", HORIZONTAL_ALIGNMENT_LEFT, w, 24, GOLD)
-	var y := WORK_BOX.position.y + 60.0
+	var y := WORK_BOX.position.y + 56.0
 	for i in z.RECIPES.size():
 		var rec: Dictionary = z.RECIPES[i]
+		var st := recipe_state(z, i)
 		var row := Rect2(x, y, w, 52)
 		z.draw_rect(row, Color(0.12, 0.10, 0.18))
-		z.draw_string(font, row.position + Vector2(8, 34), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
-		var cx := row.position.x + 30.0
+		if i == z.menu_cursor:
+			z.draw_rect(row.grow(2), Color.WHITE, false, 2.0)
+		var dim := 1.0 if st["state"] == "ready" else 0.5
+		z.draw_string(font, row.position + Vector2(8, 31), str((i + 1) % 10), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+		var cx := row.position.x + 34.0
 		for ing in rec["ins"]:
-			z.draw_texture_rect(z.item_tex.get(ing, z.placeholder_tex), Rect2(cx, y + 10, 32, 32), false)
+			z.draw_texture_rect(z.item_tex.get(ing, z.placeholder_tex), Rect2(cx, y + 8, 32, 32), false, Color(1, 1, 1, dim))
 			cx += 36.0
-		z.draw_string(font, Vector2(cx + 2, y + 34), "=", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED)
+		z.draw_string(font, Vector2(cx + 2, y + 31), "=", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED)
 		cx += 22.0
-		z.draw_texture_rect(z.item_tex.get(rec["out"], z.placeholder_tex), Rect2(cx, y + 10, 32, 32), false)
-		cx += 42.0
-		PlayHud.paragraph(z, font, Vector2(cx, y + 14), rec["desc"], row.end.x - cx - 6, 16, TEXT, 2)
-		y += 58.0
-	PlayHud.key_bar(z, font, WORK_KEYS, 648.0)
+		z.draw_texture_rect(z.item_tex.get(rec["out"], z.placeholder_tex), Rect2(cx, y + 8, 32, 32), false, Color(1, 1, 1, dim))
+		# two lines in every row, at the same x: the name, then the short description (or why it is not ready)
+		var colour := READY if st["state"] == "ready" else (RULED if st["state"] == "ruled" else MISSING)
+		var name_s: String = z.ITEM_NAMES[rec["out"]] if not rec.get("augment", false) else "Hand Saw (fire)"
+		var second: String = SHORT["augment" if rec.get("augment", false) else rec["out"]]
+		if st["state"] != "ready":
+			second = st["why"]
+		if z.craft_confirm == i:
+			second = "E again: uses a shared part"
+			colour = GOLD
+		var tx := row.position.x + ROW_X
+		z.draw_string(font, Vector2(tx, y + 20), name_s, HORIZONTAL_ALIGNMENT_LEFT, row.end.x - tx - 6.0, 16, GOLD if st["state"] == "ready" else MUTED)
+		z.draw_string(font, Vector2(tx, y + 42), second, HORIZONTAL_ALIGNMENT_LEFT, row.end.x - tx - 6.0, 16, colour)
+		y += 56.0
+	PlayHud.key_bar(z, font, WORK_KEYS, 656.0)
+
+
+# the three tools this board takes, each with its icon and number; the selected one is framed
+static func _tool_list(z, font: Font, at: Vector2) -> void:
+	z.draw_string(font, at + Vector2(0, -16), "Tools", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED)
+	for k in z.TOOLS.size():
+		var tool: String = z.TOOLS[k]
+		var r := Rect2(at + Vector2(0, k * 84.0), Vector2(230, 76))
+		z.draw_rect(r, Color(0.12, 0.10, 0.18))
+		if tool == z.bag_sel:
+			z.draw_rect(r.grow(2), GOLD, false, 3.0)
+		z.draw_texture_rect(z.item_tex.get(tool, z.placeholder_tex), Rect2(r.position + Vector2(8, 16), Vector2(40, 40)), false)
+		z.draw_string(font, r.position + Vector2(58, 22), str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+		PlayHud.paragraph(z, font, r.position + Vector2(84, 22), z.ITEM_NAMES[tool], 140, 16, READY if tool == z.bag_sel else MUTED, 2)
+		z.draw_string(font, r.position + Vector2(58, 68), "placed" if z.bag_placed.has(tool) else "not placed", HORIZONTAL_ALIGNMENT_LEFT, 170, 16, MUTED)
 
 
 static func bag(z, font: Font) -> void:
@@ -51,8 +124,11 @@ static func bag(z, font: Font) -> void:
 	var x := BAG_BOX.position.x + 28.0
 	var w := BAG_BOX.size.x - 56.0
 	z.draw_string(font, Vector2(x, BAG_BOX.position.y + 44), "Bag Board", HORIZONTAL_ALIGNMENT_LEFT, w, 24, GOLD)
-	var cell := 76.0
-	var bo := Vector2(x + 16, BAG_BOX.position.y + 80)
+	var cell := 66.0
+	# the board is centred in the space left of the tool list
+	var room := BAG_BOX.size.x - 56.0 - 230.0
+	var bo := Vector2(x + (room - z.BAG_W * cell) * 0.5, BAG_BOX.position.y + 80)
+	_tool_list(z, font, Vector2(BAG_BOX.end.x - 28 - 230, BAG_BOX.position.y + 80))
 	for y in z.BAG_H:
 		for xx in z.BAG_W:
 			var rr := Rect2(bo + Vector2(xx, y) * cell, Vector2(cell - 6, cell - 6))

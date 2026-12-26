@@ -170,18 +170,34 @@ static func prompt(z, font: Font) -> void:
 	z.draw_string(font, r.position + Vector2(6, 19), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
 
 
-# A bar of key caps, centred on the screen at height y: each entry is [key, action].
+# Prompts: keycaps when the last input was a keyboard, controller buttons when it was a gamepad.
+const PAD_LABEL := {"E": "A", "Esc": "B", "C": "X", "I": "Y", "Z": "BACK", "R": "START", "F": "RB", "G": "LB", "X": "X", "1-9": "LB RB", "1-3": "LB RB", "Tab": "BACK"}
+const PAD_COLOR := {"A": Color(0.36, 0.72, 0.36), "B": Color(0.84, 0.30, 0.30), "X": Color(0.30, 0.52, 0.90), "Y": Color(0.92, 0.80, 0.30)}
+
+
 static func key_bar(z, font: Font, keys: Array, y: float) -> void:
+	var pad: bool = z.last_device == "pad"
 	var total := 0.0
 	for k in keys:
-		total += 30.0 + 8.0 + font.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28.0
+		total += _chip_width(font, k[0], pad) + 8.0 + font.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28.0
 	var x := (1280.0 - total + 28.0) * 0.5
 	for k in keys:
-		var kw := 14.0 + font.get_string_size(k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		var r := Rect2(x, y, kw, 30)
-		z.draw_rect(r, CHIP_BG)
-		z.draw_rect(r, GOLD, false, 2.0)
-		z.draw_string(font, r.position + Vector2(7, 22), k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
-		z.draw_string(font, Vector2(x + kw + 8, y + 22), k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT)
-		x += kw + 8.0 + font.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28.0
+		var label: String = PAD_LABEL.get(k[0], k[0]) if pad else k[0]
+		var cw := _chip_width(font, k[0], pad)
+		if pad and PAD_COLOR.has(label):
+			z.draw_circle(Vector2(x + 15, y + 15), 15.0, PAD_COLOR[label])
+			z.draw_circle(Vector2(x + 15, y + 15), 15.0, Color(0.09, 0.07, 0.10), false, 2.0)
+			z.draw_string(font, Vector2(x + 15 - 8, y + 22), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.08, 0.06, 0.08))
+		else:
+			var r := Rect2(x, y, cw, 30)
+			z.draw_rect(r, CHIP_BG)
+			z.draw_rect(r, GOLD, false, 2.0)
+			z.draw_string(font, r.position + Vector2(7, 22), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+		z.draw_string(font, Vector2(x + cw + 8, y + 22), k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT)
+		x += cw + 8.0 + font.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28.0
 
+
+static func _chip_width(font: Font, key: String, pad: bool) -> float:
+	if pad and PAD_COLOR.has(PAD_LABEL.get(key, key)):
+		return 30.0
+	return 14.0 + font.get_string_size(PAD_LABEL.get(key, key) if pad else key, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x

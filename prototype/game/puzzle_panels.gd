@@ -7,6 +7,8 @@ const KINDS := {
 	"lights": preload("res://prototype/game/panels/lights_panel.gd"),
 	"sequence": preload("res://prototype/game/panels/sequence_panel.gd"),
 	"rotate": preload("res://prototype/game/panels/pipe_panel.gd"),
+	"toggle_chain": preload("res://prototype/game/panels/toggle_chain_panel.gd"),
+	"count_match": preload("res://prototype/game/panels/count_match_panel.gd"),
 }
 
 

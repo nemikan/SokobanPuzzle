@@ -200,15 +200,58 @@ def light_press(state, i):
 
 
 PANEL_TYPE_BY_ROOM = {
-    "r0": "lights", "r1": "sequence", "r2": "rotate", "r3": "lights",
-    "r4": "sequence", "r5": "rotate", "r6": "lights", "r7": "sequence",
+    "r0": "lights", "r1": "count_match", "r2": "rotate", "r3": "lights",
+    "r4": "sequence", "r5": "toggle_chain", "r6": "lights", "r7": "sequence",
 }
 COLOUR_NAMES = ["red", "blue", "green", "gold"]
+CHAIN_TARGET = [1, 0, 1] * 3
+
+
+def chain_press(state, i):
+    """toggle_chain: a press flips its row and the row below it (no wrap)."""
+    r = i // 3
+    out = list(state)
+    for row in (r, r + 1):
+        if row < 3:
+            for c in range(3):
+                out[row * 3 + c] ^= 1
+    return out
+
+
+def count_path(steps, target):
+    """Shortest press list that makes the wrapping display (mod 10, from 0) show target, or None."""
+    prev = {0: None}
+    queue = [0]
+    while queue:
+        shown = queue.pop(0)
+        if shown == target:
+            path = []
+            while prev[shown] is not None:
+                shown, btn = prev[shown]
+                path.append(btn)
+            return path[::-1]
+        for btn, step in enumerate(steps):
+            nxt = (shown + step) % 10
+            if nxt not in prev:
+                prev[nxt] = (shown, btn)
+                queue.append(nxt)
+    return None
 
 
 def replay(panel):
     """Apply the stored presses to the start state and report whether the panel is solved."""
     kind = panel["type"]
+    if kind == "toggle_chain":
+        cells = list(panel["start"])
+        for i in panel["solution"]:
+            cells = chain_press(cells, i)
+        return cells == CHAIN_TARGET
+    if kind == "count_match":
+        target = panel["start"][0]
+        shown = 0
+        for i in panel["solution"]:
+            shown = (shown + panel["start"][1 + i]) % 10
+        return shown == target
     if kind == "lights":
         cells = list(panel["start"])
         for i in panel["solution"]:
@@ -247,7 +290,7 @@ def make_panel(rid):
         start = [0, 1, 2, 3]
         rng.shuffle(start)
         presses = list(start)
-    else:
+    elif kind == "rotate":
         # rotate: each tile starts turned; press it until it points back to zero
         while True:
             start = [rng.randint(0, 3) for _ in range(9)]
@@ -256,6 +299,32 @@ def make_panel(rid):
         presses = []
         for i, k in enumerate(start):
             presses += [i] * ((4 - k) % 4)
+    elif kind == "toggle_chain":
+        # every start is clearable: the row effects are independent, so try each set of row presses
+        while True:
+            start = [rng.randint(0, 1) for _ in range(9)]
+            presses = None
+            for mask in range(1, 8):
+                rows_pressed = [r for r in range(3) if mask >> r & 1]
+                cells = list(start)
+                for r in rows_pressed:
+                    cells = chain_press(cells, r * 3)
+                if cells == CHAIN_TARGET:
+                    presses = [r * 3 for r in rows_pressed]
+                    break
+            if presses:
+                break
+    elif kind == "count_match":
+        # three buttons add a step each to a display that wraps at 10; the target is reached by BFS
+        while True:
+            steps = rng.sample(range(1, 6), 3)
+            target = rng.randint(1, 9)
+            presses = count_path(steps, target)
+            if presses:
+                break
+        start = [target] + steps
+    else:
+        raise ValueError(kind)
     panel = {"type": kind, "item": CHEST_ITEM_BY_ROOM[rid], "start": start, "solution": presses}
     assert replay(panel), rid
     return panel

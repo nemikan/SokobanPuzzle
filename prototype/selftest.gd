@@ -248,4 +248,93 @@ func _process(_delta: float) -> bool:
 	# Hammer + Cutter: both need the one Heavy Head, so only one can be crafted.
 	var hammer_cutter: Array = common + ["obj:W", "I", "C0", "C2"]
 	run_route("hammer+cutter", hammer_cutter, false)
+	if OS.get_cmdline_user_args().has("backpack"):
+		backpack_checks()
 	return true
+
+
+# Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.
+# Each check prints one line (ok or FAILED with the reason) after the routes.
+func _check(name: String, ok: bool, detail: String = "") -> void:
+	print("BACKPACK %s: %s %s" % ["ok" if ok else "FAILED", name, detail])
+
+
+func _cells_eq(a: Array, b: Array) -> bool:
+	if a.size() != b.size():
+		return false
+	for c in a:
+		if not b.has(c):
+			return false
+	return true
+
+
+func backpack_checks() -> void:
+	const Backpack := preload("res://prototype/game/backpack.gd")
+	var shapes: Dictionary = ZONE.BP_SHAPE
+	# shape rules: flip mirrors x, rotate turns, both re-normalise to the origin
+	var cutter: Array = shapes["cutter"]
+	_check("cutter flipped", _cells_eq(Backpack.shape_cells(cutter, 0, Vector2i.ZERO, true),
+		[Vector2i(1, 0), Vector2i(1, 1), Vector2i(0, 1)]))
+	_check("cutter turned once", _cells_eq(Backpack.shape_cells(cutter, 1, Vector2i.ZERO),
+		[Vector2i(1, 0), Vector2i(0, 0), Vector2i(0, 1)]))
+	_check("cutter flip then turn", _cells_eq(Backpack.shape_cells(cutter, 1, Vector2i.ZERO, true),
+		[Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]))
+	_check("touching cells", Backpack.touching([Vector2i(0, 0)], [Vector2i(1, 0)]) and not Backpack.touching([Vector2i(0, 0)], [Vector2i(1, 1)]))
+
+	# adjacency augment: a pyre touching the saw powers it
+	var z = ZONE.new()
+	root.add_child(z)
+	z.inv = {"saw": 1, "pyre": 1}
+	z.bp_layout = {"saw": {"origin": Vector2i(0, 0), "rot": 0, "flip": false}, "pyre": {"origin": Vector2i(3, 0), "rot": 0, "flip": false}}
+	_check("pyre beside saw powers it", z._saw_powered() and z._tool_works("saw", "v"))
+	z.bp_layout["pyre"]["origin"] = Vector2i(3, 2)
+	_check("pyre apart does not power saw", not z._saw_powered() and not z._tool_works("saw", "v"))
+	z.bp_layout["pyre"]["origin"] = Vector2i(0, 1)
+	_check("pyre under saw edge powers it", z._saw_powered())
+	z.queue_free()
+
+	# workbench: two parts must touch in the bag before the shaft-and-rope saw can be made
+	z = ZONE.new()
+	root.add_child(z)
+	z.inv = {"shaft": 1, "rope": 1}
+	z.bp_layout = {"shaft": {"origin": Vector2i(0, 0), "rot": 0, "flip": false}, "rope": {"origin": Vector2i(3, 3), "rot": 0, "flip": false}}
+	z._craft_from_bench(1)
+	_check("apart parts do not craft", int(z.inv.get("saw", 0)) == 0 and int(z.inv.get("shaft", 0)) == 1 and z.message.find("next to each other") >= 0)
+	z.bp_layout["rope"]["origin"] = Vector2i(1, 0)
+	z._craft_from_bench(1)
+	_check("touching parts craft the saw", int(z.inv.get("saw", 0)) == 1 and int(z.inv.get("shaft", 0)) == 0)
+	z.queue_free()
+
+	# second door: a shaft and a rope touching in the bag opens it, and it stays open
+	z = ZONE.new()
+	root.add_child(z)
+	z.cur = "r7"
+	var door: Vector2i = ZONE.DOOR2_CELL["r7"]
+	_check("second door starts sealed", z.rooms["r7"]["tiles"][door] == "d")
+	z.inv = {"shaft": 1, "rope": 1}
+	z.bp_layout = {"shaft": {"origin": Vector2i(0, 0), "rot": 0, "flip": false}, "rope": {"origin": Vector2i(3, 3), "rot": 0, "flip": false}}
+	z._check_gate2()
+	_check("apart shaft and rope keep the door shut", not z.gate2_open and z.rooms["r7"]["tiles"][door] == "d")
+	z.bp_layout["rope"]["origin"] = Vector2i(0, 2)
+	z.bp_layout["rope"]["rot"] = 1
+	z._check_gate2()
+	_check("touching shaft and rope open the door", z.gate2_open and z.rooms["r7"]["tiles"][door] == ".")
+	z.queue_free()
+
+	# dropped items: dropping puts one unit on the floor in front, walking onto it returns it, reset returns it too
+	z = ZONE.new()
+	root.add_child(z)
+	z.inv = {"head": 1}
+	z.cur = "r3"
+	z.pos = Vector2i(1, 4)
+	z.facing = "N"
+	var target: Vector2i = z.pos + ZONE.DIR_VEC[z.facing]
+	z._drop_held("head")
+	var dropped: bool = int(z.inv.get("head", 0)) == 0 and z._has_floor_item("r3", target)
+	_check("drop leaves the item on the floor", dropped, "target %s" % str(target))
+	z._move(z.facing)
+	_check("walking onto a dropped item picks it up", int(z.inv.get("head", 0)) == 1 and not z._has_floor_item("r3", target))
+	z._drop_held("head")
+	z._reset_room()
+	_check("room reset returns dropped items", int(z.inv.get("head", 0)) == 1 and not z._has_floor_item("r3", target))
+	z.queue_free()

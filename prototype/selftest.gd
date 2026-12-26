@@ -304,6 +304,7 @@ func _process(_delta: float) -> bool:
 	doorway_checks()
 	arch_checks()
 	glue_checks()
+	glue_route_checks()
 	describe_checks()
 	hint_checks()
 	hero_checks()
@@ -835,6 +836,31 @@ func glue_checks() -> void:
 	_check("a single crate pushed into a deep gap is lost and the gap stays", not zd.rooms["gluedeep"]["boxes"].has(Vector2i(4, 4)) and zd.rooms["gluedeep"]["tiles"][Vector2i(4, 4)] == "D")
 	zd.queue_free()
 
+
+# The Glue Gap, played through the game: from the Workshop's north edge, glue the two crates, push them
+# across the deep cells into a bridge, walk north and come out in the Gatehouse (r7).
+func glue_route_checks() -> void:
+	var z = ZONE.new()
+	root.add_child(z)
+	z.inv["glue"] = 1
+	z.cur = "r3"
+	z.rooms["r3"] = z._fresh_room("r3")
+	z.pos = Vector2i(13, 1)
+	z.facing = "N"
+	z._move("N")
+	_check("the Workshop's north edge leads into the Glue Gap", z.cur == "r12" and z.pos == Vector2i(13, 7), "in %s at %s" % [z.cur, z.pos])
+	z.facing = "N"
+	z._use_tool("glue")
+	_check("glue binds the crate pair in front of the player", int(z.rooms["r12"]["glue_left"]) == 0 and z.rooms["r12"]["fused"].size() == 1)
+	z._move("N")
+	z._move("N")
+	_check("the fused crate wedges across the deep cells into a bridge", z.rooms["r12"]["fused"].is_empty() and z.rooms["r12"]["tiles"].get(Vector2i(13, 3)) == "." and z.rooms["r12"]["tiles"].get(Vector2i(13, 4)) == ".", "tiles %s %s" % [z.rooms["r12"]["tiles"].get(Vector2i(13, 3)), z.rooms["r12"]["tiles"].get(Vector2i(13, 4))])
+	for i in range(8):
+		z._move("N")
+		if z.cur != "r12":
+			break
+	_check("the player walks across the bridge and comes out in the Gatehouse", z.cur == "r7" and z.pos == Vector2i(13, 1), "in %s at %s" % [z.cur, z.pos])
+	z.queue_free()
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.
 # Each check prints one line (ok or FAILED with the reason) after the routes.

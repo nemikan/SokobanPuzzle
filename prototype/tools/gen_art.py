@@ -648,7 +648,9 @@ def icon_shaft():
 
 
 def icon_head():
-    m = _mask(); m.fill(4, 5, 8, 6, MASK); m.fill(3, 6, 1, 3, MASK); m.fill(12, 6, 1, 3, MASK)
+    # a hammer head: a large steel block with a vertical shaft slot through it, and a bevelled striking face on the right
+    m = _mask(); m.fill(1, 4, 13, 8, MASK); m.fill(14, 6, 1, 4, MASK)
+    m.fill(6, 3, 2, 10, (0, 0, 0, 0))  # the shaft slot stays see-through; the outline shows it
     return finish_icon([(m, STEEL_M)])
 
 
@@ -672,9 +674,13 @@ def icon_hammer():
 
 
 def icon_saw():
-    blade = _mask(); blade.fill(1, 6, 11, 4, MASK)
-    handle = _mask(); handle.fill(12, 4, 3, 8, MASK)
-    return finish_icon([(blade, STEEL_M), (handle, WOOD)])
+    # a hand saw: a wide blade across the full height of the cell, teeth along its bottom edge, and a handle on the right
+    blade = _mask(); blade.fill(0, 3, 12, 8, MASK)
+    teeth = _mask()
+    for x in range(0, 12, 2):
+        teeth.fill(x, 11, 1, 3, MASK)
+    handle = _mask(); handle.fill(12, 1, 4, 13, MASK)
+    return finish_icon([(blade, STEEL_M), (teeth, STEEL_M), (handle, WOOD)])
 
 
 def icon_cutter():
@@ -689,8 +695,11 @@ def icon_lodestone():
 
 
 def icon_tether():
-    cord = _mask(); cord.line(8, 1, 8, 9, MASK, 2)
-    hook = _mask(); hook.ring(8, 11, 3, MASK)
+    # a tether hook: a cord running down into a J-shaped steel hook, so it is not a coil of rope
+    cord = _mask(); cord.line(8, 1, 8, 6, MASK, 2)
+    hook = _mask(); hook.ring(8, 10, 4, MASK)
+    hook.fill(0, 0, 8, 10, (0, 0, 0, 0))
+    hook.fill(8, 0, 8, 6, (0, 0, 0, 0))
     return finish_icon([(cord, ROPE_C), (hook, STEEL_M)])
 
 
@@ -707,9 +716,13 @@ def icon_magnet():
 
 
 def icon_repulsor():
-    m = _mask(); m.circle(8, 8, 6, MASK)
-    dot = _mask(); dot.circle(8, 8, 2, MASK)
-    return finish_icon([(m, PURPLE_C), (dot, hexc("#f2e6ff"))])
+    # a repulsor badge: a shield with a white chevron pointing away, so it is not a round stone
+    m = _mask()
+    for y in range(2, 15):
+        half = 6 if y < 9 else max(0, 6 - (y - 8))
+        m.fill(8 - half, y, 2 * half, 1, MASK)
+    chev = _mask(); chev.line(4, 8, 8, 5, MASK, 1); chev.line(8, 5, 12, 8, MASK, 1)
+    return finish_icon([(m, PURPLE_C), (chev, hexc("#f2e6ff"))])
 
 
 TILES = [

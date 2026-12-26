@@ -1627,9 +1627,9 @@ func _draw() -> void:
 		draw_string(font, Vector2(hx, 108), "Backpack · press I to organise", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
 		_draw_bp_grid(Vector2(hx, 122), BP_SIDE_CELL)
 		_draw_bp_items(Vector2(hx, 122), BP_SIDE_CELL, font, false)
-		var y := 352.0
+		var y := 366.0  # below the 10-row grid, which ends at about y 342 with 22 px cells
 		draw_string(font, Vector2(hx, y), "Tools (face the obstacle, press key)", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TEXT_C)
-		y += 26.0
+		y += 24.0
 		for i in USE_TOOLS.size():
 			var tool: String = USE_TOOLS[i]
 			var have := int(inv.get(tool, 0)) > 0

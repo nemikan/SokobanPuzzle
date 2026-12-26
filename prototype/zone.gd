@@ -161,6 +161,10 @@ var won := false
 var message := ""
 var message_time := 0.0
 var cooldown := 0.0
+var anim_t := 1.0
+var player_from := Vector2i(2, 4)
+var box_anim := {}
+const ANIM_TIME := 0.12
 
 
 func _ready() -> void:
@@ -293,6 +297,16 @@ func _snapshot() -> void:
 		undo_stack.pop_front()
 
 
+func _start_anim(from: Vector2i) -> void:
+	player_from = from
+	anim_t = 0.0
+	box_anim = {}
+
+
+func _ease() -> float:
+	return anim_t * anim_t * (3.0 - 2.0 * anim_t)
+
+
 func _show(text: String) -> void:
 	message = text
 	message_time = 4.0
@@ -303,6 +317,8 @@ func _process(delta: float) -> void:
 		message_time -= delta
 	if cooldown > 0.0:
 		cooldown -= delta
+	if anim_t < 1.0:
+		anim_t = minf(1.0, anim_t + delta / ANIM_TIME)
 	if bp_open:
 		_bp_input()
 		queue_redraw()
@@ -368,6 +384,8 @@ func _move(d: String) -> void:
 			var e: Dictionary = exits[key]
 			cur = e["to"]
 			pos = ARRIVE[e["dir"]]
+			anim_t = 1.0
+			box_anim = {}
 		return
 	if r["boxes"].has(target):
 		var beyond: Vector2i = target + DIR_VEC[d]
@@ -375,12 +393,15 @@ func _move(d: String) -> void:
 			_snapshot()
 			r["boxes"].erase(target)
 			r["boxes"][beyond] = true
+			_start_anim(pos)
+			box_anim = {"from": target, "to": beyond}
 			pos = target
 			if _solved(cur):
 				_show("Crates solved.")
 		return
 	if _floor(r, target):
 		_snapshot()
+		_start_anim(pos)
 		pos = target
 
 
@@ -705,6 +726,8 @@ func _reset_room() -> void:
 	_snapshot()
 	rooms[cur] = _fresh_room(cur)
 	pos = ROOMS[cur]["spawn"]
+	anim_t = 1.0
+	box_anim = {}
 	_show("Room reset. Crafted tools, augments and collected items stay.")
 
 
@@ -724,9 +747,21 @@ func _panel(rect: Rect2) -> void:
 	draw_rect(rect.grow(-4), Color(0.3, 0.34, 0.6, 0.9), false, 1.0)
 
 
-func _floor_tile(rect: Rect2, p: Vector2i) -> void:
+func _room_tint(id: String) -> Color:
+	# each area gets its own floor colour: crate rooms sand, maze rooms greener, gatehouse violet
+	match id:
+		"r3", "r4", "r5", "r6":
+			return Color(0.9, 1.0, 0.88)
+		"r7":
+			return Color(0.96, 0.9, 1.06)
+	return Color(1, 1, 1)
+
+
+func _floor_tile(rect: Rect2, p: Vector2i, tint: Color, shade: bool) -> void:
 	var h := _hash(p)
-	draw_rect(rect, FLOOR_A if (p.x + p.y) % 2 == 0 else FLOOR_B)
+	draw_rect(rect, (FLOOR_A if (p.x + p.y) % 2 == 0 else FLOOR_B) * tint)
+	if shade:
+		draw_rect(Rect2(rect.position, Vector2(TILE, 10)), Color(0, 0, 0, 0.28))
 	draw_rect(Rect2(rect.position, Vector2(TILE, 2)), Color(0.9, 0.84, 0.7, 0.35))
 	draw_rect(Rect2(rect.position + Vector2(0, TILE - 2), Vector2(TILE, 2)), Color(0.45, 0.38, 0.28, 0.35))
 	draw_rect(rect, GROUT, false, 1.0)
@@ -797,7 +832,7 @@ func _draw() -> void:
 		if t == "#":
 			_wall_tile(rect, p)
 			continue
-		_floor_tile(rect, p)
+		_floor_tile(rect, p, _room_tint(cur), tiles.get(p + Vector2i(0, -1), ".") == "#")
 		match t:
 			"p":
 				draw_circle(rect.get_center(), 14, Color(0.2, 0.36, 0.7))
@@ -861,25 +896,33 @@ func _draw() -> void:
 				draw_rect(Rect2(rect.position + Vector2(10, 16), Vector2(TILE - 20, TILE - 24)), body)
 				draw_rect(Rect2(rect.position + Vector2(10, 16), Vector2(TILE - 20, 6)), body.lightened(0.25))
 				draw_rect(Rect2(rect.position + Vector2(TILE / 2.0 - 3, 24), Vector2(6, 6)), HUD_EDGE)
-				_label(font, rect, CHEST_NAME[t], TEXT_C)
+				_draw_icon(CHEST_ITEM[t], Rect2(rect.position + Vector2(14, 16), Vector2(TILE - 28, TILE - 30)))
+
+	# vignette: darker edges give the room a lit centre
+	for i in 6:
+		draw_rect(Rect2(ORIGIN + Vector2(i, i), Vector2(COLS * TILE - 2 * i, ROWS * TILE - 2 * i)), Color(0, 0, 0, 0.05), false, 1.0)
 
 	for p in r["boxes"]:
-		_draw_crate(Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE)), tiles[p] == "p")
+		var draw_at := Vector2(p) * TILE
+		if box_anim.size() > 0 and box_anim["to"] == p:
+			draw_at = Vector2(box_anim["from"]).lerp(Vector2(box_anim["to"]), _ease()) * TILE
+		_draw_crate(Rect2(ORIGIN + draw_at, Vector2(TILE, TILE)), tiles[p] == "p")
 
-	_draw_player(ORIGIN + Vector2(pos) * TILE + Vector2(TILE, TILE) * 0.5)
+	var pf := Vector2(player_from).lerp(Vector2(pos), _ease()) * TILE
+	var bob := -sin(_ease() * PI) * 3.0 if anim_t < 1.0 else 0.0
+	_draw_player(ORIGIN + pf + Vector2(TILE, TILE) * 0.5 + Vector2(0, bob))
 
 	# HUD
 	var hx := 840.0
 	draw_string(font, Vector2(48, 56), "Zone 1 · %s" % ROOMS[cur]["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, TEXT_C)
-	_panel(Rect2(hx - 16, 84, 400, 290))
-	draw_string(font, Vector2(hx, 118), "Ingredients", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
-	var y := 146.0
-	for item in ["shaft", "head", "rope", "pyre"]:
-		draw_string(font, Vector2(hx, y), "%s  x%d" % [ITEM_NAMES[item], int(inv.get(item, 0))], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
-		y += 26.0
-	y += 14.0
-	draw_string(font, Vector2(hx, y), "Tools (face the obstacle, press key)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
-	y += 28.0
+	# backpack is always on screen; I opens it for moving items
+	_panel(Rect2(hx - 16, 84, 400, 336))
+	draw_string(font, Vector2(hx, 108), "Backpack · press I to organise", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
+	_draw_bp_grid(Vector2(hx, 122), 40.0)
+	_draw_bp_items(Vector2(hx, 122), 40.0, font, false)
+	var y := 306.0
+	draw_string(font, Vector2(hx, y), "Tools (face the obstacle, press key)", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TEXT_C)
+	y += 26.0
 	for i in TOOLS.size():
 		var tool: String = TOOLS[i]
 		var have := int(inv.get(tool, 0)) > 0
@@ -890,7 +933,7 @@ func _draw() -> void:
 		draw_string(font, Vector2(hx, y), "Hand Saw is fire-augmented (also burns vines)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOOD_C)
 		y += 22.0
 	if _solved(cur):
-		draw_string(font, Vector2(hx, 352), "Crates solved", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C)
+		draw_string(font, Vector2(hx, 446), "Crates solved", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C)
 	_panel(Rect2(hx - 16, 600, 400, 92))
 	draw_string(font, Vector2(hx, 628), "Move: arrows / WASD", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 	draw_string(font, Vector2(hx, 650), "I backpack · E use · 1-3 tools", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
@@ -909,6 +952,67 @@ func _draw() -> void:
 	if won:
 		_panel(Rect2(ORIGIN + Vector2(170, 220), Vector2(430, 110)))
 		draw_string(font, ORIGIN + Vector2(200, 290), "ZONE 1 COMPLETE", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, EXIT_C)
+
+
+func _draw_icon(item: String, r: Rect2) -> void:
+	# one hand-drawn icon per item, used on the map (chests) and in the backpack
+	var c := r.get_center()
+	var s := minf(r.size.x, r.size.y) * 0.5
+	match item:
+		"shaft":
+			draw_line(c + Vector2(-s, s), c + Vector2(s, -s), Color(0.42, 0.26, 0.12), maxf(3.0, s * 0.35))
+			draw_line(c + Vector2(-s * 0.6, s * 0.2), c + Vector2(-s * 0.1, -s * 0.3), Color(0.82, 0.62, 0.36), 2.0)
+		"head":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-s, -s * 0.4), c + Vector2(s * 0.7, -s * 0.6), c + Vector2(s, 0), c + Vector2(s * 0.7, s * 0.6), c + Vector2(-s, s * 0.4)]), Color(0.72, 0.74, 0.8))
+			draw_line(c + Vector2(-s * 0.8, 0), c + Vector2(s * 0.8, 0), Color(0.46, 0.48, 0.54), 1.5)
+		"rope":
+			draw_arc(c, s * 0.8, 0.0, TAU * 0.85, 16, Color(0.66, 0.5, 0.26), maxf(2.5, s * 0.3))
+			draw_arc(c, s * 0.42, 0.0, TAU * 0.85, 12, Color(0.86, 0.72, 0.42), maxf(2.0, s * 0.25))
+		"pyre":
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s), c + Vector2(s * 0.7, 0), c + Vector2(0, s), c + Vector2(-s * 0.7, 0)]), Color(0.98, 0.5, 0.15))
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s * 0.5), c + Vector2(s * 0.35, 0), c + Vector2(0, s * 0.5), c + Vector2(-s * 0.35, 0)]), Color(1.0, 0.93, 0.55))
+		"hammer":
+			draw_line(c + Vector2(-s * 0.2, s), c + Vector2(-s * 0.2, -s * 0.2), Color(0.46, 0.3, 0.15), maxf(3.0, s * 0.3))
+			draw_rect(Rect2(c + Vector2(-s * 0.8, -s * 0.9), Vector2(s * 1.6, s * 0.7)), Color(0.56, 0.58, 0.64))
+		"saw":
+			draw_rect(Rect2(c + Vector2(-s, -s * 0.6), Vector2(s * 2.0, s * 0.8)), Color(0.74, 0.76, 0.82))
+			for i in 5:
+				var x := -s + i * s * 0.4
+				draw_colored_polygon(PackedVector2Array([c + Vector2(x, s * 0.2), c + Vector2(x + s * 0.2, s * 0.2), c + Vector2(x + s * 0.1, s * 0.5)]), Color(0.74, 0.76, 0.82))
+			draw_rect(Rect2(c + Vector2(-s * 1.1, -s * 0.9), Vector2(s * 0.5, s * 0.5)), Color(0.46, 0.3, 0.15))
+		"cutter":
+			draw_line(c + Vector2(-s, -s), c + Vector2(s * 0.5, s * 0.5), Color(0.82, 0.84, 0.88), 3.0)
+			draw_line(c + Vector2(s, -s), c + Vector2(-s * 0.5, s * 0.5), Color(0.82, 0.84, 0.88), 3.0)
+			draw_circle(c + Vector2(-s * 0.6, s * 0.65), s * 0.25, Color(0.3, 0.64, 0.32))
+			draw_circle(c + Vector2(s * 0.6, s * 0.65), s * 0.25, Color(0.3, 0.64, 0.32))
+
+
+func _draw_bp_grid(origin: Vector2, cell: float) -> void:
+	for y in BP_H:
+		for x in BP_W:
+			var rr := Rect2(origin + Vector2(x, y) * cell, Vector2(cell, cell))
+			draw_rect(rr, Color(0.16, 0.14, 0.26))
+			draw_rect(rr, Color(0.36, 0.34, 0.56), false, 1.0)
+
+
+func _draw_bp_items(origin: Vector2, cell: float, font: Font, full: bool) -> void:
+	for item in bp_layout.keys():
+		var cells: Array = _bp_cells(item)
+		var lo := Vector2i(999, 999)
+		var hi := Vector2i(-1, -1)
+		for c in cells:
+			lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+			hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+		for c in cells:
+			var rr := Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)).grow(-3)
+			draw_rect(rr, ITEM_COL[item].darkened(0.25))
+		var box := Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-5)
+		_draw_icon(item, box)
+		var count := int(inv.get(item, 0))
+		if count > 1:
+			draw_string(font, box.position + Vector2(box.size.x - 22, 12), "x%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT_C)
+		if item == bp_sel:
+			draw_rect(Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-1), Color.WHITE, false, 2.0)
 
 
 func _draw_workbench(font: Font) -> void:
@@ -967,15 +1071,7 @@ func _draw_backpack(font: Font) -> void:
 			var rr := Rect2(bo + Vector2(x, y) * 56.0, Vector2(56, 56))
 			draw_rect(rr, Color(0.16, 0.14, 0.26))
 			draw_rect(rr, Color(0.36, 0.34, 0.56), false, 1.0)
-	for item in bp_layout.keys():
-		var col: Color = ITEM_COL[item]
-		for c in _bp_cells(item):
-			var rr := Rect2(bo + Vector2(c) * 56.0, Vector2(56, 56)).grow(-5)
-			draw_rect(rr, col)
-			if item == bp_sel:
-				draw_rect(rr, Color.WHITE, false, 2.0)
-		var f: Vector2i = bp_layout[item]["origin"]
-		draw_string(font, bo + Vector2(f) * 56.0 + Vector2(6, 14), ITEM_NAMES[item], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, TEXT_C)
+	_draw_bp_items(bo, 56.0, font, true)
 	draw_rect(Rect2(bo + Vector2(bp_cursor) * 56.0, Vector2(56, 56)), Color.WHITE, false, 2.0)
 
 	var py := panel.position.y + 60.0 + BP_H * 56.0 + 24.0

@@ -718,6 +718,7 @@ func _bp_input() -> void:
 # Each chest has one panel type. A panel's state is the start state replayed with the press history,
 # so undo is "drop the last press" and reset is "clear the history".
 
+const PuzzlePanels := preload("res://prototype/game/puzzle_panels.gd")
 const SEQ_COLORS := [Color(0.9, 0.3, 0.3), Color(0.35, 0.55, 1.0), Color(0.35, 0.85, 0.4), Color(0.95, 0.8, 0.3)]
 
 
@@ -729,50 +730,16 @@ func _panel_history(id: String) -> Array:
 
 func _panel_state(id: String, history: Array) -> Variant:
 	var ch: Dictionary = ROOMS[id]["chest"]
-	var start: Array = ch["start"]
-	match ch["type"]:
-		"lights":
-			var cells := start.duplicate()
-			for i in history:
-				_panel_toggle(cells, i)
-			return cells
-		"rotate":
-			var turned := start.duplicate()
-			for i in history:
-				turned[i] = (int(turned[i]) + 1) % 4
-			return turned
-		"sequence":
-			var progress := 0
-			for i in history:
-				if i == start[progress]:
-					progress += 1
-				else:
-					progress = 1 if i == start[0] else 0
-			return progress
-	return null
+	return PuzzlePanels.state(ch["type"], ch["start"], history)
 
 
 func _panel_solved(id: String, history: Array) -> bool:
-	var st = _panel_state(id, history)
-	match ROOMS[id]["chest"]["type"]:
-		"lights":
-			return not st.has(1)
-		"rotate":
-			return not st.has(1) and not st.has(2) and not st.has(3)
-		"sequence":
-			return st == ROOMS[id]["chest"]["start"].size()
-	return false
+	var ch: Dictionary = ROOMS[id]["chest"]
+	return PuzzlePanels.solved(ch["type"], ch["start"], history)
 
 
 func _panel_toggle(cells: Array, i: int) -> void:
-	# a press flips the light and its orthogonal neighbours
-	var r := i / 3
-	var c := i % 3
-	for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
-		var rr: int = r + d.y
-		var cc: int = c + d.x
-		if rr >= 0 and rr < 3 and cc >= 0 and cc < 3:
-			cells[rr * 3 + cc] = 1 - int(cells[rr * 3 + cc])
+	PuzzlePanels.toggle_lights(cells, i)
 
 
 func _panel_press(i: int) -> void:

@@ -46,6 +46,8 @@ var LINKS := [
 	["r7", "E", "", "", "k"],
 	["r5", "S", "r8", "N", "."],  # side area: the Log Gap (a two-cell log across a pit gap)
 	["r4", "W", "r9", "E", "."],  # side area: the Metal Cache (metal crate on a side plate opens its gate)
+	["r3", "N", "r11", "N", ".", [2, 0], [2, 0]],  # the Oil Arch: a second doorway on the Workshop's north side
+	["r11", "E", "r7", "W", "g", [15, 4], [0, 1]],  # the plate opens the Oil Arch's east door into the Gatehouse
 	["r0", "W", "r10", "E", "."],  # side area: Pit Pull (the Magnet Glove drops a metal crate into a pit)
 ]
 
@@ -370,6 +372,8 @@ func _fresh_room(id: String) -> Dictionary:
 			if ch == "b":
 				boxes[p] = true
 				ch = "."
+			elif ch == "a":
+				boxes[p] = true  # a low arch with a crate on it: the crate passes under, the player never stands here
 			elif ch == "m":
 				boxes[p] = "metal"
 				ch = "."
@@ -682,7 +686,7 @@ func _move(d: String) -> void:
 			_snapshot()
 			r["tiles"][beyond] = "."
 			r["tiles"][far] = "L"
-		elif _floor(r, beyond):
+		elif _floor(r, beyond) or there == "a":
 			_snapshot()
 		else:
 			return
@@ -693,7 +697,9 @@ func _move(d: String) -> void:
 			r["boxes"][landing] = kind_of_crate
 		_start_anim(pos)
 		box_anim = {"from": target, "to": landing, "sink": sink}
-		pos = target
+		# under an arch the crate is shoved through and the player stays where they are
+		if r["tiles"].get(target, "") != "a":
+			pos = target
 		if sink:
 			_show("The crate fills the pit.")
 		if _solved(cur):
@@ -1565,6 +1571,12 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 			_spr("bench", rect, tint)
 		"B":
 			_spr("bagboard", rect, tint)
+		"a":
+			# a low arch: crates pass under it; the player never stands on it
+			_spr(floor_name, rect, tint)
+			draw_arc(rect.get_center() + Vector2(0, rect.size.y * 0.25), rect.size.x * 0.36, PI, TAU, 16, Color(0.36, 0.30, 0.24), 3.0)
+			draw_line(rect.position + Vector2(rect.size.x * 0.14, rect.size.y * 0.75), rect.position + Vector2(rect.size.x * 0.14, rect.size.y * 0.92), Color(0.36, 0.30, 0.24), 3.0)
+			draw_line(rect.position + Vector2(rect.size.x * 0.86, rect.size.y * 0.75), rect.position + Vector2(rect.size.x * 0.86, rect.size.y * 0.92), Color(0.36, 0.30, 0.24), 3.0)
 		"d":
 			_spr("gate", rect, tint)
 		"x":

@@ -97,6 +97,14 @@ Crystal. At the workbench, Resin makes the Oil Dispenser (key 8). Using it on ba
 that cell to ice until the room is reset: crates slide across it and stop at the first cell that isn't oiled. Two
 charges per room. The main-route use is still to do: a place where oiled floor is the way past something.
 
+Oil Arch (built, r11): a fourth way into the Gatehouse. It opens from a second doorway on the Workshop's north side
+(2,0), and its east door (15,4) leads into the Gatehouse's west side at (0,1). A crate sits under a low arch at (4,3);
+the player never stands on the arch, so the first shove leaves the crate on the floor past it. Oiling that floor
+cell (5,3) from the south lets one shove carry the crate onto the plate at (6,3), which opens the door. One charge is
+enough. Without oil the crate is stranded. Solver: unsolvable without oil, solvable with it (6 moves). Harness: oil is a
+way past the Gatehouse entry. Built with per-cell doorways (6a5ed8e) and the arch tile ('a'). The arch's rule:
+the crate moves and the player stays put.
+
 North Pass badge (built): the Repulsor Badge is a third way past the r4 boulder. The metal crate at (8,5) is pushed
 west into the column with the badge (from (9,5)), then climbed north from (7,6), each time the player steps in
 behind it. When the crate reaches the boulder, both are smashed and the north exit opens. The chest moved to the

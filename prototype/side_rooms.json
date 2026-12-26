@@ -118,5 +118,28 @@
    ]
   },
   "solution": "SSWWNWWNWWM"
+ },
+ "r11": {
+  "name": "Oil Arch",
+  "spawn": [
+   2,
+   1
+  ],
+  "hint": "A crate sits under a low arch you cannot step under. Something slick might carry it over the floor beyond.",
+  "needs": "oil",
+  "rows": [
+   "################",
+   "#..............#",
+   "#.#####........#",
+   "#...a.p#.......#",
+   "#..............#",
+   "################",
+   "################",
+   "################",
+   "################"
+  ],
+  "pieces": [],
+  "chest": {},
+  "solution": null
  }
 }

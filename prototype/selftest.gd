@@ -302,6 +302,7 @@ func _process(_delta: float) -> bool:
 	north_pass_checks()
 	oil_checks()
 	doorway_checks()
+	arch_checks()
 	describe_checks()
 	return true
 
@@ -731,6 +732,41 @@ func doorway_checks() -> void:
 	z._move("N")
 	_check("a second doorway on the same side leads to a different room", z.cur == "r2" and z.pos == Vector2i(12, 1), "in %s at %s" % [z.cur, z.pos])
 	z.queue_free()
+
+
+# Oil Arch (r11): a crate under a low arch. The player never stands on the arch; pushed without oil the crate stops
+# on the floor past it and is stranded. With the floor oiled, one shove slides it onto the plate, which opens the door.
+func arch_checks() -> void:
+	var z = ZONE.new()
+	root.add_child(z)
+	z.cur = "r3"
+	z.pos = Vector2i(2, 1)
+	z._move("N")
+	_check("the Workshop's second doorway leads into the Oil Arch", z.cur == "r11" and z.pos == Vector2i(2, 1), "in %s at %s" % [z.cur, z.pos])
+	goto_cell(z, Vector2i(3, 3))
+	z._move("E")
+	_check("without oil the shove puts the crate on the floor past the arch, and the player stays", z.rooms["r11"]["boxes"].has(Vector2i(5, 3)) and z.pos == Vector2i(3, 3))
+	z._move("E")
+	_check("the player cannot step under the arch to push the crate again", z.rooms["r11"]["boxes"].has(Vector2i(5, 3)) and z.pos == Vector2i(3, 3) and not z._solved("r11"))
+	z.queue_free()
+
+	var zo = ZONE.new()
+	root.add_child(zo)
+	zo.cur = "r11"
+	zo.rooms["r11"] = zo._fresh_room("r11")
+	zo.pos = Vector2i(2, 1)
+	zo.inv["oil"] = 1
+	goto_cell(zo, Vector2i(5, 4))
+	zo.facing = "N"
+	zo._use_tool("oil")
+	_check("the Oil Dispenser oils the floor past the arch", zo.rooms["r11"]["tiles"][Vector2i(5, 3)] == "i")
+	goto_cell(zo, Vector2i(3, 3))
+	zo._move("E")
+	_check("with the floor oiled, one shove carries the crate onto the plate", zo.rooms["r11"]["boxes"].has(Vector2i(6, 3)) and zo._solved("r11"))
+	goto_cell(zo, Vector2i(14, 4))
+	zo._move("E")
+	_check("the plate opens the Oil Arch's door into the Gatehouse", zo.cur == "r7", "in %s" % zo.cur)
+	zo.queue_free()
 
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.

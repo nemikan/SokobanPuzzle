@@ -280,7 +280,7 @@
   "pushes": 1,
   "chest": {
    "type": "lights",
-   "item": "pyre",
+   "item": "resin",
    "start": [
     0,
     1,

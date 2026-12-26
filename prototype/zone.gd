@@ -64,10 +64,14 @@ const ITEM_NAMES := {
 	"repulsor": "Repulsor Badge",
 	"tether": "Tether Hook",
 	"ladder": "Rope Ladder",
+	"resin": "Resin",
+	"oil": "Oil Dispenser",
 }
 const TOOLS := ["hammer", "saw", "cutter"]
 # Every tool with a use key (1-7), in key order. TOOLS stays the bag board's three slots.
-const USE_TOOLS := ["hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor"]
+const USE_TOOLS := ["hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor", "oil"]
+# the Oil Dispenser has this many charges in each room; a reset refills them
+const OIL_CHARGES := 2
 const TOOL_FOR := {"o": "hammer", "l": "saw", "v": "cutter"}
 const RECIPES := [
 	{"out": "hammer", "ins": ["shaft", "head"], "desc": "Breaks boulders", "line": "Heavy Hammer = Wooden Shaft + Hardened Steel Head"},
@@ -78,6 +82,7 @@ const RECIPES := [
 	{"out": "ladder", "ins": ["rope"], "desc": "Climbs over a boulder or a log", "line": "Rope Ladder = Coiled Rope"},
 	{"out": "magnet", "ins": ["lodestone"], "desc": "Pulls a crate two cells away one cell toward you", "line": "Magnet Glove = Lodestone"},
 	{"out": "repulsor", "ins": ["lodestone"], "desc": "Pushes the crate in front of you one cell away", "line": "Repulsor Badge = Lodestone"},
+	{"out": "oil", "ins": ["resin"], "desc": "Oils the floor in front of you: crates slide like ice", "line": "Oil Dispenser = Resin"},
 ]
 
 # Bag board: base shape of each piece, and the slot it must fill (after rotation and placement).
@@ -106,6 +111,8 @@ const BP_SHAPE := {
 	"repulsor": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2)],
 	"tether": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)],
 	"ladder": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
+	"resin": [Vector2i(0, 0)],
+	"oil": [Vector2i(0, 0), Vector2i(0, 1)],
 }
 const ITEM_DESC := {
 	"shaft": "Wooden shaft. Used in the Heavy Hammer and Hand Saw.",
@@ -120,12 +127,15 @@ const ITEM_DESC := {
 	"ladder": "Rope Ladder. Climbs over a boulder or a log.",
 	"magnet": "Magnet Glove. Pulls a crate toward you.",
 	"repulsor": "Repulsor Badge. Pushes a crate away from you.",
+	"resin": "Resin. A sticky amber part. The workbench makes it into an Oil Dispenser.",
+	"oil": "Oil Dispenser. Oils the floor in front of you: crates slide across it like ice. Two charges per room.",
 }
 # Each item belongs to one kind; the kind sets the colour behind its cells (part, tool or element).
 const ITEM_KIND := {
 	"shaft": "part", "head": "part", "rope": "part", "lodestone": "part",
 	"pyre": "element",
 	"hammer": "tool", "saw": "tool", "cutter": "tool", "tether": "tool", "ladder": "tool", "magnet": "tool", "repulsor": "tool",
+	"oil": "tool", "resin": "part",
 }
 # backgrounds chosen to contrast with the icons: wood on pale grey-green, steel on dark plum, crystal on teal
 const KIND_COL := {"part": Color(0.66, 0.74, 0.62), "tool": Color(0.24, 0.20, 0.30), "element": Color(0.22, 0.46, 0.50)}
@@ -142,6 +152,8 @@ const ITEM_COL := {
 	"ladder": Color(0.70, 0.56, 0.30),
 	"magnet": Color(0.36, 0.40, 0.70),
 	"repulsor": Color(0.62, 0.36, 0.66),
+	"resin": Color(0.84, 0.56, 0.2),
+	"oil": Color(0.2, 0.44, 0.48),
 }
 
 # Palette: warm stone floors, cool blue-grey walls, gold accents (original colours for this game).
@@ -347,7 +359,7 @@ func _fresh_room(id: String) -> Dictionary:
 	var pieces: Array = []
 	for pc in ROOMS[id]["pieces"]:
 		pieces.append({"a": Vector2i(int(pc[0]), int(pc[1])), "o": pc[2]})
-	return {"tiles": tiles, "boxes": boxes, "pieces": pieces}
+	return {"tiles": tiles, "boxes": boxes, "pieces": pieces, "oil_left": OIL_CHARGES}
 
 
 func _solved(id: String) -> bool:
@@ -712,6 +724,18 @@ func _use_tool(tool: String) -> void:
 	var target: Vector2i = pos + DIR_VEC[facing]
 	var r: Dictionary = rooms[cur]
 	var t: String = r["tiles"].get(target, "#")
+	if tool == "oil":
+		if t != "." or not _is_interior(target) or r["boxes"].has(target) or _has_floor_item(cur, target):
+			_show("Oil only works on bare floor in front of you.")
+			return
+		if int(r.get("oil_left", OIL_CHARGES)) < 1:
+			_show("The Oil Dispenser is empty for this room. Reset the room to refill it.")
+			return
+		_snapshot()
+		r["tiles"][target] = "i"
+		r["oil_left"] = int(r.get("oil_left", OIL_CHARGES)) - 1
+		_show("The floor turns slick. Crates slide across it until something stops them.")
+		return
 	if tool in Tools.LODESTONE_TOOLS:
 		# a lodestone can drop a crate into a pit: the crate fills the pit, as a push does
 		# a repulsor can also drive a metal crate into the boulder: both are smashed (the boulder sits on an edge cell)

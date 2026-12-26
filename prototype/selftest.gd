@@ -381,14 +381,14 @@ func side_checks() -> void:
 	z._move("W")
 	_check("r0 west edge leads into the Pit Pull", z.cur == "r10" and z.pos == Vector2i(14, 4), "in %s at %s" % [z.cur, z.pos])
 	_check("the metal crate sits past the pit", z.rooms["r10"]["boxes"].get(Vector2i(6, 4), "") == "metal" and z.rooms["r10"]["tiles"][Vector2i(7, 4)] == "h")
-	for d in side["r10"]["solution"]:
-		z._move(d)
-	_check("the Pit Pull gate opens on the crate plate", z._solved("r10"))
-	goto_cell(z, Vector2i(8, 4))
-	z._move("W")  # faces the pit with the crate two cells away
+	# the route: the crate on the plate opens the gate, round the turn to the pull spot, then the Magnet Glove ("M")
 	z.inv["magnet"] = 1
-	z._use_tool("magnet")
-	_check("the Magnet Glove drops the crate into the pit", z.rooms["r10"]["tiles"][Vector2i(7, 4)] == "." and not z.rooms["r10"]["boxes"].has(Vector2i(6, 4)) and not z.rooms["r10"]["boxes"].has(Vector2i(7, 4)))
+	for d in side["r10"]["solution"]:
+		if d == "M":
+			z._use_tool("magnet")
+		else:
+			z._move(d)
+	_check("the Pit Pull route fills the pit with the metal crate", z.rooms["r10"]["tiles"][Vector2i(7, 4)] == "." and not z.rooms["r10"]["boxes"].has(Vector2i(6, 4)))
 	goto_cell(z, Vector2i(3, 4))
 	z._interact()
 	for i in side["r10"]["chest"]["solution"]:

@@ -4,6 +4,22 @@ The zone is eight screens, r0 to r7. This file describes the map as it is built 
 which tool opens which obstacle, and the route to the ending for each choice. It is the plan for the
 branching work; `prototype/game/INTERFACES.md` holds the contracts.
 
+## Room sizes and puzzles
+
+The main rooms (r0 to r7) are 21 by 12. Every layout is in `tools/room_layouts.py`; `tools/build_rooms.py` proves each one
+and writes the room files. A doorway with no cell in LINKS sits in the middle of its side: (10,0), (10,11), (0,5), (20,5).
+
+| Room | Puzzle | Pushes |
+|---|---|---|
+| r0 | A crate fills the pit, the next goes on a plate beyond it; then a crate on the switch lets another through the doorway beam | about 30 |
+| r1 | Two stores, west (2 crates) and east (3 crates) | about 48 |
+| r2 | West: a plate under a beam, so a crate has to hold the switch. East: three crates. The way south is always open | about 52 |
+| r3 | Two crate corners below the corridors. The chest is behind an inner gate that opens when both are done | about 27 |
+| r4 | West: a crate fills the pit, two go on plates. East: two crates. The chest is behind an inner gate | about 46 |
+| r5 | West: three crates. East: two crates round the metal crate that plugs the corridor. The chest is behind an inner gate | about 56 |
+| r6 | West: crates on ice. East: a crate fills one cell of the creek and another crosses to the south bank, where the chest and the south door are | about 53 |
+| r7 | The beam from the east part crosses the west part: put a crate on the switch, place the west crates, then finish the east | about 70 |
+
 ## Rooms and links
 
 | Room | Name | Chest (item, panel) | Links (side: room) |
@@ -15,7 +31,7 @@ branching work; `prototype/game/INTERFACES.md` holds the contracts.
 | r4 | North Pass | rope, colour sequence | S: r3, E: r5, N: r7 (boulder) |
 | r5 | East Thicket | pyre, switch rows | W: r3, N: r4, E: r7 (vines) |
 | r6 | South Creek | pyre, lights; ice | N: r3, W: r2, S: r7 (log) |
-| r7 | Gatehouse | pyre, colour sequence; bag board | S: r4, W: r5, N: r6, E: exit (bag door); shortcut door at (9,3) |
+| r7 | Gatehouse | pyre, colour sequence; bag board | S: r4, W: r5, N: r6, E: exit (bag door); shortcut door at (11,9) |
 
 Gates ("g") open when the room they sit in is solved. Obstacles ("o", "v", "l") open with the right tool.
 The bag door ("k") opens when the bag board is solved.
@@ -67,7 +83,7 @@ Every set of choices, with the route to the ending (E, the bag door):
 8. **Hammer + Cutter:** impossible in the main route, both need the one head (the Metal Cache head can make it possible).
 
 Checked on paper: no set of choices leaves the ending unreachable. The worst case is choice 5, where the
-boulder route is lost but the vine route stays. The route through the second door (r7 shortcut at (9,3))
+boulder route is lost but the vine route stays. The route through the second door (r7 shortcut at (11,9))
 is optional and needs a shaft and a rope touching in the bag. The ending never depends on it.
 
 ## Plan: chests and tools matter more
@@ -88,10 +104,9 @@ Decided with nemikan: chests and tools should matter more. The plan, built in pi
 5. Scarcity holds: no run can have everything, and every set of choices reaches the ending. The route harness and
    the selftest are extended with each piece.
 
-East Thicket shortcut (built): r5 has a pocket passage at (1,6) from the north, and a niche at (5,6). The
-Magnet Glove, used from (5,5) facing south, parks the metal crate at (5,7) in the niche. The west pocket then opens
-onto the south corridor: 8 moves from the west entrance to (6,7), down from 12. Without the magnet the room is as
-before, and its crate solution is unchanged. The edit is kept in build_rooms.py (HAND_PATCHES) so a rebuild keeps it.
+East Thicket shortcut (built): a metal crate plugs the corridor to the east door at (14,5). The Magnet Glove, used from
+(14,3) facing south, parks it at (14,4): 9 moves from the middle of the room to the east door, down from 17. The room can
+be finished without it.
 Resin and the Oil Dispenser (built, first use only): the South Creek chest (r6) holds Resin, in place of a Pyre
 Crystal. At the workbench, Resin makes the Oil Dispenser (key 8). Using it on bare floor in front of the player turns
 that cell to ice until the room is reset: crates slide across it and stop at the first cell that isn't oiled. Two
@@ -105,17 +120,9 @@ enough. Without oil the crate is stranded. Solver: unsolvable without oil, solva
 way past the Gatehouse entry. Built with per-cell doorways (6a5ed8e) and the arch tile ('a'). The arch's rule:
 the crate moves and the player stays put.
 
-North Pass badge (built): the Repulsor Badge is a third way past the r4 boulder. The metal crate at (8,5) is pushed
-west into the column with the badge (from (9,5)), then climbed north from (7,6), each time the player steps in
-behind it. When the crate reaches the boulder, both are smashed and the north exit opens. The chest moved to the
-corner at (3,1) and opens only once the wooden crate on the plate is solved. The west pocket gets a second way to
-the column (through (4,5) and (6,5)), so the Metal Cache is still reachable after the plate crate is placed.
-Route check: every craft route still gets its parts (the rope comes from the chest, which needs the crate solved).
-
-Step 4 notes (still to build): r5 has a metal crate at (5,7) that only walls off a west pocket (x1 to x4 of row 7),
-which holds no chest and has no link. That pocket is the candidate for a Magnet Glove shortcut once it connects
-elsewhere. r4 has no metal crate; a Repulsor Badge shortcut there would need one placed and its route checked.
-Each change must keep the room finishable without either tool, and the solver and the route harness must agree.
+North Pass badge (built): the Repulsor Badge is a third way past the r4 boulder. The metal crate at (11,2) is pushed west
+into the column from (12,2), then north from (10,3), stepping in behind it. At the boulder both are smashed and the north
+exit opens. This works before or after the wooden crates are solved.
 
 Built so far: step 1 (the lodestone chest, the Pyre reward at the second door). The route harness reports no dead
 ends with the new placement.

@@ -1,10 +1,6 @@
-"""Solves the crate puzzle of every room in prototype/rooms.json.
+"""The room rules in Python, one move at a time, used by the rule tests (test_*.py).
 
-For each room that has plates, searches all push sequences from the room's spawn point and reports:
-  - whether the room can be solved at all,
-  - the length of the shortest solution (moves, counting pushes as moves),
-  - how many pushes that solution needs, and which mechanics it used,
-  - how many states were expanded by the search.
+The 21 by 12 rooms are too big for this search. tools/room_solver (C#, run by build_rooms.py) solves those.
 
 Tile rules (zone.gd implements the same rules in _move, _floor and _beam_cells):
   '#' wall, 'b' crate, 'p' plate, 'i' ice (a pushed crate keeps sliding until blocked),
@@ -20,8 +16,6 @@ Tile rules (zone.gd implements the same rules in _move, _floor and _beam_cells):
       while the laser is on. The laser is on unless a crate sits on a switch,
   's' switch: a crate on it turns every laser off,
   any other letter is a solid object (chests, bench, gates, blockers).
-
-Run from the project root:  python prototype/tools/crate_solver.py
 """
 import heapq
 import json
@@ -585,25 +579,3 @@ def parse(room):
 def describe(events):
     names = ["push", "fill", "roll", "beam_pass"]
     return ", ".join(f"{n} {events.get(n, 0)}" for n in names)
-
-
-def main():
-    data = json.loads(ROOMS_FILE.read_text(encoding="utf-8"))
-    failed = False
-    for rid in sorted(data):
-        room = data[rid]
-        result = solve({"spawn": room["spawn"], "rows": room["rows"]})
-        if result is None:
-            print(f"{rid}: no crate puzzle")
-            continue
-        if result["steps"] is None:
-            failed = True
-            print(f"{rid}: UNSOLVABLE (explored {result['explored']} states)")
-        else:
-            print(f"{rid}: solvable, shortest {result['steps']} moves, {result['pushes']} pushes, "
-                  f"explored {result['explored']} states, events: {describe(result['events'])}")
-    return 1 if failed else 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

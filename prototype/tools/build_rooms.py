@@ -392,7 +392,7 @@ def main():
             rows, result = pick_mech_room(rid, room, gap_cells, chests)
         else:
             rows = room["rows"]
-            assert len(rows) == ROWS and all(len(r) == COLS for r in rows), rid
+            assert all(len(r) == len(rows[0]) for r in rows), rid  # each room has its own size: rows must agree
             if chests:
                 rows = place_objects(rows, room["spawn"], chests, gap_cells, rng, must_keep_solution=True)
             result = check_crate_room(rid, room, rows, chests)

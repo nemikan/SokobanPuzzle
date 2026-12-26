@@ -513,6 +513,18 @@ def _heuristic(lay, boxes):
 
 
 def solve(room, max_expanded=None):
+    """Solve a room of any size: COLS and ROWS are taken from the room's rows for the search, then restored."""
+    global COLS, ROWS, OFF
+    saved = (COLS, ROWS, OFF)
+    COLS, ROWS = len(room["rows"][0]), len(room["rows"])
+    OFF = {letter: d[1] * COLS + d[0] for letter, d in DIRS.items()}  # cell index step for each move
+    try:
+        return _solve(room, max_expanded)
+    finally:
+        COLS, ROWS, OFF = saved
+
+
+def _solve(room, max_expanded=None):
     """A* over the push states. The heuristic never overestimates, so the first solved state is a shortest one.
     With max_expanded, the search gives up after that many expansions and reports steps None with limit True."""
     lay = Layout(room)

@@ -59,6 +59,14 @@
   "knight": {
    "name": "Knight",
    "sheet": "heroes/knight.png"
+  },
+  "wizard": {
+   "name": "Wizard",
+   "sheet": "heroes/wizard.png"
+  },
+  "cloak": {
+   "name": "Red Cloak",
+   "sheet": "heroes/cloak.png"
   }
  },
  "active_hero": "knight"

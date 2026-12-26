@@ -320,6 +320,7 @@ func _process(_delta: float) -> bool:
 	save_checks()
 	panel_checks()
 	gamepad_checks()
+	hero_sheet_checks()
 	return true
 
 
@@ -1432,4 +1433,31 @@ func gamepad_checks() -> void:
 	var rt_ok := InputMap.event_is_action(trig, "tool_use")
 	_check("simulated pad input: A, the stick past its deadzone, and the right trigger match their actions", a_ok and stick_ok and dead_ok and rt_ok, "A %s stick %s deadzone %s RT %s" % [a_ok, stick_ok, dead_ok, rt_ok])
 	zc.queue_free()
+
+
+# Every hero in assets.json has a sheet of 80 by 64 (5 frames by 4 directions), and every frame has pixels.
+# The three heroes (knight, wizard, red cloak) must all be listed.
+func hero_sheet_checks() -> void:
+	var data = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/art/assets.json"))
+	var heroes: Dictionary = data.get("heroes", {}) if typeof(data) == TYPE_DICTIONARY else {}
+	var missing := []
+	for want in ["knight", "wizard", "cloak"]:
+		if not heroes.has(want):
+			missing.append("listed " + want)
+	var bad := []
+	for hid in heroes:
+		var img := Image.load_from_file("res://prototype/art/" + str(heroes[hid]["sheet"]))
+		if img == null or img.get_width() != 80 or img.get_height() != 64:
+			bad.append("%s sheet size" % hid)
+			continue
+		for row in 4:
+			for col in 5:
+				var empty := true
+				for y in 16:
+					for x in 16:
+						if img.get_pixel(col * 16 + x, row * 16 + y).a > 0.0:
+							empty = false
+				if empty:
+					bad.append("%s frame %d,%d empty" % [hid, col, row])
+	_check("all three heroes are listed, and every sheet has 5 by 4 frames with pixels", missing.is_empty() and bad.is_empty(), "missing %s bad %s" % [str(missing), str(bad)])
 

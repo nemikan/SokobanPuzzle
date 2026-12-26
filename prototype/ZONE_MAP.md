@@ -120,6 +120,25 @@ Each change must keep the room finishable without either tool, and the solver an
 Built so far: step 1 (the lodestone chest, the Pyre reward at the second door). The route harness reports no dead
 ends with the new placement.
 
+## Plan: Glue Pot rooms and the Gale Rune (next thread)
+
+Built so far on claude/glue-pot: the glue rules in the solver and the game (fused crates, the deep gap 'D', glue charges,
+undo and reset), the solver proof of a deep-gap room (unsolvable without glue, solvable in nine moves with one charge),
+and the room state a save keeps (INTERFACES.md). Not built: the glue rooms on the map, the harness, the ninth-slot
+screenshot, and the merge into the main checkout.
+
+Glue use one (next): an entrance on the Workshop side (reachable without oil), a deep gap between two chambers, and an
+exit toward the Gatehouse or beyond. The proof: unsolvable without glue, solvable with one charge. Route check: the
+ending must still be reachable by every other way in.
+
+Glue use two (after): a short bridge on a side route to a chest, so glue shortens a route instead of only blocking one.
+
+Safe first use: a deep gap in a room where a reset restores everything, so a mistake costs nothing.
+
+Gale Rune (after glue is merged): the second element. It pushes a light crate or a log from a distance, one step, in the
+direction the player faces, along an open line. It stays distinct from the Repulsor Badge, which moves heavy metal up
+close. Safe first use: a log on a pit. Two real uses: a log across a gap, and a crate onto a plate past a wall.
+
 ## Status
 
 Done: the rolling log (player and crate push it), the Log Gap (r8), the Metal Cache (r9, Repulsor Badge), the

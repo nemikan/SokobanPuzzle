@@ -5,7 +5,7 @@
    2,
    4
   ],
-  "hint": "A pit, a laser and a switch. Push a crate into the pit to fill it. A crate on the switch turns the laser off. Push every crate onto a plate to open the gate to the east.",
+  "hint": "The beam stops crates. A pit can be filled.",
   "rows": [
    "################",
    "#......#.......#",
@@ -49,7 +49,7 @@
    2,
    4
   ],
-  "hint": "Crates and plates. Solve the room to pass the gate south.",
+  "hint": "Crates and plates. Solve the room to pass.",
   "rows": [
    "################",
    "#p....#.###....#",
@@ -85,7 +85,7 @@
    7,
    1
   ],
-  "hint": "Three crates, three plates again. Solve the room to pass the gate south.",
+  "hint": "Three crates on three plates.",
   "rows": [
    "################",
    "#.###....#.C...#",
@@ -140,7 +140,7 @@
    1,
    4
   ],
-  "hint": "A maze with the workbench in it. Solve the crate here for a Wooden Shaft. Stand next to the bench, face it, and press E to craft.",
+  "hint": "A bench here. Something to craft.",
   "rows": [
    "################",
    "#C....#.......##",
@@ -183,7 +183,7 @@
    7,
    7
   ],
-  "hint": "A maze. Solve the crate for a Pyre Crystal. A boulder blocks the north exit: face it and press 1 for the Heavy Hammer. The light panel in this room wants the colours in this order: gold, blue, red, green.",
+  "hint": "A crate here. A boulder blocks the north.",
   "rows": [
    "################",
    "#.#...........##",
@@ -221,7 +221,7 @@
    1,
    4
   ],
-  "hint": "A maze. Solve the crate for a Pyre Crystal. Vines cover the east exit: face them and press 3, or 2 if the Hand Saw is fire-augmented.",
+  "hint": "Vines block the east. Something can cut them.",
   "rows": [
    "################",
    "#...#...#.C...##",
@@ -262,7 +262,7 @@
    7,
    1
   ],
-  "hint": "A maze. Solve the crate for a Pyre Crystal. A fallen log blocks the south exit: face it and press 2 for the Hand Saw.",
+  "hint": "Ice and a fallen log block the south.",
   "rows": [
    "################",
    "#.#...........##",
@@ -306,7 +306,7 @@
    7,
    3
   ],
-  "hint": "All three routes meet here. Solve the crate to unlock the bag board (B). Fit your crafted tool into its slot to open the door east. The light panel in this room wants the colours in this order: blue, gold, red, green.",
+  "hint": "All three routes meet here. The bag board opens the door.",
   "rows": [
    "################",
    "#...#.....BC..##",

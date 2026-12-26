@@ -48,7 +48,7 @@ def main():
     res = solve(GAP_ROOM)
     results.append(check(f"gap room solvable ({res['steps']} moves)", res["steps"] is not None))
     results.append(check("solution makes the piece fall into the gap", res["events"].get("fall", 0) == 1))
-    results.append(check("the piece falls on its first push, with no roll", res["events"].get("roll", 0) == 0))
+    results.append(check("the log rolls along the upper room before it falls into the gap", res["events"].get("roll", 0) >= 2))
 
     # 2. the same room without the piece is not solvable: the crate fills one pit and is lost
     res2 = solve(without_piece(GAP_ROOM))

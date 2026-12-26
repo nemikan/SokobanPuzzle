@@ -448,8 +448,9 @@ func _push_piece(r: Dictionary, cell: Vector2i, step: Vector2i, apply: bool) -> 
 			r["tiles"][c] = "."
 		r["pieces"].remove_at(i)
 		return "fall"
-	for c in fresh:
-		r["tiles"][c] = "T"
+	# every cell the piece now covers is a log cell, including the one it still shares with its old place
+	for c in old:
+		r["tiles"][c + step] = "T"
 	pc["a"] = pc["a"] + step
 	return "roll"
 

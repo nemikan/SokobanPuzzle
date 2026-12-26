@@ -44,7 +44,7 @@ CRATE_ROOMS = {
     "r0": {
         "name": "Crate Hall",
         "spawn": (2, 4),
-        "hint": "A pit, a laser and a switch. Push a crate into the pit to fill it. A crate on the switch turns the laser off. Push every crate onto a plate to open the gate to the east.",
+        "hint": "The beam stops crates. A pit can be filled.",
         "chests": ["C"],
         "rows": None,  # picked by pick_mech_room from candidates_r0_mech.txt
         "mech": True,
@@ -52,14 +52,14 @@ CRATE_ROOMS = {
     "r1": {
         "name": "Storeroom",
         "spawn": (2, 4),
-        "hint": "Crates and plates. Solve the room to pass the gate south.",
+        "hint": "Crates and plates. Solve the room to pass.",
         "chests": ["C"],
         "rows": read_candidate("candidates_r0_r1.txt", 1),
     },
     "r2": {
         "name": "Switch Room",
         "spawn": (7, 1),
-        "hint": "Three crates, three plates again. Solve the room to pass the gate south.",
+        "hint": "Three crates on three plates.",
         "chests": ["C"],
         "rows": read_candidate("candidates_r2.txt", 0),
     },
@@ -69,15 +69,15 @@ CRATE_ROOMS = {
 # Each maze also holds one crate puzzle. 'chests' reward on solve; 'special' objects are placed after.
 MAZE_ROOMS = {
     "r3": {"name": "Workshop", "spawn": (1, 4), "gaps": "NESW", "special": ["W"], "chests": ["C"],
-           "hint": "A maze with the workbench in it. Solve the crate here for a Wooden Shaft. Stand next to the bench, face it, and press E to craft."},
+           "hint": "A bench here. Something to craft."},
     "r4": {"name": "North Pass", "spawn": (7, 7), "gaps": "NSE", "special": [], "chests": ["C"],
-           "hint": "A maze. Solve the crate for a Pyre Crystal. A boulder blocks the north exit: face it and press 1 for the Heavy Hammer."},
+           "hint": "A boulder blocks the north. Something can break it."},
     "r5": {"name": "East Thicket", "spawn": (1, 4), "gaps": "WEN", "special": ["m"], "chests": ["C"],
-           "hint": "A maze. Solve the crate for a Pyre Crystal. Vines cover the east exit: face them and press 3, or 2 if the Hand Saw is fire-augmented."},
+           "hint": "Vines block the east. Something can cut them."},
     "r6": {"name": "South Creek", "spawn": (7, 1), "gaps": "NSW", "special": [], "chests": ["C"], "ice": 2,
-           "hint": "A maze. Solve the crate for a Pyre Crystal. A fallen log blocks the south exit: face it and press 2 for the Hand Saw."},
+           "hint": "A fallen log blocks the south."},
     "r7": {"name": "Gatehouse", "spawn": (7, 3), "gaps": "SWNE", "special": ["B"], "chests": ["C"], "min_steps": 15,
-           "hint": "All three routes meet here. Solve the crate to unlock the bag board (B). Fit your crafted tool into its slot to open the door east."},
+           "hint": "All three routes meet here. The bag board opens the door."},
 }
 
 MAZE_SEEDS = {"r3": 3, "r4": 5, "r5": 8, "r6": 13, "r7": 21}

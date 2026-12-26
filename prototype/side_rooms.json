@@ -5,12 +5,12 @@
    7,
    1
   ],
-  "hint": "A two-cell log lies across a gap of pits. Push it onto the pits so it falls in and the gap becomes floor. Then cross and push the crate onto the plate.",
+  "hint": "The pits split the room. Something long could bridge them.",
   "rows": [
    "################",
    "#..............#",
-   "#......b.......#",
-   "#......TT......#",
+   "#.TT...........#",
+   "#....##....b...#",
    "#######hh#######",
    "#..............#",
    "#......p....C..#",
@@ -19,8 +19,8 @@
   ],
   "pieces": [
    [
-    7,
-    3,
+    2,
+    2,
     "H"
    ]
   ],
@@ -43,7 +43,7 @@
     3
    ]
   },
-  "solution": "SSSS"
+  "solution": "WWWWWWSEEEEENESSNEEEEESWWWWNWSSS"
  },
  "r9": {
   "name": "Metal Cache",
@@ -51,7 +51,7 @@
    14,
    4
   ],
-  "hint": "A metal crate too heavy to push by hand. Stand south of it and use the Repulsor Badge to push it onto the side plate, opening the gate to the cache.",
+  "hint": "Something heavy sits by a plate.",
   "rows": [
    "################",
    "#...#..........#",
@@ -89,7 +89,7 @@
    14,
    4
   ],
-  "hint": "A metal crate sits past a pit, out of reach. Open the gate with the crate on the south plate, then stand beside the pit and use the Magnet Glove: the crate drops into the pit and fills it.",
+  "hint": "Something past the pit is out of reach.",
   "needs": "magnet",
   "rows": [
    "################",

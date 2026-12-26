@@ -1,0 +1,34 @@
+# Mechanic room candidates for r0 (pit, laser and switch). Written by:
+#   python prototype/tools/gen_crate_rooms.py mech 41 3 3000
+# build_rooms.py tries them in order and keeps the first whose chest placement still fills the pit
+# and passes the laser with a crate on the switch in the shortest solution.
+
+			"################",
+			"#......#.......#",
+			"#...s..#.p.#...#",
+			"#..#..bh.......#",
+			"#......#.......#",
+			"#......#......z#",
+			"#..b..b#......p#",
+			"#......#.......#",
+			"################",
+
+			"################",
+			"#....z.#.......#",
+			"#.#...bh..p....#",
+			"#.b....#p......#",
+			"#......#.s.....#",
+			"#......#.......#",
+			"#.....b#.......#",
+			"#......#.......#",
+			"################",
+
+			"################",
+			"#......#.......#",
+			"##b....h.......#",
+			"#.....b#....p..#",
+			"#..#...#.s.....#",
+			"#......#.......#",
+			"#.....b#.......#",
+			"#.z....#p......#",
+			"################",

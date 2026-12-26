@@ -839,8 +839,20 @@ func glue_checks() -> void:
 	zd.queue_free()
 
 
-# The Glue Gap, played through the game: from the Workshop's north edge, glue the two crates, push them
-# across the deep cells into a bridge, walk north and come out in the Gatehouse (r7).
+# The Glue Gap and Glue Cellar, played through the game with the solver's move strings (lower case = glue
+# in that direction). Each string is the shortest solution the solver finds in tools/test_glue_route.py.
+const GLUE_GAP_PATH := "NWWWWWWWWWWSWnWNEEEEEEEEEEESENNNNNN"
+const GLUE_CELLAR_PATH := "WWSSWWNENwWWWWWWWWW"
+
+func _replay(z, path: String) -> void:
+	for ch in path:
+		if ch in "nswe":
+			z.facing = ch.to_upper()
+			z._use_tool("glue")
+		else:
+			z._move(ch)
+
+
 func glue_route_checks() -> void:
 	var z = ZONE.new()
 	root.add_child(z)
@@ -851,18 +863,25 @@ func glue_route_checks() -> void:
 	z.facing = "N"
 	z._move("N")
 	_check("the Workshop's north edge leads into the Glue Gap", z.cur == "r12" and z.pos == Vector2i(13, 7), "in %s at %s" % [z.cur, z.pos])
-	z.facing = "N"
-	z._use_tool("glue")
-	_check("glue binds the crate pair in front of the player", int(z.rooms["r12"]["glue_left"]) == 0 and z.rooms["r12"]["fused"].size() == 1)
+	z.pos = Vector2i(13, 7)
+	z.rooms["r12"] = z._fresh_room("r12")
+	z.inv["glue"] = 1
+	_replay(z, GLUE_GAP_PATH)
+	_check("the Glue Gap is walked through with one glue charge (%d moves)" % GLUE_GAP_PATH.length(), z.cur == "r12" and z.pos == Vector2i(13, 1) and int(z.rooms["r12"]["glue_left"]) == 0, "in %s at %s" % [z.cur, z.pos])
 	z._move("N")
-	z._move("N")
-	_check("the fused crate wedges across the deep cells into a bridge", z.rooms["r12"]["fused"].is_empty() and z.rooms["r12"]["tiles"].get(Vector2i(13, 3)) == "." and z.rooms["r12"]["tiles"].get(Vector2i(13, 4)) == ".", "tiles %s %s" % [z.rooms["r12"]["tiles"].get(Vector2i(13, 3)), z.rooms["r12"]["tiles"].get(Vector2i(13, 4))])
-	for i in range(8):
-		z._move("N")
-		if z.cur != "r12":
-			break
-	_check("the player walks across the bridge and comes out in the Gatehouse", z.cur == "r7" and z.pos == Vector2i(13, 1), "in %s at %s" % [z.cur, z.pos])
+	_check("the north door leads out into the Gatehouse", z.cur == "r7" and z.pos == Vector2i(13, 1), "in %s at %s" % [z.cur, z.pos])
 	z.queue_free()
+
+	var zc = ZONE.new()
+	root.add_child(zc)
+	zc.inv["glue"] = 1
+	zc.cur = "r13"
+	zc.rooms["r13"] = zc._fresh_room("r13")
+	zc.pos = Vector2i(14, 5)
+	zc.facing = "W"
+	_replay(zc, GLUE_CELLAR_PATH)
+	_check("the Glue Cellar is walked through to its chest (%d moves)" % GLUE_CELLAR_PATH.length(), zc.cur == "r13" and zc.pos == Vector2i(2, 5), "in %s at %s" % [zc.cur, zc.pos])
+	zc.queue_free()
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.
 # Each check prints one line (ok or FAILED with the reason) after the routes.

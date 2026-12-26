@@ -13,6 +13,7 @@ Pessimistic rules, so a pass here means the real game is winnable too:
 
 Ways into r7 (the Gatehouse), each open for good once passed:
   - north boulder (r4): Heavy Hammer, Rope Ladder, or the Repulsor Badge (it drives a metal crate into the boulder),
+  - the Oil Arch (r11, a second doorway from the Workshop): the Oil Dispenser oils the floor past the arch,
   - east vines (r5): Precision Cutter, Tether Hook, or the fire-augmented Hand Saw,
   - south log (r6): Hand Saw or Tether Hook.
 Ending: reach r7 and own at least one bag-board tool (hammer, saw or cutter).
@@ -27,8 +28,8 @@ Run from the project root:  python prototype/tools/route_harness.py
 import sys
 from collections import deque
 
-PARTS = ("shaft", "head", "rope", "pyre", "lode")
-TOOLS = ("hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor")
+PARTS = ("shaft", "head", "rope", "pyre", "lode", "resin")
+TOOLS = ("hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor", "oil")
 RECIPES = {
     "hammer": {"shaft": 1, "head": 1},
     "saw": {"shaft": 1, "rope": 1},
@@ -37,18 +38,20 @@ RECIPES = {
     "ladder": {"rope": 1},
     "magnet": {"lode": 1},
     "repulsor": {"lode": 1},
+    "oil": {"resin": 1},
 }
 BAG_TOOLS = ("hammer", "saw", "cutter")
 # chest id -> (part, condition on the state)
 CHESTS = {
-    "r0": "shaft", "r1": "lode", "r2": "head", "r3": "shaft", "r4": "rope", "r5": "pyre", "r6": "pyre",
+    "r0": "shaft", "r1": "lode", "r2": "head", "r3": "shaft", "r4": "rope", "r5": "pyre", "r6": "resin",
     "r8": "pyre", "r7": "pyre", "r9": "head", "r10": "rope",
 }
 CHEST_IDS = list(CHESTS)
 
 
 def obstacle_open(tools, aug):
-    return ("hammer" in tools or "ladder" in tools or "repulsor" in tools) or \
+    # the Oil Arch is a fourth way into the Gatehouse: oil the floor, shove the crate onto its plate
+    return ("hammer" in tools or "ladder" in tools or "repulsor" in tools or "oil" in tools) or \
            ("cutter" in tools or "tether" in tools or ("saw" in tools and aug)) or \
            ("saw" in tools or "tether" in tools)
 
@@ -112,7 +115,7 @@ def won(s):
 
 
 def main():
-    start = {"parts": (0, 0, 0, 0, 0), "tools": frozenset(), "aug": False, "lode_taken": False,
+    start = {"parts": (0, 0, 0, 0, 0, 0), "tools": frozenset(), "aug": False, "lode_taken": False,
              "gate": False, "collected": 0}
     # explore every reachable state
     seen = {key(start): start}

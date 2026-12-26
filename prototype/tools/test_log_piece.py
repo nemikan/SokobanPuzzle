@@ -109,6 +109,17 @@ def main():
         results.append(check("piece moved to (6,3),(7,3)", [piece_cells(p) for p in new[4]] == [(idx((6, 3)), idx((7, 3)))]))
         results.append(check("no crate was created", new[1] == 0))
 
+    # 7. the Oil Arch: solvable only with the floor past the arch oiled (A), not without
+    import json as _json
+    side = _json.loads((Path(__file__).resolve().parents[1] / "side_rooms.json").read_text(encoding="utf-8"))
+    arch_rows = side["r11"]["rows"]
+    res_none = solve({"spawn": side["r11"]["spawn"], "rows": arch_rows})
+    results.append(check("the Oil Arch is unsolvable without oil", res_none["steps"] is None))
+    oiled = [list(r) for r in arch_rows]
+    oiled[3][5] = "i"
+    res_oil = solve({"spawn": side["r11"]["spawn"], "rows": ["".join(r) for r in oiled]})
+    results.append(check(f"the Oil Arch is solvable with the floor past the arch oiled ({res_oil['steps']} moves)", res_oil["steps"] is not None))
+
     print(f"{sum(results)}/{len(results)} checks passed")
     return 0 if all(results) else 1
 

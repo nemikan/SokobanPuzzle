@@ -81,6 +81,7 @@ class Layout:
         self.logs = set()
         self.emitters = []
         self.pieces = []  # (anchor index, orientation 0 for H, 1 for V) of each two-cell log piece
+        self.arch = set()  # low arches: crates pass under them, the player cannot stand on them
         for y, row in enumerate(room["rows"]):
             for x, ch in enumerate(row):
                 p = (x, y)
@@ -102,6 +103,9 @@ class Layout:
                     self.logs.add(p)
                 elif ch == "T":
                     pass  # a piece cell; the piece itself is in room["pieces"]
+                elif ch == "a":
+                    self.arch.add(p)
+                    self.boxes.add(p)  # a crate starts on the arch
                 elif ch == "z":
                     self.emitters.append(p)
                     self.solid.add(p)
@@ -128,6 +132,7 @@ class Layout:
         # bitmasks for the search
         self.m_interior = mask_of(c for c in ((x, y) for y in range(ROWS) for x in range(COLS)) if interior(c))
         self.m_solid = mask_of(self.solid)
+        self.m_arch = mask_of(self.arch)
         self.m_plates = mask_of(self.plates)
         self.m_switches = mask_of(self.switches)
         self.m_ice = mask_of(self.ice)
@@ -177,6 +182,11 @@ def step(lay, state, letter):
     nb = 1 << n
     if not (lay.m_interior & nb) or (lay.m_solid & nb) or (pits & nb) or (logs & nb):
         return None
+    stay = False
+    if lay.m_arch & nb:
+        if not (boxes & nb):
+            return None  # the player cannot step under an arch
+        stay = True  # a crate under the arch is shoved through; the player does not move
     if pm & nb:
         # the player pushes a log piece one step, like a block, and takes the cell it leaves
         return push_piece(lay, state, n, boxes, nb, off, [], crate=False)
@@ -194,8 +204,9 @@ def step(lay, state, letter):
     if not lit and in_beam:
         events.append("beam_pass")
     boxes_after = boxes & ~nb
+    newp = player if stay else n
     if pits & bb:
-        return (n, boxes_after, logs, pits & ~bb, pieces), tuple(events + ["fill"])
+        return (newp, boxes_after, logs, pits & ~bb, pieces), tuple(events + ["fill"])
     if pm & bb:
         return push_piece(lay, state, n, boxes_after, bb, off, events)
     if logs & bb:
@@ -211,7 +222,7 @@ def step(lay, state, letter):
         landing = beyond
     else:
         landing = slide_end(lay, beyond, off, boxes_after, logs | pm, pits)
-    return (n, boxes_after | (1 << landing), logs, pits, pieces), tuple(events)
+    return (newp, boxes_after | (1 << landing), logs, pits, pieces), tuple(events)
 
 
 def push_piece(lay, state, n, boxes_after, bb, off, events, crate=True):

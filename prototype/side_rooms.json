@@ -51,16 +51,16 @@
    14,
    4
   ],
-  "hint": "Something heavy sits by a plate.",
+  "hint": "A metal crate, too heavy to push by hand. Something moves it one step at a time.",
   "rows": [
    "################",
-   "#...#..........#",
-   "#...#..........#",
-   "#...#......p...#",
-   "#.C.g......m...#",
-   "#...#..........#",
-   "#...#..........#",
-   "#...#..........#",
+   "#..............#",
+   "#..........m...#",
+   "#########.######",
+   "#.C.g..........#",
+   "#..............#",
+   "#........p.....#",
+   "#..............#",
    "################"
   ],
   "pieces": [],
@@ -80,7 +80,7 @@
     1
    ]
   },
-  "solution": "WWSWN",
+  "solution": "WWWWWNNNEEESWUWUNWWSUSUSUSU",
   "needs": "repulsor"
  },
  "r10": {

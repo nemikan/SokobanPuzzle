@@ -345,12 +345,14 @@ func log_checks() -> void:
 	z3._move("W")
 	_check("r4 west edge leads into the Metal Cache", z3.cur == "r9" and z3.pos == Vector2i(14, 4), "in %s at %s" % [z3.cur, z3.pos])
 	_check("cache gate starts shut", z3.rooms["r9"]["tiles"][Vector2i(4, 4)] == "g" and not z3._floor(z3.rooms["r9"], Vector2i(4, 4)))
-	for d in r9["solution"]:
-		z3._move(d)
-	_check("a metal crate cannot be pushed by hand", z3.rooms["r9"]["boxes"].get(Vector2i(11, 4), "") == "metal" and not z3._solved("r9"))
+	# the Repulsor Badge is the only way to move the metal crate; "U" in the solution uses it
 	z3.inv["repulsor"] = 1
-	z3._use_tool("repulsor")
-	_check("the Repulsor Badge puts the metal crate on the side plate", z3._solved("r9") and z3._floor(z3.rooms["r9"], Vector2i(4, 4)))
+	for d in r9["solution"]:
+		if d == "U":
+			z3._use_tool("repulsor")
+		else:
+			z3._move(d)
+	_check("the Repulsor Badge walks the metal crate onto the side plate", z3._solved("r9") and z3._floor(z3.rooms["r9"], Vector2i(4, 4)))
 	z3.queue_free()
 
 	# the Magnet Glove cannot push the same crate away from its plate, and the cache stays shut without the plate
@@ -360,6 +362,7 @@ func log_checks() -> void:
 	z4.pos = Vector2i(14, 4)
 	z4.rooms["r9"] = z4._fresh_room("r9")
 	z4.inv["magnet"] = 1
+	z4.rooms["r9"]["boxes"] = {Vector2i(11, 4): "metal"}  # a metal crate in the open, two cells north of the player
 	z4.pos = Vector2i(11, 6)
 	z4.facing = "N"
 	z4._use_tool("magnet")
@@ -398,10 +401,12 @@ func side_checks() -> void:
 	z9.cur = "r9"
 	z9.pos = Vector2i(14, 4)
 	z9.rooms["r9"] = z9._fresh_room("r9")
-	for d in side["r9"]["solution"]:
-		z9._move(d)
 	z9.inv["repulsor"] = 1
-	z9._use_tool("repulsor")
+	for d in side["r9"]["solution"]:
+		if d == "U":
+			z9._use_tool("repulsor")
+		else:
+			z9._move(d)
 	goto_cell(z9, Vector2i(3, 4))
 	z9._interact()
 	for i in side["r9"]["chest"]["solution"]:

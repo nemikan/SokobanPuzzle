@@ -2,24 +2,27 @@
  "r8": {
   "name": "Log Gap",
   "spawn": [
-   7,
+   10,
    1
   ],
   "hint": "The pits split the room. Something long could bridge them.",
   "rows": [
-   "################",
-   "#..............#",
-   "#.TT...........#",
-   "#....##....b...#",
-   "#######hh#######",
-   "#..............#",
-   "#......p....C..#",
-   "#..............#",
-   "################"
+   "#####################",
+   "##..................#",
+   "###TT.##.....##....##",
+   "#..b..##.......##.#.#",
+   "##.......b..#...##..#",
+   "#########hh##########",
+   "#######....#..#######",
+   "#...#..........#..#.#",
+   "#.#p..#..#..........#",
+   "#........#....p.....#",
+   "#C.....##......#.#..#",
+   "#####################"
   ],
   "pieces": [
    [
-    2,
+    3,
     2,
     "H"
    ]
@@ -43,25 +46,29 @@
     3
    ]
   },
-  "solution": "WWWWWWSEEEEENESSNEEEEESWWWWNWSSS"
+  "solution": "SSWWSWWWWWWNEESEEEENNNWWWWWSNEEEEESSSWWWNSWWWNESEEEEENEESWWWWWWEEEENNNWWWSWSWWSEEEEEWWWNNNEEEESSESNNNWWWWSWSSEEEENESSSNNNNNWWWWSSWSENNNEEESSSESSWSENNNNNNWWWWSSSEWNNNEEESSSESSSEEENESWWWNNNNNNWWWWWSSSEEENESSSESWWNWSSNEEEEEESNWWWWWSSWWWWNENEEEEESSEEENNWWWWWSSWWSWWWN",
+  "pushes": 46
  },
  "r9": {
   "name": "Metal Cache",
   "spawn": [
-   14,
-   4
+   19,
+   5
   ],
-  "hint": "A metal crate, too heavy to push by hand. Something moves it one step at a time.",
+  "hint": "Metal crates, too heavy to push by hand. Something could shove them away.",
   "rows": [
-   "################",
-   "#..............#",
-   "#..........m...#",
-   "#########.######",
-   "#.C.g..........#",
-   "#..............#",
-   "#........p.....#",
-   "#..............#",
-   "################"
+   "#####################",
+   "#C..h.#..#..p.......#",
+   "#..#.h.###.#.#......#",
+   "##m....###.#........#",
+   "#..#..#m.#....#....##",
+   "#.#.#....g..#.......#",
+   "#...m.#..#p##.....b.#",
+   "##.......#..p..m#...#",
+   "#hm...#..##...#.....#",
+   "#..##...##....m...#.#",
+   "#......#.###...#....#",
+   "#####################"
   ],
   "pieces": [],
   "chest": {
@@ -80,27 +87,31 @@
     1
    ]
   },
-  "solution": "WWWWWNNNEEESWUWUNWWSUSUSUSU",
-  "needs": "repulsor"
+  "solution": "SSSWWWWN7EENNW7W7SWWN7N7N7EENNW7ESSSSSSW7W7SWWN7N7EEENEENEENWWWNWWSSENNNNNWNWWS7NEESEENWWSSWSW7W7NNNWWSS7SEENEENNWESSWSWWWS7SWWSSWWWWWNWWNNEN7NEESESSSSSSWWWN7N7NENE7SEEEENNWWNNWWWSWSSE7ESEEEN7WWWNE7SEEEN7N7SSWWNE7SEEEENNWWN7SEESSWWN7N7N7N7NENW7SWWN7NNWW",
+  "needs": "repulsor",
+  "pushes": 44
  },
  "r10": {
   "name": "Pit Pull",
   "spawn": [
-   14,
-   4
+   19,
+   5
   ],
-  "hint": "Something past the pit is out of reach. A plate may open the gate.",
+  "hint": "The plates open the gate. Past it, something has to pull metal crates into pits.",
   "needs": "magnet",
   "rows": [
-   "################",
-   "################",
-   "################",
-   "################",
-   "#.C...mh.g.#...#",
-   "#########......#",
-   "#########..p.b.#",
-   "#########......#",
-   "################"
+   "#####################",
+   "#C..#.####.......#..#",
+   "#...#...##.p..b....##",
+   "##.mm.h.##....#....##",
+   "#m#.#..#.#...#..b..p#",
+   "#.#h#.#..g.....#....#",
+   "#.#.#...##....b#....#",
+   "#.....#h.#......#...#",
+   "#........#.......#..#",
+   "#.h......#.......#.p#",
+   "#........#..........#",
+   "#####################"
   ],
   "pieces": [],
   "chest": {
@@ -117,7 +128,8 @@
     1
    ]
   },
-  "solution": "SSWWNWWNWWM"
+  "solution": "NWNWWWSEENNWWWESSWSSWSSEENWWWSWNNNNNSSEEENENEEESWSENNNWWNWWWWSEENESESSEEESSSSNNNNWNNWWWSNWWSWSSEENEEEEWWWWSWWWWWWWSWWSWWWWN6SSN6SSN6ENEEW6EEW6SSSWN6ENEEW6EEW6SWWNNENNS6NNS6NNS6NNS6NNS6EESW6W6SWSSN6SSN6SSN6SSN6SSN6WNNENNNNEW6EEW6SWSSN6SSWSSEENEEW6SWWNNN6SSN6SSN6SSN6WNNENNNNWWNNW",
+  "pushes": 54
  },
  "r11": {
   "name": "Oil Arch",
@@ -125,63 +137,74 @@
    2,
    1
   ],
-  "hint": "A crate is stuck under a low arch. Something slick might carry it past.",
+  "hint": "A crate is stuck under a low arch. Something slick might carry it farther.",
   "needs": "oil",
   "rows": [
-   "################",
-   "#..............#",
-   "#.#####........#",
-   "#...a.p#.......#",
-   "#..............#",
-   "################",
-   "################",
-   "################",
-   "################"
+   "#####################",
+   "#.....#.......#.....#",
+   "#.##.p.b....p.p.p...#",
+   "#......#........#b..#",
+   "##......#.....#.....#",
+   "#.......#.....#.....#",
+   "#...p...#....#..###.#",
+   "#..#...##..#........#",
+   "#.#..#......#..b...##",
+   "#..#a............b..#",
+   "#......#.#..........#",
+   "#####################"
   ],
   "pieces": [],
   "chest": {},
-  "solution": null
+  "solution": "EESSSSSSEESEEENNNNNNWWWSSSWWS8S8EESSSWWNENEEEEEEEENNENENNEENENWWWSSSSSWSSENNNNNEENNWWWEEESSWWNWNESSSSSSEEESWWSWNNNNNNEENNNWWSENEESSSWWWNWNWSEESEENENNWWSWNEEESW",
+  "pushes": 30
  },
  "r12": {
   "name": "Glue Gap",
   "spawn": [
-   13,
-   7
+   10,
+   10
   ],
-  "hint": "Two crates lie apart. Something sticky could bind them into a bridge.",
+  "hint": "Lone crates are lost in the deep gap. Something sticky could bind two into a bridge.",
   "rows": [
-   "#############.##",
-   "#.............##",
-   "#.............##",
-   "#############D##",
-   "#############D##",
-   "#.b...........##",
-   "#.......b.....##",
-   "#.............##",
-   "#############.##"
+   "#####################",
+   "##########.##########",
+   "##########.##########",
+   "##########D##########",
+   "##########D##########",
+   "#...#.......#.#.....#",
+   "#...............b.###",
+   "#..b#..#...#.......##",
+   "##.....#.......#....#",
+   "#.#.....##..#..b#...#",
+   "##..###..#...#....#.#",
+   "#####################"
   ],
   "pieces": [],
   "chest": {},
-  "solution": null,
-  "glue": 1
+  "solution": "NNEENEEEEENWWSWWNWWWWWWWSSWWWNWNESSEENNEEEEEEESEEENWSWWNWWWWWWSSWWWNNEWSSEENENEEEEEESEENWSSWWWNNWWWWSSWWWNNEESENEESSEEEENENWSSWWNNWWWWWNEEESSSEEEENNWESSWWNWNWNESSEN9NNNNNN",
+  "glue": 1,
+  "pushes": 18
  },
  "r13": {
   "name": "Glue Cellar",
   "spawn": [
-   14,
+   19,
    5
   ],
-  "hint": "A chest waits past two deep cells. A crate has to be dropped in beside the other one first.",
+  "hint": "The plates open the chest's gate. A deep gap lies before it, two cells wide.",
   "rows": [
-   "################",
-   "################",
-   "################",
-   "################",
-   "################",
-   "#C....DD.b.....#",
-   "#########.b..###",
-   "#########....###",
-   "################"
+   "#####################",
+   "######...#.......#.##",
+   "######..b#..ip##....#",
+   "######b.....i#.i..#.#",
+   "#######........bp...#",
+   "#Cg.DD...#.....i#...#",
+   "######.......##....##",
+   "######...#.....b#..i#",
+   "######...b.....bi.i##",
+   "######..............#",
+   "#######.......#...#.#",
+   "#####################"
   ],
   "pieces": [],
   "chest": {
@@ -203,26 +226,30 @@
     3
    ]
   },
-  "solution": null,
-  "glue": 1
+  "solution": "NWWWWWWSWSSSEEENNNWNEWWWSWNNWNESWWWWNNESSSSNEESSWWEESSWSWNNWWNE9NENEEESSWWSWWNEENWWWWW",
+  "glue": 1,
+  "pushes": 24
  },
  "r14": {
   "name": "Gust Island",
   "spawn": [
-   4,
+   10,
    1
   ],
-  "hint": "A crate sits on an island the deep gaps cut off. A gust from two sides might push it onto the plate.",
+  "hint": "Deep gaps cut off an island with two crates. Gusts could push them from afar.",
   "rows": [
-   "################",
-   "#.Cg.###########",
-   "####.DDDDD######",
-   "####.D.#pD######",
-   "####.D.b.D######",
-   "####.D...D######",
-   "####.DDDDD######",
-   "####.....#######",
-   "################"
+   "#####################",
+   "#C.g....#......p..p.#",
+   "#..#...#......#.....#",
+   "####............##..#",
+   "#.DDDDDDD..#...##.#.#",
+   "#.D.b...D...........#",
+   "#.D.pp..D..#.....#..#",
+   "#.D...b.D....b..b...#",
+   "#.D..#..D..#.#..#...#",
+   "#.DDDDDDD....b..#..p#",
+   "#..................##",
+   "#####################"
   ],
   "pieces": [],
   "chest": {
@@ -244,7 +271,8 @@
     3
    ]
   },
-  "solution": null,
-  "gale": 2
+  "solution": "SSWWWWNNWWS0SEEEEESSSSSSSWWWN0EEENNNNW0SEEEENEESSWNENWSWNNNNNWNEEWSSSSSSEEEESEENNWSSWSESWWWNWWSWNNNNENNNNNEEEESWWSWSSSWWNNNNWNEEE",
+  "gale": 3,
+  "pushes": 33
  }
 }

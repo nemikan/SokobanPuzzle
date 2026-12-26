@@ -4,7 +4,7 @@ Shared contracts for the prototype. Keep changes here small and agree them befor
 
 ## Layout data (prototype/rooms.json)
 Written by `prototype/tools/build_rooms.py` from `prototype/tools/room_layouts.py` (edit the layouts there, not here). It
-needs the .NET SDK, because the solver (`tools/room_solver`) is C#. Each room is keyed `r0`..`r14`:
+needs Node.js, because the solver (`tools/room_solver.mjs`) is a Node script. `tools/room_gen.mjs` searches for new layouts. Each room is keyed `r0`..`r14`:
 - `name`, `hint`, `spawn` ([x, y], always open floor), `rows` (up to 12 strings of up to 21 characters)
 - `solution`: the keys that solve the crate puzzle from the spawn. N S W E are moves; a digit is that tool's key
   (6 Magnet Glove, 7 Repulsor Badge, 8 Oil Dispenser, 9 Glue Pot, 0 Gale Rune), used the way the player then faces

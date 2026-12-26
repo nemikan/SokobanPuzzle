@@ -1,6 +1,6 @@
 """The room rules in Python, one move at a time, used by the rule tests (test_*.py).
 
-The 21 by 12 rooms are too big for this search. tools/room_solver (C#, run by build_rooms.py) solves those.
+The 21 by 12 rooms are too big for this search. tools/room_solver.mjs (run by build_rooms.py) solves those.
 
 Tile rules (zone.gd implements the same rules in _move, _floor and _beam_cells):
   '#' wall, 'b' crate, 'p' plate, 'i' ice (a pushed crate keeps sliding until blocked),

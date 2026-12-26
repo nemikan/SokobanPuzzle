@@ -1,12 +1,12 @@
 # Zone map (prototype)
 
-The zone is eight screens, r0 to r7. This file describes the map as it is built now, the scarce parts,
+The zone is eight main rooms, r0 to r7, and seven side rooms, r8 to r14. This file describes the map as it is built now, the scarce parts,
 which tool opens which obstacle, and the route to the ending for each choice. It is the plan for the
 branching work; `prototype/game/INTERFACES.md` holds the contracts.
 
 ## Room sizes and puzzles
 
-The main rooms (r0 to r7) are 21 by 12. Every layout is in `tools/room_layouts.py`; `tools/build_rooms.py` proves each one
+Every room is 21 by 12. Every layout is in `tools/room_layouts.py`; `tools/build_rooms.py` proves each one
 and writes the room files. A doorway with no cell in LINKS sits in the middle of its side: (10,0), (10,11), (0,5), (20,5).
 
 | Room | Puzzle | Pushes |
@@ -18,7 +18,14 @@ and writes the room files. A doorway with no cell in LINKS sits in the middle of
 | r4 | West: a crate fills the pit, two go on plates. East: two crates. The chest is behind an inner gate | about 46 |
 | r5 | West: three crates. East: two crates round the metal crate that plugs the corridor. The chest is behind an inner gate | about 56 |
 | r6 | West: crates on ice. East: a crate fills one cell of the creek and another crosses to the south bank, where the chest and the south door are | about 53 |
-| r7 | The beam from the east part crosses the west part: put a crate on the switch, place the west crates, then finish the east | about 70 |
+| r7 | The beam from the east part crosses the west part: put a crate on the switch, place the west crates, then finish the east | about 59 |
+| r8 | The log falls into the two pits, then two crates cross to the plates | 46 |
+| r9 | Repulsor Badge: two metal crates and a wooden one on three plates open the gate; past it, metal crates clear the way to the chest | 44 |
+| r10 | Three crates on plates open the gate; past it, the Magnet Glove pulls metal crates out of the way and into a pit | 54 |
+| r11 | West: a crate under a low arch needs both charges of oil. East: three crates. Then the door to the Gatehouse opens | 30 |
+| r12 | Two of three crates are lined up, glued, and wedged into the deep gap | 18 |
+| r13 | East: crates on ice open the chest's gate. West: two glued crates bridge the gap before the chest. The way south is always open | 24 |
+| r14 | West: three gusts put two island crates on their plates. East: three crates | 33 |
 
 ## Rooms and links
 
@@ -112,13 +119,10 @@ Crystal. At the workbench, Resin makes the Oil Dispenser (key 8). Using it on ba
 that cell to ice until the room is reset: crates slide across it and stop at the first cell that isn't oiled. Two
 charges per room. The main-route use is still to do: a place where oiled floor is the way past something.
 
-Oil Arch (built, r11): a fourth way into the Gatehouse. It opens from a second doorway on the Workshop's north side
-(2,0), and its east door (15,4) leads into the Gatehouse's west side at (0,1). A crate sits under a low arch at (4,3);
-the player never stands on the arch, so the first shove leaves the crate on the floor past it. Oiling that floor
-cell (5,3) from the south lets one shove carry the crate onto the plate at (6,3), which opens the door. One charge is
-enough. Without oil the crate is stranded. Solver: unsolvable without oil, solvable with it (6 moves). Harness: oil is a
-way past the Gatehouse entry. Built with per-cell doorways (6a5ed8e) and the arch tile ('a'). The arch's rule:
-the crate moves and the player stays put.
+Oil Arch (built, r11): a fourth way into the Gatehouse. It opens from a second doorway on the Workshop's north side (2,0),
+and its east door leads into the Gatehouse's west side at (0,2). The player never stands on the arch, so one shove has to
+carry the crate the whole way to its plate, over two oiled cells. Oil goes on the cell the player faces, so the player
+has to walk toward that cell from behind. The solver follows that rule.
 
 North Pass badge (built): the Repulsor Badge is a third way past the r4 boulder. The metal crate at (11,2) is pushed west
 into the column from (12,2), then north from (10,3), stepping in behind it. At the boulder both are smashed and the north
@@ -166,9 +170,9 @@ enters them. Each side area has its own chest puzzle, and each reward is a part 
 
 | Room | Name | Entered from | What it needs | Chest puzzle | Reward |
 |---|---|---|---|---|---|
-| r8 | Log Gap | r5 south edge | The log drops into a two-cell pit gap (pushed by the player or a crate), then one crate goes onto the plate. | toggle chain | Pyre Crystal |
-| r9 | Metal Cache | r4 west edge | The Repulsor Badge pushes the metal crate onto the side plate, which opens the inner gate. | sequence (2, 0, 3, 1) | Hardened Steel Head |
-| r10 | Pit Pull | r0 west edge | The crate on the south plate opens the gate. Then the Magnet Glove pulls the metal crate into the one-cell pit, which fills it. | count match | Coiled Rope |
+| r8 | Log Gap | r5 south edge | The log drops into a two-cell pit gap, then two crates go onto the plates. | toggle chain | Pyre Crystal |
+| r9 | Metal Cache | r4 west edge | The Repulsor Badge, twice over: for the plates that open the inner gate, and for the way past it. | sequence (2, 0, 3, 1) | Hardened Steel Head |
+| r10 | Pit Pull | r0 west edge | Three crates on plates open the gate. Then the Magnet Glove clears the way to the chest. | count match | Coiled Rope |
 
 So a run with the Repulsor Badge gets the Metal Cache head, and a run with the Magnet Glove gets the Pit Pull rope. The
 lodestone is one part, so a run gets one of the two. The Hammer and the Cutter both need a head, so a run that opens

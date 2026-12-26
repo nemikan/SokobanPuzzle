@@ -22,9 +22,8 @@ from room_layouts import LAYOUTS  # noqa: E402
 from rooms_tool import solve_jobs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-TOOLS = ("oil", "glue", "gale", "magnet", "repulsor")
 # doorways that can only be walked to after the room's own puzzle is solved, on purpose
-BEHIND_PUZZLE = {("r0", "E"), ("r6", "S")}
+BEHIND_PUZZLE = {("r0", "E"), ("r6", "S"), ("r11", "E"), ("r12", "N")}
 
 
 def door_cells():
@@ -47,9 +46,6 @@ def middle(side, w, h):
 
 def job(rid, room, rows, **changes):
     out = {"id": rid, "rows": rows, "spawn": room["spawn"], "pieces": room.get("pieces", []), "weight": 2}
-    for t in TOOLS:
-        if t in room.get("tools", {}):
-            out[t] = room["tools"][t]
     out.update(changes)
     return out
 
@@ -61,7 +57,7 @@ def swap(rows, chars, to):
 def only_stage(rows, cols):
     """The room with the crates and plates outside a column range frozen: crates as walls, plates as floor."""
     lo, hi = cols[:2]
-    return ["".join(c if lo <= x <= hi else {"b": "X", "P": "X", "p": ".", "S": "M"}.get(c, c) for x, c in enumerate(r)) for r in rows]
+    return ["".join(c if lo <= x <= hi else {"b": "X", "P": "X", "a": "X", "p": ".", "S": "M"}.get(c, c) for x, c in enumerate(r)) for r in rows]
 
 
 def play(rid, room):
@@ -69,10 +65,12 @@ def play(rid, room):
     rows, path, actions = room["rows"], "", 0
     spawn = room["spawn"]
     for stage in room["stages"]:
-        extra = room.get("goal", {}) if stage == room["stages"][-1] else {}
-        if "hold" in stage:
-            extra = dict(extra, hold=True)
-        res = solve_jobs([job(rid, room, only_stage(rows, stage), spawn=spawn, **extra)])[0]
+        extra = stage[2] if len(stage) > 2 else {}
+        if extra == "hold":
+            extra = {"hold": True}
+        # metal crates of the other parts stay put too
+        here = ["".join("X" if c == "m" and not stage[0] <= x <= stage[1] else c for x, c in enumerate(r)) for r in only_stage(rows, stage)]
+        res = solve_jobs([job(rid, room, here, spawn=spawn, **extra)])[0]
         if not res["solved"]:
             raise RuntimeError(f"{rid}: columns {stage} have no solution (states {res['states']}, gave up: {res['limit']})")
         path += res["path"]
@@ -85,9 +83,11 @@ def play(rid, room):
                 was = room["rows"][y][x]
                 if c == "@":
                     spawn, c = [x, y], ("p" if was == "p" else "s" if was == "s" else "i" if was == "i" else ".")
-                row += rows[y][x] if not lo <= x <= hi and rows[y][x] in "bPpS" else c
+                row += rows[y][x] if not lo <= x <= hi and rows[y][x] in "bPpSm" else c
             after.append(row)
         rows = after
+        if not any("p" in r for r in rows):
+            rows = swap(rows, "g", ".")  # every plate is covered, so the inner gate is open
     return path, actions, rows, spawn
 
 
@@ -111,7 +111,7 @@ def check_doors(rid, room, rows, start, doors, when):
         x, y = cell or middle(side, w, h)
         assert (y in (0, h - 1)) if side in "NS" else (x in (0, w - 1)), f"{rid}: doorway {side} {x},{y} is not on its side"
         step = {"N": (x, y + 1), "S": (x, y - 1), "W": (x + 1, y), "E": (x - 1, y)}[side]
-        if step not in seen and not (when == "before" and ((rid, side) in BEHIND_PUZZLE or (rid, side) in room.get("behind", []))):
+        if step not in seen and not (when == "before" and (rid, side) in BEHIND_PUZZLE):
             raise RuntimeError(f"{rid}: the doorway {side} at {x},{y} cannot be walked to {when} solving")
 
 
@@ -136,8 +136,6 @@ def check_proofs(rid, room):
         for x, y, c in ch.pop("put", []):
             rows = [r[:x] + c + r[x + 1:] if yy == y else r for yy, r in enumerate(rows)]
         base = job(rid, room, rows)
-        for t in TOOLS:
-            base.pop(t, None)
         base.update(ch)
         jobs.append(base)
     if not jobs:

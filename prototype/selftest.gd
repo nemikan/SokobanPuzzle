@@ -16,10 +16,32 @@ var failures: Array = []
 
 func load_solutions() -> void:
 	var data = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/rooms.json"))
+	data.merge(JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json")))
 	for id in data:
 		if data[id]["solution"] != null:
 			solutions[id] = data[id]["solution"]
-		chest_solutions[id] = data[id]["chest"]["solution"]
+		if data[id]["chest"].has("solution"):
+			chest_solutions[id] = data[id]["chest"]["solution"]
+
+
+# Presses keys the way a player does: N S W E move or turn, and a digit uses that tool in the direction faced.
+func play_keys(z, keys: String) -> void:
+	for k in keys:
+		if ZONE.DIR_VEC.has(k):
+			z._move(k)
+		else:
+			z._use_tool(ZONE.USE_TOOLS[(int(k) + 9) % 10])
+
+
+# A new game standing at a room's spawn cell with the given tools.
+func in_room(id: String, tools: Array = []) -> Object:
+	var z = ZONE.new()
+	root.add_child(z)
+	z.cur = id
+	z.pos = z.ROOMS[id]["spawn"]
+	for t in tools:
+		z.inv[t] = 1
+	return z
 
 
 func plan(z, goal: Vector2i) -> Array:
@@ -105,8 +127,7 @@ func run_step(z, step: String) -> bool:
 		if z.cur != rid or not goto_cell(z, z.ROOMS[rid]["spawn"]):
 			failures.append("%s not at its spawn" % rid)
 			return false
-		for d in solutions[rid]:
-			z._move(d)
+		play_keys(z, solutions[rid])
 		return true
 	if step.begins_with("check:"):
 		# the room's crate puzzle must read as solved in the game itself
@@ -324,7 +345,6 @@ func _process(_delta: float) -> bool:
 	glue_route_checks()
 	gust_checks()
 	island_checks()
-	island_walk_checks()
 	describe_checks()
 	hint_checks()
 	hero_checks()
@@ -343,140 +363,49 @@ func leave(z, id: String, side: String) -> void:
 	z._move(side)
 
 
-# Side areas and the two-cell log piece, through the real game code (no route output, just checks).
-# r8 (Log Gap) is entered from r5's south edge. Its solution drops the log into the pits and pushes the crate
-# onto the plate. Without the log the crate fills the first pit and the plate is out of reach.
-# r9 (Metal Cache) is entered from r4's west edge. Its metal crate on the side plate opens the gate.
+# The side rooms, through the real game code: each doorway leads where it should, the stored solution works with the
+# right tool, and the chest gives its reward. (tools/build_rooms.py proves that they cannot be done without the tool.)
 func log_checks() -> void:
-	var side: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json"))
-	var z = ZONE.new()
-	root.add_child(z)
-	var r8: Dictionary = side["r8"]
-	var r9: Dictionary = side["r9"]
-	leave(z, "r5", "S")
-	_check("r5 south edge leads into the Log Gap", z.cur == "r8" and z.pos == Vector2i(7, 1), "in %s at %s" % [z.cur, z.pos])
-	_check("Log Gap starts with pits under the log", z.rooms["r8"]["tiles"][Vector2i(7, 4)] == "h")
-	for d in r8["solution"]:
-		z._move(d)
-	_check("Log Gap is solved by the log and one crate", z._solved("r8"))
-	_check("the gap pits are floor after the log falls", z.rooms["r8"]["tiles"][Vector2i(7, 4)] == "." and z.rooms["r8"]["tiles"][Vector2i(8, 4)] == ".")
-	_check("the log is gone", z.rooms["r8"]["pieces"].is_empty())
-	z.queue_free()
+	for link in [["r5", "S", "r8", "N"], ["r4", "W", "r9", "E"], ["r0", "W", "r10", "E"], ["r12", "W", "r13", "E"], ["r13", "S", "r14", "N"]]:
+		var z = in_room(link[0])
+		leave(z, link[0], link[1])
+		_check("%s %s leads into %s" % [link[0], link[1], link[2]], z.cur == link[2] and z.pos == z._gap(link[2], link[3]) - ZONE.DIR_VEC[link[3]], "in %s at %s" % [z.cur, z.pos])
+		z.queue_free()
+	for side in [["r8", [], "pyre"], ["r9", ["repulsor"], "head"], ["r10", ["magnet"], "rope"], ["r13", ["glue"], "pyre"], ["r14", ["gale"], "pyre"]]:
+		var id: String = side[0]
+		var z = in_room(id, side[1])
+		play_keys(z, solutions[id])
+		_check("%s is solved by its stored keys" % id, z.cur == id and z._solved(id))
+		failures.clear()
+		run_step(z, "chest")
+		_check("the %s chest gives its %s" % [id, side[2]], int(z.inv.get(side[2], 0)) == 1, str(failures))
+		z.queue_free()
+	var zl = in_room("r8")
+	play_keys(zl, solutions["r8"])
+	_check("the log fell into the Log Gap's pits, which are floor now", zl.rooms["r8"]["pieces"].is_empty() and zl.rooms["r8"]["tiles"][Vector2i(9, 5)] == "." and zl.rooms["r8"]["tiles"][Vector2i(10, 5)] == ".")
+	zl.queue_free()
 
-	# without the log: the same crate walk fails
-	var z2 = ZONE.new()
-	root.add_child(z2)
-	var rows: Array = []
-	for row in r8["rows"]:
-		rows.append((row as String).replace("T", "."))
-	z2.ROOMS["r8"]["rows"] = rows
-	z2.ROOMS["r8"]["pieces"] = []
-	z2.rooms["r8"] = z2._fresh_room("r8")
-	z2.cur = "r8"
-	z2.pos = z2.ROOMS["r8"]["spawn"]
-	for d in r8["solution"]:
-		z2._move(d)
-	_check("without the log the Log Gap is not solved", not z2._solved("r8"))
-	z2.queue_free()
 
-	# Metal Cache: the gate opens only when the metal crate sits on the side plate
-	var z3 = ZONE.new()
-	root.add_child(z3)
-	leave(z3, "r4", "W")
-	_check("r4 west edge leads into the Metal Cache", z3.cur == "r9" and z3.pos == Vector2i(14, 4), "in %s at %s" % [z3.cur, z3.pos])
-	_check("cache gate starts shut", z3.rooms["r9"]["tiles"][Vector2i(4, 4)] == "g" and not z3._floor(z3.rooms["r9"], Vector2i(4, 4)))
-	# the Repulsor Badge is the only way to move the metal crate; "U" in the solution uses it
-	z3.inv["repulsor"] = 1
-	for d in r9["solution"]:
-		if d == "U":
-			z3._use_tool("repulsor")
-		else:
-			z3._move(d)
-	_check("the Repulsor Badge walks the metal crate onto the side plate", z3._solved("r9") and z3._floor(z3.rooms["r9"], Vector2i(4, 4)))
-	z3.queue_free()
-
-	# the Magnet Glove cannot push the same crate away from its plate, and the cache stays shut without the plate
-	var z4 = ZONE.new()
-	root.add_child(z4)
-	z4.cur = "r9"
-	z4.pos = Vector2i(14, 4)
-	z4.rooms["r9"] = z4._fresh_room("r9")
-	z4.inv["magnet"] = 1
-	z4.rooms["r9"]["boxes"] = {Vector2i(11, 4): "metal"}  # a metal crate in the open, two cells north of the player
-	z4.pos = Vector2i(11, 6)
+# Metal crates and the backpack drag.
+func side_checks() -> void:
+	# the Magnet Glove pulls a metal crate two cells away one cell closer
+	var z4 = in_room("r9", ["magnet"])
+	z4.rooms["r9"]["boxes"] = {Vector2i(15, 3): "metal"}
+	z4.pos = Vector2i(15, 5)
 	z4.facing = "N"
 	z4._use_tool("magnet")
-	_check("the Magnet Glove pulls the metal crate toward the player", z4.rooms["r9"]["boxes"].has(Vector2i(11, 5)))
+	_check("the Magnet Glove pulls the metal crate toward the player", z4.rooms["r9"]["boxes"].has(Vector2i(15, 4)))
 	z4.queue_free()
-
-
-# Side area checks: the Pit Pull (r10) with the Magnet Glove, and each side chest's own puzzle.
-func side_checks() -> void:
-	var side: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json"))
-	var z = ZONE.new()
-	root.add_child(z)
-	leave(z, "r0", "W")
-	_check("r0 west edge leads into the Pit Pull", z.cur == "r10" and z.pos == Vector2i(14, 4), "in %s at %s" % [z.cur, z.pos])
-	_check("the metal crate sits past the pit", z.rooms["r10"]["boxes"].get(Vector2i(6, 4), "") == "metal" and z.rooms["r10"]["tiles"][Vector2i(7, 4)] == "h")
-	# the route: the crate on the plate opens the gate, round the turn to the pull spot, then the Magnet Glove ("M")
-	z.inv["magnet"] = 1
-	for d in side["r10"]["solution"]:
-		if d == "M":
-			z._use_tool("magnet")
-		else:
-			z._move(d)
-	_check("the Pit Pull route fills the pit with the metal crate", z.rooms["r10"]["tiles"][Vector2i(7, 4)] == "." and not z.rooms["r10"]["boxes"].has(Vector2i(6, 4)))
-	goto_cell(z, Vector2i(3, 4))
-	z._interact()
-	for i in side["r10"]["chest"]["solution"]:
-		z._panel_press(i)
-	_check("the Pit Pull chest gives a Coiled Rope", int(z.inv.get("rope", 0)) == 1, "rope %s" % z.inv.get("rope", 0))
-	z.queue_free()
-
-	# Metal Cache chest (r9): behind the repulsor gate, with its own sequence lock
-	var z9 = ZONE.new()
-	root.add_child(z9)
-	z9.cur = "r9"
-	z9.pos = Vector2i(14, 4)
-	z9.rooms["r9"] = z9._fresh_room("r9")
-	z9.inv["repulsor"] = 1
-	for d in side["r9"]["solution"]:
-		if d == "U":
-			z9._use_tool("repulsor")
-		else:
-			z9._move(d)
-	goto_cell(z9, Vector2i(3, 4))
-	z9._interact()
-	for i in side["r9"]["chest"]["solution"]:
-		z9._panel_press(i)
-	_check("the Metal Cache chest gives a Hardened Steel Head", int(z9.inv.get("head", 0)) == 1, "head %s" % z9.inv.get("head", 0))
-	z9.queue_free()
-
-	# Log Gap chest (r8): behind the log, with its own toggle-chain lock
-	var z8 = ZONE.new()
-	root.add_child(z8)
-	z8.cur = "r8"
-	z8.pos = Vector2i(7, 1)
-	z8.rooms["r8"] = z8._fresh_room("r8")
-	for d in side["r8"]["solution"]:
-		z8._move(d)
-	goto_cell(z8, Vector2i(11, 6))
-	z8._move("E")  # faces the chest at (12,6)
-	z8._interact()
-	for i in side["r8"]["chest"]["solution"]:
-		z8._panel_press(i)
-	_check("the Log Gap chest gives a Pyre Crystal", int(z8.inv.get("pyre", 0)) == 1, "pyre %s" % z8.inv.get("pyre", 0))
-	z8.queue_free()
 
 	# a metal crate cannot be pushed by hand: the player stays put and the crate stays
 	var zm = ZONE.new()
 	root.add_child(zm)
 	zm.cur = "r9"
 	zm.rooms["r9"] = zm._fresh_room("r9")
-	zm.rooms["r9"]["boxes"] = {Vector2i(11, 5): "metal"}
-	zm.pos = Vector2i(11, 6)
+	zm.rooms["r9"]["boxes"] = {Vector2i(15, 4): "metal"}
+	zm.pos = Vector2i(15, 5)
 	zm._move("N")
-	_check("a metal crate cannot be pushed by hand", zm.pos == Vector2i(11, 6) and zm.rooms["r9"]["boxes"].get(Vector2i(11, 5)) == "metal")
+	_check("a metal crate cannot be pushed by hand", zm.pos == Vector2i(15, 5) and zm.rooms["r9"]["boxes"].get(Vector2i(15, 4)) == "metal")
 	zm.queue_free()
 
 	# mouse drag in the backpack: a drop on free cells moves the item, a drop on another item sends it back
@@ -605,43 +534,15 @@ func lodestone_replays() -> void:
 			back += ["gap:W", "gap:N", "gap:W", "gap:W"]
 		for step in back:
 			run_step(z, step)
-		var solution: String = side_solution(branch)
 		var cache: String = "r10" if branch == "magnet" else "r9"
 		_check("%s branch: reached the %s" % [branch, cache], z.cur == cache, "in %s" % z.cur)
-		for d in solution:
-			if d == "M" or d == "U":
-				z._use_tool("magnet" if d == "M" else "repulsor")
-			else:
-				z._move(d)
-		goto_cell(z, Vector2i(3, 4))
-		z._interact()
-		var chest: Dictionary = side_chest(cache)
-		for i in chest["solution"]:
-			z._panel_press(i)
-		var reward: String = str(chest["item"])
-		_check("%s branch: the cache chest gives a %s" % [branch, reward], int(z.inv.get(reward, 0)) >= 1, "%s %s" % [reward, z.inv.get(reward, 0)])
+		var reward: String = "rope" if branch == "magnet" else "head"
+		var had: int = int(z.inv.get(reward, 0))
+		failures.clear()
+		run_step(z, "solve:" + cache)
+		run_step(z, "chest")
+		_check("%s branch: the cache chest gives a %s" % [branch, reward], int(z.inv.get(reward, 0)) == had + 1, str(failures))
 		z.queue_free()
-
-	# a wooden crate that fills the pit does not open the way: the metal crate still blocks the corridor
-	var zp = ZONE.new()
-	root.add_child(zp)
-	zp.cur = "r10"
-	zp.rooms["r10"] = zp._fresh_room("r10")
-	zp.rooms["r10"]["tiles"][Vector2i(7, 4)] = "."
-	zp.rooms["r10"]["boxes"][Vector2i(11, 6)] = true  # the wooden crate on the plate, so the gate is open
-	zp.pos = Vector2i(8, 4)
-	_check("a wooden crate in the pit leaves the metal crate blocking the way to the chest", plan(zp, Vector2i(3, 4)).is_empty())
-	zp.queue_free()
-
-
-func side_solution(branch: String) -> String:
-	var side: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json"))
-	return side["r10" if branch == "magnet" else "r9"]["solution"]
-
-
-func side_chest(cache: String) -> Dictionary:
-	var side: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json"))
-	return side[cache]["chest"]
 
 
 # East Thicket: the metal crate plugs the corridor to the east door. The Magnet Glove, used from (14,3) facing south,
@@ -760,39 +661,27 @@ func doorway_checks() -> void:
 	z.queue_free()
 
 
-# Oil Arch (r11): a crate under a low arch. The player never stands on the arch; pushed without oil the crate stops
-# on the floor past it and is stranded. With the floor oiled, one shove slides it onto the plate, which opens the door.
+# Oil Arch (r11): a crate under a low arch. The player never stands on the arch, so a shove without oil leaves the crate
+# just past it. Played with the stored keys, oil carries it on, every plate is filled and the east door opens.
 func arch_checks() -> void:
-	var z = ZONE.new()
-	root.add_child(z)
-	z.cur = "r3"
+	var z = in_room("r3")
 	z.pos = Vector2i(2, 1)
 	z._move("N")
 	_check("the Workshop's second doorway leads into the Oil Arch", z.cur == "r11" and z.pos == Vector2i(2, 1), "in %s at %s" % [z.cur, z.pos])
-	goto_cell(z, Vector2i(3, 3))
-	z._move("E")
-	_check("without oil the shove puts the crate on the floor past the arch, and the player stays", z.rooms["r11"]["boxes"].has(Vector2i(5, 3)) and z.pos == Vector2i(3, 3))
-	z._move("E")
-	_check("the player cannot step under the arch to push the crate again", z.rooms["r11"]["boxes"].has(Vector2i(5, 3)) and z.pos == Vector2i(3, 3) and not z._solved("r11"))
 	z.queue_free()
 
-	var zo = ZONE.new()
-	root.add_child(zo)
-	zo.cur = "r11"
-	zo.rooms["r11"] = zo._fresh_room("r11")
-	zo.pos = Vector2i(2, 1)
-	zo.inv["oil"] = 1
-	goto_cell(zo, Vector2i(5, 4))
-	zo.facing = "N"
-	zo._use_tool("oil")
-	_check("the Oil Dispenser oils the floor past the arch", zo.rooms["r11"]["tiles"][Vector2i(5, 3)] == "i")
-	goto_cell(zo, Vector2i(3, 3))
-	zo._move("E")
-	_check("with the floor oiled, one shove carries the crate onto the plate", zo.rooms["r11"]["boxes"].has(Vector2i(6, 3)) and zo._solved("r11"))
-	goto_cell(zo, Vector2i(14, 4))
-	zo._move("E")
-	_check("the plate opens the Oil Arch's door into the Gatehouse", zo.cur == "r7", "in %s" % zo.cur)
+	var zo = in_room("r11", ["oil"])
+	play_keys(zo, solutions["r11"])
+	_check("the Oil Arch is solved with its two charges of oil", zo._solved("r11") and int(zo.rooms["r11"]["oil_left"]) == 0)
+	leave_from_here(zo, "E")
+	_check("the plates open the Oil Arch's door into the Gatehouse", zo.cur == "r7" and zo.pos == Vector2i(1, 2), "in %s at %s" % [zo.cur, zo.pos])
 	zo.queue_free()
+
+
+# Walks to the doorway in the middle of a side and through it.
+func leave_from_here(z, side: String) -> void:
+	goto_cell(z, z._gap(z.cur, side) - ZONE.DIR_VEC[side])
+	z._move(side)
 
 
 # Glue Pot: fuses the crate in front with the crate behind it; a fused crate moves as one piece; the deep gap
@@ -859,49 +748,18 @@ func glue_checks() -> void:
 	zd.queue_free()
 
 
-# The Glue Gap and Glue Cellar, played through the game with the solver's move strings (lower case = glue
-# in that direction). Each string is the shortest solution the solver finds in tools/test_glue_route.py.
-const GLUE_GAP_PATH := "NWWWWWWWWWWSWnWNEEEEEEEEEEESENNNNNN"
-const GLUE_CELLAR_PATH := "WWSSWWNENwWWWWWWWWW"
-
-func _replay(z, path: String) -> void:
-	for ch in path:
-		if ch in "nswe":
-			z.facing = ch.to_upper()
-			z._use_tool("glue")
-		else:
-			z._move(ch)
-
-
+# The Glue Gap: from the Workshop, across the deep gap on two glued crates, and out into the Gatehouse.
 func glue_route_checks() -> void:
-	var z = ZONE.new()
-	root.add_child(z)
-	z.inv["glue"] = 1
-	z.cur = "r3"
-	z.rooms["r3"] = z._fresh_room("r3")
+	var z = in_room("r3", ["glue"])
 	z.pos = Vector2i(19, 1)
-	z.facing = "N"
 	z._move("N")
-	_check("the Workshop's north edge leads into the Glue Gap", z.cur == "r12" and z.pos == Vector2i(13, 7), "in %s at %s" % [z.cur, z.pos])
-	z.pos = Vector2i(13, 7)
-	z.rooms["r12"] = z._fresh_room("r12")
-	z.inv["glue"] = 1
-	_replay(z, GLUE_GAP_PATH)
-	_check("the Glue Gap is walked through with one glue charge (%d moves)" % GLUE_GAP_PATH.length(), z.cur == "r12" and z.pos == Vector2i(13, 1) and int(z.rooms["r12"]["glue_left"]) == 0, "in %s at %s" % [z.cur, z.pos])
+	_check("the Workshop's north edge leads into the Glue Gap", z.cur == "r12" and z.pos == Vector2i(10, 10), "in %s at %s" % [z.cur, z.pos])
+	play_keys(z, solutions["r12"])
+	_check("the Glue Gap is crossed with one glue charge", z.cur == "r12" and z.pos == Vector2i(10, 1) and int(z.rooms["r12"]["glue_left"]) == 0, "in %s at %s" % [z.cur, z.pos])
 	z._move("N")
 	_check("the north door leads out into the Gatehouse", z.cur == "r7" and z.pos == Vector2i(18, 1), "in %s at %s" % [z.cur, z.pos])
 	z.queue_free()
 
-	var zc = ZONE.new()
-	root.add_child(zc)
-	zc.inv["glue"] = 1
-	zc.cur = "r13"
-	zc.rooms["r13"] = zc._fresh_room("r13")
-	zc.pos = Vector2i(14, 5)
-	zc.facing = "W"
-	_replay(zc, GLUE_CELLAR_PATH)
-	_check("the Glue Cellar is walked through to its chest (%d moves)" % GLUE_CELLAR_PATH.length(), zc.cur == "r13" and zc.pos == Vector2i(2, 5), "in %s at %s" % [zc.cur, zc.pos])
-	zc.queue_free()
 
 # The Gale Rune's gust, mirroring tools/test_gale.py: each rule has one case here.
 func _gust_room(id: String, row4: String, gale: int, glue: int = 0) -> Object:
@@ -973,48 +831,18 @@ func gale_tool_checks() -> void:
 	_check("a room reset refills the Gale Rune charge", int(z.rooms["galetool"]["gale_left"]) == 1)
 	z.queue_free()
 
-# Gust Island (r14): the solver's 12-move solution, played through the game. R, U, L, D are gusts in that direction.
-const GUST_ISLAND_PATH := "SSSRSSSEEEEU"
-
+# Gust Island (r14): reached from the Workshop with no glue, then solved with the rune's three charges.
 func island_checks() -> void:
-	var z = ZONE.new()
-	root.add_child(z)
-	z.inv["gale"] = 1
-	z.cur = "r14"
-	z.rooms["r14"] = z._fresh_room("r14")
-	z.pos = Vector2i(4, 1)
-	var gust_of := {"R": "E", "U": "N", "L": "W", "D": "S"}
-	for ch in GUST_ISLAND_PATH:
-		if gust_of.has(ch):
-			z.facing = gust_of[ch]
-			z._use_tool("gale")
-		else:
-			z._move(ch)
-	_check("Gust Island is solved by two gusts and the walk (%d moves)" % GUST_ISLAND_PATH.length(), z._solved("r14") and int(z.rooms["r14"]["gale_left"]) == 0, "solved %s, charges %s" % [z._solved("r14"), z.rooms["r14"]["gale_left"]])
-	z.queue_free()
-
-# The walk to Gust Island with no glue: Workshop north edge, the Glue Gap's south chamber, the Glue Cellar's
-# west edge, its south pocket, then the island. Walking letters are moves, R/U are gusts.
-const ISLAND_WALK := "NWWWWWWNWWWWWWNWWWSSWWSSSSRSSSEEEEU"
-
-func island_walk_checks() -> void:
-	var z = ZONE.new()
-	root.add_child(z)
-	z.inv["gale"] = 1
-	z.inv["glue"] = 0
-	z.cur = "r3"
-	z.rooms["r3"] = z._fresh_room("r3")
+	var z = in_room("r3", ["gale"])
 	z.pos = Vector2i(19, 1)
-	z.facing = "N"
-	var gust_of := {"R": "E", "U": "N", "L": "W", "D": "S"}
-	for ch in ISLAND_WALK:
-		if gust_of.has(ch):
-			z.facing = gust_of[ch]
-			z._use_tool("gale")
-		else:
-			z._move(ch)
-	_check("the Gust Island is reached from the Workshop without glue, and solved with the rune", z.cur == "r14" and z._solved("r14") and int(z.rooms["r14"]["gale_left"]) == 0, "in %s, solved %s" % [z.cur, z._solved("r14")])
+	z._move("N")
+	leave_from_here(z, "W")
+	leave_from_here(z, "S")
+	_check("the Gust Island is reached from the Workshop without glue", z.cur == "r14", "in %s" % z.cur)
+	play_keys(z, solutions["r14"])
+	_check("Gust Island is solved with three gusts", z._solved("r14") and int(z.rooms["r14"]["gale_left"]) == 0, "charges %s" % z.rooms["r14"]["gale_left"])
 	z.queue_free()
+
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.
 # Each check prints one line (ok or FAILED with the reason) after the routes.
@@ -1165,14 +993,6 @@ func save_checks() -> void:
 	_remove_test_folder()
 
 
-func _replay_char(z, ch: String) -> void:
-	if ch in "nswe":
-		z.facing = ch.to_upper()
-		z._use_tool("glue")
-	else:
-		z._move(ch)
-
-
 func _fused_over_deep(z) -> bool:
 	var r: Dictionary = z.rooms["r12"]
 	for f in r["fused"]:
@@ -1190,13 +1010,13 @@ func glue_save_checks() -> void:
 	z.inv["glue"] = 1
 	z.cur = "r12"
 	z.rooms["r12"] = z._fresh_room("r12")
-	z.pos = Vector2i(13, 7)
-	z.facing = "N"
+	z.pos = z.ROOMS["r12"]["spawn"]
+	var keys: String = solutions["r12"]
 	var split := -1
 	var saved := {}
 	var err := ""
-	for i in GLUE_GAP_PATH.length():
-		_replay_char(z, GLUE_GAP_PATH[i])
+	for i in keys.length():
+		play_keys(z, keys[i])
 		if split < 0 and not z.rooms["r12"]["fused"].is_empty() and _fused_over_deep(z):
 			split = i + 1
 			err = SaveGame.write(z, 0)
@@ -1206,9 +1026,9 @@ func glue_save_checks() -> void:
 	root.add_child(w)
 	var lerr := SaveGame.load_slot(w, 0)
 	_save_check("the halfway save loads the same", err == "" and lerr == "" and SaveGame.capture(w) == saved, err + lerr + _field_diff(saved, SaveGame.capture(w)))
-	for i in range(split, GLUE_GAP_PATH.length()):
-		_replay_char(w, GLUE_GAP_PATH[i])
-	_save_check("the loaded game finishes the Glue Gap as the unsaved one does", w.cur == "r12" and w.pos == Vector2i(13, 1) and SaveGame.capture(w) == SaveGame.capture(z), _field_diff(SaveGame.capture(z), SaveGame.capture(w)))
+	for i in range(split, keys.length()):
+		play_keys(w, keys[i])
+	_save_check("the loaded game finishes the Glue Gap as the unsaved one does", w.cur == "r12" and w.pos == Vector2i(10, 1) and SaveGame.capture(w) == SaveGame.capture(z), _field_diff(SaveGame.capture(z), SaveGame.capture(w)))
 	z.queue_free()
 	w.queue_free()
 

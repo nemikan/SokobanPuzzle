@@ -624,7 +624,7 @@ func _move(d: String) -> void:
 		if not sink:
 			r["boxes"][landing] = kind_of_crate
 		_start_anim(pos)
-		box_anim = {"from": target, "to": landing}
+		box_anim = {"from": target, "to": landing, "sink": sink}
 		pos = target
 		if sink:
 			_show("The crate fills the pit.")
@@ -1499,9 +1499,16 @@ func _draw_icon(item: String, r: Rect2) -> void:
 	_spr("icon_" + item, Rect2(r.get_center() - Vector2(s, s) * 0.5, Vector2(s, s)))
 
 
+# Horizontal centre of each player frame's drawn pixels (in its 16-pixel cell). Most frames centre at 8; the
+# push frames of the west- and east-facing rows sit 1 and 1 pixel off, which made the body jump when a push began.
+const FRAME_CENTRE := {"1,3": 7.0, "1,4": 7.0, "2,3": 9.0, "2,4": 9.0}
+
+
 func _draw_player(center: Vector2, col: int) -> void:
 	var row: int = {"S": 0, "W": 1, "E": 2, "N": 3}[facing]
-	var dest := Rect2(center - Vector2(TILE, TILE) * 0.5, Vector2(TILE, TILE))
+	var centre: float = FRAME_CENTRE.get("%d,%d" % [row, col], 8.0)
+	var shift := (8.0 - centre) * (TILE / float(TILE_PX))
+	var dest := Rect2(center - Vector2(TILE, TILE) * 0.5 + Vector2(shift, 0), Vector2(TILE, TILE))
 	if player_tex != null:
 		draw_texture_rect_region(player_tex, dest, Rect2(col * TILE_PX, row * TILE_PX, TILE_PX, TILE_PX))
 	else:
@@ -1555,6 +1562,11 @@ func _draw() -> void:
 			_draw_metal_crate(box_rect)
 		else:
 			_spr("crate_on" if tiles[p] == "p" else "crate", box_rect)
+
+	# a crate that falls into a pit sinks into it: it fades as it moves onto the pit
+	if box_anim.size() > 0 and box_anim.get("sink", false):
+		var sink_at := Vector2(box_anim["from"]).lerp(Vector2(box_anim["to"]), _ease()) * TILE
+		_spr("crate", Rect2(ORIGIN + sink_at, Vector2(TILE, TILE)), Color(1, 1, 1, 1.0 - _ease()))
 
 	# player: idle, two walk frames, or two push frames while a crate moves
 	var col := 0

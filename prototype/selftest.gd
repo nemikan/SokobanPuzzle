@@ -553,12 +553,14 @@ func lodestone_replays() -> void:
 			if not run_step(z, step):
 				ok = false
 				break
-		# the Gatehouse door: a shaft and a rope touching in the backpack (no bag board needed)
+		_check("%s branch: the early r1 chest gave the lodestone" % branch, int(z.inv.get("lodestone", 0)) == 1, "lodestone %s" % z.inv.get("lodestone", 0))
+		# the Gatehouse door: a shaft and a rope touching in the backpack (no bag board needed); it gives a Pyre Crystal
 		z.bp_layout["shaft"] = {"origin": Vector2i(0, 0), "rot": 0, "flip": false}
 		z.bp_layout["rope"] = {"origin": Vector2i(1, 0), "rot": 0, "flip": false}
+		var pyres: int = int(z.inv.get("pyre", 0))
 		z._check_gate2()
 		z._bp_sync()
-		_check("%s branch: the door gives a lodestone in the Gatehouse" % branch, z.gate2_open and int(z.inv.get("lodestone", 0)) == 1, "lodestone %s" % z.inv.get("lodestone", 0))
+		_check("%s branch: the second door gives a Pyre Crystal" % branch, z.gate2_open and int(z.inv.get("pyre", 0)) == pyres + 1)
 		z._craft(6 if branch == "magnet" else 7)
 		z._bp_sync()
 		_check("%s branch: the lodestone becomes the %s" % [branch, branch], int(z.inv.get(branch, 0)) == 1)

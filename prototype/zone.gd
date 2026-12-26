@@ -864,8 +864,8 @@ func _check_gate2() -> void:
 		return
 	gate2_open = true
 	_apply_doors()
-	inv["lodestone"] = int(inv.get("lodestone", 0)) + 1
-	_show("The second door grinds open. A lodestone lies in the cache behind it.")
+	inv["pyre"] = int(inv.get("pyre", 0)) + 1
+	_show("The second door grinds open. A Pyre Crystal lies in the cache behind it.")
 
 
 func _apply_doors() -> void:

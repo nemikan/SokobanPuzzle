@@ -202,7 +202,7 @@ def check_crate_room(rid, room, rows, chests):
 # Panel rule: pressing a light flips it and its neighbours. A panel starts from a random set of
 # presses on a dark board, so the stored solution (the same presses) always clears it.
 CHEST_ITEM_BY_ROOM = {
-    "r0": "shaft", "r1": "pyre", "r2": "head", "r3": "shaft",
+    "r0": "shaft", "r1": "lodestone", "r2": "head", "r3": "shaft",
     "r4": "rope", "r5": "pyre", "r6": "pyre", "r7": "pyre",
 }
 

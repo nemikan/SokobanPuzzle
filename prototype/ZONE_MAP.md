@@ -27,8 +27,8 @@ The bag door ("k") opens when the bag board is solved.
 | Wooden Shaft | 2 | r0 chest, r3 chest |
 | Hardened Steel Head | 2 | r2 chest, r9 Metal Cache (side area) |
 | Coiled Rope | 2 | r4 chest, r10 Pit Pull (side area) |
-| Pyre Crystal | 4 | r1, r5, r6, r7 chests (not limited in the design) |
-| Lodestone | 1 | second-door cache in r7. It opens only in the Gatehouse, once a shaft and a rope touch in the bag. |
+| Pyre Crystal | 4 | r5, r6, r7 chests, r8 Log Gap (side), and the second Gatehouse door (not limited in the design) |
+| Lodestone | 1 | r1 Storeroom chest (early, before the Workshop). |
 
 ## What each tool opens
 
@@ -69,6 +69,27 @@ Every set of choices, with the route to the ending (E, the bag door):
 Checked on paper: no set of choices leaves the ending unreachable. The worst case is choice 5, where the
 boulder route is lost but the vine route stays. The route through the second door (r7 shortcut at (9,3))
 is optional and needs a shaft and a rope touching in the bag. The ending never depends on it.
+
+## Plan: chests and tools matter more
+
+Decided with nemikan: chests and tools should matter more. The plan, built in pieces, lodestone first.
+
+1. Lodestone: in an early chest (r1, before the Workshop), so the Magnet Glove and the Repulsor Badge are
+   available for most of the run. The second Gatehouse door gives a different reward. Built in the first piece;
+   for now it is a Pyre Crystal, and it moves to a new element in the rewards piece.
+2. Rewards: keep one or two Pyre Crystals and replace the rest with things that do something new. Candidates from
+   the design doc: Resin (Oil Dispenser makes crates slide; Glue Pot joins two crates) and a second element
+   (Gale Rune pushes light things from a distance; Hydro Catalyst). Choose the two that make the best puzzles with
+   ice, pits, logs and lasers.
+3. Each new tool gets a safe first use, at least two real uses in rooms, an icon, a tooltip and a place in the
+   assets file.
+4. Metal crates in at least two main-route rooms, so the Magnet Glove and the Repulsor Badge each open a shortcut or
+   a second way through that the other cannot. Not yet built.
+5. Scarcity holds: no run can have everything, and every set of choices reaches the ending. The route harness and
+   the selftest are extended with each piece.
+
+Built so far: step 1 (the lodestone chest, the Pyre reward at the second door). The route harness reports no dead
+ends with the new placement.
 
 ## Status
 

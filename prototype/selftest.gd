@@ -312,6 +312,7 @@ func _process(_delta: float) -> bool:
 	glue_route_checks()
 	gust_checks()
 	island_checks()
+	island_walk_checks()
 	describe_checks()
 	hint_checks()
 	hero_checks()
@@ -979,6 +980,29 @@ func island_checks() -> void:
 		else:
 			z._move(ch)
 	_check("Gust Island is solved by two gusts and the walk (%d moves)" % GUST_ISLAND_PATH.length(), z._solved("r14") and int(z.rooms["r14"]["gale_left"]) == 0, "solved %s, charges %s" % [z._solved("r14"), z.rooms["r14"]["gale_left"]])
+	z.queue_free()
+
+# The walk to Gust Island with no glue: Workshop north edge, the Glue Gap's south chamber, the Glue Cellar's
+# west edge, its south pocket, then the island. Walking letters are moves, R/U are gusts.
+const ISLAND_WALK := "NWWWWWWNWWWWWWNWWWSSWWSSSSRSSSEEEEU"
+
+func island_walk_checks() -> void:
+	var z = ZONE.new()
+	root.add_child(z)
+	z.inv["gale"] = 1
+	z.inv["glue"] = 0
+	z.cur = "r3"
+	z.rooms["r3"] = z._fresh_room("r3")
+	z.pos = Vector2i(13, 1)
+	z.facing = "N"
+	var gust_of := {"R": "E", "U": "N", "L": "W", "D": "S"}
+	for ch in ISLAND_WALK:
+		if gust_of.has(ch):
+			z.facing = gust_of[ch]
+			z._use_tool("gale")
+		else:
+			z._move(ch)
+	_check("the Gust Island is reached from the Workshop without glue, and solved with the rune", z.cur == "r14" and z._solved("r14") and int(z.rooms["r14"]["gale_left"]) == 0, "in %s, solved %s" % [z.cur, z._solved("r14")])
 	z.queue_free()
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.

@@ -72,3 +72,7 @@ func _points(points: PackedVector2Array) -> PackedVector2Array:
 	for p in points:
 		out.append(o + p * k)
 	return out
+
+
+func draw_arc(centre: Vector2, radius: float, from: float, to: float, count: int, color: Color, width: float = -1.0) -> void:
+	z.draw_arc(pt(centre), radius * k, from, to, count, color, width * k if width > 0.0 else width)

@@ -8,6 +8,8 @@ const BOX := Rect2(332, 150, 360, 290)
 const ENTRIES := [
 	["Resume", "resume"],
 	["Reset room", "reset"],
+	["Save game", "save"],
+	["Load game", "load"],
 	["Controls", "controls"],
 ]
 const CONTROLS := [

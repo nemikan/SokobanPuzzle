@@ -49,9 +49,10 @@ def _to_pil(img):
     return out
 
 
-def _front():
+def _front(tile=None):
     tiles = Image.open(PACK).convert("RGBA")
-    x, y = KNIGHT_TILE % 12, KNIGHT_TILE // 12
+    t = KNIGHT_TILE if tile is None else tile
+    x, y = t % 12, t // 12
     return tiles.crop((x * 17, y * 17, x * 17 + 16, y * 17 + 16))
 
 
@@ -98,12 +99,14 @@ def _recipe_side(front):
     return out
 
 
-def _recipe_back(front):
-    """Back view from the front sprite: the open face is filled with helm greys, the belt and everything else stay."""
+def _recipe_back(front, fill=None):
+    """Back view from the front sprite: the open face is filled with the hood or helm colours (fill), the belt and
+    everything else stay. For the knight the fill is helm grey; the wizard's hat covers the face in its own purples."""
+    light, mid = fill if fill else (HELM_LIGHT, HELM_MID)
     out = front.copy()
     for y in FACE_ROWS:
         for x in _face_xs(front, y):
-            out.putpixel((x, y), (HELM_LIGHT if (x + y) % 2 == 0 else HELM_MID) + (255,))
+            out.putpixel((x, y), (light if (x + y) % 2 == 0 else mid) + (255,))
     return out
 
 
@@ -142,10 +145,10 @@ def _frames(front, facing):
     }
 
 
-def build_knight():
-    front = _front().convert("RGBA")
+def build_hero(tile, back_fill=None):
+    front = _front(tile).convert("RGBA")
     side = _recipe_side(front)
-    back = _recipe_back(front)
+    back = _recipe_back(front, back_fill)
     rows = {
         "S": _frames(front, "S"),
         "W": _frames(side.transpose(Image.FLIP_LEFT_RIGHT), "W"),
@@ -159,7 +162,21 @@ def build_knight():
     return sheet
 
 
-MAIN = {"knight": build_knight}
+def build_knight():
+    return build_hero(KNIGHT_TILE)
+
+
+def build_wizard():
+    # the wizard's hat and robe are purple: its face-from-behind is the hat in the two purples of the pack's sprite
+    return build_hero(84, back_fill=(hexc_rgb("#d176d0"), hexc_rgb("#9b4ca3")))
+
+
+def hexc_rgb(h):
+    h = h.lstrip("#")
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+
+MAIN = {"knight": build_knight, "wizard": build_wizard}
 
 if __name__ == "__main__":
     (ART / "heroes").mkdir(parents=True, exist_ok=True)

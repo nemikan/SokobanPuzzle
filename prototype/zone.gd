@@ -1085,6 +1085,12 @@ func _pause_input() -> void:
 		elif action == "reset":
 			pause_open = false
 			_reset_room()
+		elif action == "save":
+			pause_open = false
+			SaveGame.manual_save(self)
+		elif action == "load":
+			pause_open = false
+			SaveGame.manual_load(self)
 		elif action == "controls":
 			pause_view = true
 
@@ -1698,7 +1704,29 @@ func _panel(rect: Rect2) -> void:
 		draw_rect(Rect2(c, Vector2(6, 6)), Color(0, 0, 0, 0))
 
 
+# true when no floor-like cell lies within two cells: the wall is deep inside solid rock
+func _wall_is_far(p: Vector2i, tiles: Dictionary) -> bool:
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			if tiles.get(p + Vector2i(dx, dy), "#") != "#":
+				return false
+	return true
+
+
 func _room_tint(id: String) -> Color:
+	match id:
+		"r8":
+			return Color(1.0, 0.94, 0.84)
+		"r9":
+			return Color(1.06, 0.9, 0.82)
+		"r10":
+			return Color(1.0, 0.92, 0.94)
+		"r11":
+			return Color(0.94, 0.98, 1.04)
+		"r12":
+			return Color(0.84, 0.94, 1.08)
+		"r13":
+			return Color(0.8, 0.9, 1.12)
 	# each area gets its own floor colour: crate rooms sand, maze rooms greener, gatehouse violet
 	match id:
 		"r3", "r4", "r5", "r6":
@@ -1742,7 +1770,9 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 		_spr(floor_name, rect, tint)  # overlay images are see-through: the floor goes under them
 	match t:
 		"#":
-			_spr(_wall_name(p, tiles), rect, tint)
+			# walls far from any floor are darker, so the eye goes to the playable part of the room
+			var wall_tint := tint * (0.7 if _wall_is_far(p, tiles) else 1.0)
+			_spr(_wall_name(p, tiles), rect, Color(wall_tint.r, wall_tint.g, wall_tint.b, 1.0))
 			return
 		"p":
 			_spr("plate", rect, tint)
@@ -1768,8 +1798,13 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 			# (see _draw_arch), so its posts and lintel show even with a crate on it.
 			_spr(floor_name, rect, tint)
 		"D":
-			draw_rect(rect, Color(0.05, 0.06, 0.16), true)
-			draw_rect(rect.grow(-3), Color(0.12, 0.2, 0.42), false, 2.0)
+			# a deep gap: a stone lip, then bands that get darker toward the bottom, so it reads as deeper than a pit
+			draw_rect(rect, Color(0.30, 0.28, 0.34), true)
+			draw_rect(Rect2(rect.position + Vector2(3, 3), rect.size - Vector2(6, 6)), Color(0.10, 0.09, 0.14), true)
+			draw_rect(Rect2(rect.position + Vector2(6, 6), rect.size - Vector2(12, 12)), Color(0.05, 0.05, 0.10), true)
+			draw_rect(Rect2(rect.position + Vector2(9, 9), rect.size - Vector2(18, 18)), Color(0.02, 0.02, 0.05), true)
+			draw_rect(Rect2(rect.position + Vector2(3, 3), Vector2(rect.size.x - 6, 3)), Color(0.55, 0.52, 0.60), true)
+			draw_rect(Rect2(rect.position + Vector2(3, 3), Vector2(3, rect.size.y - 6)), Color(0.45, 0.42, 0.50), true)
 		"d":
 			_spr("gate", rect, tint)
 		"x":

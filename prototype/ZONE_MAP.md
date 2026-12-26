@@ -88,6 +88,11 @@ Decided with nemikan: chests and tools should matter more. The plan, built in pi
 5. Scarcity holds: no run can have everything, and every set of choices reaches the ending. The route harness and
    the selftest are extended with each piece.
 
+Step 4 notes (not built yet): r5 has a metal crate at (5,7) that only walls off a west pocket (x1 to x4 of row 7),
+which holds no chest and has no link. That pocket is the candidate for a Magnet Glove shortcut once it connects
+elsewhere. r4 has no metal crate; a Repulsor Badge shortcut there would need one placed and its route checked.
+Each change must keep the room finishable without either tool, and the solver and the route harness must agree.
+
 Built so far: step 1 (the lodestone chest, the Pyre reward at the second door). The route harness reports no dead
 ends with the new placement.
 

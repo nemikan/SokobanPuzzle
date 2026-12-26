@@ -71,21 +71,21 @@
    1,
    4
   ],
-  "hint": "A maze of corridors with the workbench in it. Stand next to the bench, face it, and press E to craft. Crafting is permanent.",
+  "hint": "A maze with the workbench in it. Solve the crate here for a Wooden Shaft. Stand next to the bench, face it, and press E to craft.",
   "rows": [
    "################",
-   "#.....#.......##",
+   "#...Wp#.......##",
    "##.##.#.###.#.##",
    "#...#.#.#.....##",
-   "#.#.#.#.#.##...#",
-   "#.W...#.#...#.##",
+   "#.#.#b#.#.##...#",
+   "#.....#.#...#.##",
    "#.#####.###.#.##",
-   "#.......#.....##",
+   "#.......#..d..##",
    "################"
   ],
-  "solution": null,
-  "shortest_moves": null,
-  "pushes": null
+  "solution": "SEEEENNN",
+  "shortest_moves": 8,
+  "pushes": 3
  },
  "r4": {
   "name": "North Pass",
@@ -93,21 +93,21 @@
    7,
    7
   ],
-  "hint": "A maze. A boulder blocks the north exit. Stand next to it, face it, and press 1 for the Heavy Hammer.",
+  "hint": "A maze. Solve the crate for a Pyre Crystal. A boulder blocks the north exit: face it and press 1 for the Heavy Hammer.",
   "rows": [
    "################",
    "#.#...........##",
-   "#.#.###.###.#.##",
-   "#.....#.#.....##",
-   "#.#.#.#.#####.##",
-   "#...#.#.....#.##",
-   "###.#######.#.##",
+   "#.#.###.#####.##",
+   "#.#...#.#pb...##",
+   "#.###.#.#.##...#",
+   "#f..#.#.....#.##",
+   "###.######....##",
    "#...........#.##",
    "################"
   ],
-  "solution": null,
-  "shortest_moves": null,
-  "pushes": null
+  "solution": "EEENEEENNNWWW",
+  "shortest_moves": 13,
+  "pushes": 1
  },
  "r5": {
   "name": "East Thicket",
@@ -115,21 +115,21 @@
    1,
    4
   ],
-  "hint": "A maze. Vines cover the east exit. Face them and press 3 for the Precision Cutter, or 2 if the Hand Saw is fire-augmented.",
+  "hint": "A maze. Solve the crate for a Coiled Rope. Vines cover the east exit: face them and press 3, or 2 if the Hand Saw is fire-augmented.",
   "rows": [
    "################",
    "#...#...#.....##",
    "#.#...#.#.###.##",
    "#...#.#...#...##",
    "#.#########....#",
-   "#...........#.##",
+   "#.........e.#.##",
    "########.####.##",
-   "#.............##",
+   "#..p.....b....##",
    "################"
   ],
-  "solution": null,
-  "shortest_moves": null,
-  "pushes": null
+  "solution": "NEENEENEESSEENNEEEESSSSSSWWWWWWWWW",
+  "shortest_moves": 34,
+  "pushes": 6
  },
  "r6": {
   "name": "South Creek",
@@ -137,21 +137,21 @@
    7,
    1
   ],
-  "hint": "A maze. A fallen log blocks the south exit. Face it and press 2 for the Hand Saw.",
+  "hint": "A maze. Solve the crate for a Pyre Crystal. A fallen log blocks the south exit: face it and press 2 for the Hand Saw.",
   "rows": [
    "################",
    "#.#...........##",
    "#.###.#######.##",
    "#.#...#.......##",
    "#...###.###.####",
-   "#...#.....#...##",
+   "#..f#.....#...##",
    "#####.#.#.###.##",
-   "#.......#.....##",
+   "#p...b..#.....##",
    "################"
   ],
-  "solution": null,
-  "shortest_moves": null,
-  "pushes": null
+  "solution": "EEEEEESSWWWWWWSSSSWWWWW",
+  "shortest_moves": 23,
+  "pushes": 4
  },
  "r7": {
   "name": "Gatehouse",
@@ -159,10 +159,10 @@
    7,
    4
   ],
-  "hint": "All three routes meet here. Fit your crafted tool into its slot on the bag board (B) to open the door east.",
+  "hint": "All three routes meet here. Solve the crate to unlock the bag board (B). Fit your crafted tool into its slot to open the door east.",
   "rows": [
    "################",
-   "#...#.........##",
+   "#...#...b....p##",
    "#.#.#.#######.##",
    "#.#.#.......B.##",
    "#.#.#.######...#",
@@ -171,8 +171,8 @@
    "#.............##",
    "################"
   ],
-  "solution": null,
-  "shortest_moves": null,
-  "pushes": null
+  "solution": "NWWNNEEEEEEE",
+  "shortest_moves": 12,
+  "pushes": 5
  }
 }

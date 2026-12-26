@@ -182,15 +182,29 @@ func _process(_delta: float) -> bool:
 		return false
 	ran = true
 	load_solutions()
+	# Every crate room is solved from its spawn (goto first where the entry is not the spawn).
 	var common: Array = [
 		"solve:r0", "gap:E",
 		"goto:2,4", "solve:r1", "obj:c", "I", "obj:f", "I", "gap:S",
 		"solve:r2", "obj:h", "I", "obj:r", "I", "gap:E",
+		"solve:r3", "obj:d", "I",
 	]
-	var hammer: Array = common + ["obj:W", "I", "C0", "gap:N", "goto:7,1", "face:N", "T1", "gap:N", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E"]
+	var hammer: Array = common + [
+		"obj:W", "I", "C0", "gap:N",
+		"solve:r4", "obj:f", "I", "goto:7,1", "face:N", "T1", "gap:N",
+		"goto:7,4", "solve:r7", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
+	]
 	run_route("hammer", hammer)
-	var cutter: Array = common + ["obj:W", "I", "C2", "gap:E", "goto:14,4", "T3", "gap:E", "obj:B", "I", "BAG:cutter:0:3,1", "BAGCLOSE", "gap:E"]
+	var cutter: Array = common + [
+		"obj:W", "I", "C2", "gap:E",
+		"solve:r5", "obj:e", "I", "goto:14,4", "face:E", "T3", "gap:E",
+		"goto:7,4", "solve:r7", "obj:B", "I", "BAG:cutter:0:3,1", "BAGCLOSE", "gap:E",
+	]
 	run_route("cutter", cutter)
-	var saw: Array = common + ["obj:W", "I", "C1", "C3", "gap:S", "goto:7,7", "T2", "gap:S", "obj:B", "I", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E"]
+	var saw: Array = common + [
+		"obj:W", "I", "C1", "C3", "gap:S",
+		"solve:r6", "obj:f", "I", "goto:7,7", "face:S", "T2", "gap:S",
+		"goto:7,4", "solve:r7", "obj:B", "I", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
+	]
 	run_route("saw", saw)
 	return true

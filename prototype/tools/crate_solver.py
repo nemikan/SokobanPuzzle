@@ -17,7 +17,7 @@ from pathlib import Path
 ZONE = Path(__file__).resolve().parents[1] / "zone.gd"
 COLS, ROWS = 16, 9
 DIRS = {"N": (0, -1), "S": (0, 1), "W": (-1, 0), "E": (1, 0)}
-SOLID = set("#WBcrhfkxgolv")  # walls, bench, bag board, chests, gates and blockers stay closed while solving
+SOLID = set("#WBcdefhrkxgolv")  # walls, bench, bag board, chests, gates and blockers stay closed while solving
 
 
 def load_rooms(text):

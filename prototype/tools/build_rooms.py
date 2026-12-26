@@ -62,20 +62,46 @@ CRATE_ROOMS = {
 }
 
 # Maze rooms: interiors carved by gen_maze_rooms.py. 'gaps' are the sides the room links to.
+# Each maze also holds one crate puzzle. 'chests' reward on solve; 'special' objects are placed after.
 MAZE_ROOMS = {
-    "r3": {"name": "Workshop", "spawn": (1, 4), "gaps": "NESW", "special": ["W"],
-           "hint": "A maze of corridors with the workbench in it. Stand next to the bench, face it, and press E to craft. Crafting is permanent."},
-    "r4": {"name": "North Pass", "spawn": (7, 7), "gaps": "NS", "special": [],
-           "hint": "A maze. A boulder blocks the north exit. Stand next to it, face it, and press 1 for the Heavy Hammer."},
-    "r5": {"name": "East Thicket", "spawn": (1, 4), "gaps": "WE", "special": [],
-           "hint": "A maze. Vines cover the east exit. Face them and press 3 for the Precision Cutter, or 2 if the Hand Saw is fire-augmented."},
-    "r6": {"name": "South Creek", "spawn": (7, 1), "gaps": "NS", "special": [],
-           "hint": "A maze. A fallen log blocks the south exit. Face it and press 2 for the Hand Saw."},
-    "r7": {"name": "Gatehouse", "spawn": (7, 4), "gaps": "SWNE", "special": ["B"],
-           "hint": "All three routes meet here. Fit your crafted tool into its slot on the bag board (B) to open the door east."},
+    "r3": {"name": "Workshop", "spawn": (1, 4), "gaps": "NESW", "special": ["W"], "chests": ["d"],
+           "hint": "A maze with the workbench in it. Solve the crate here for a Wooden Shaft. Stand next to the bench, face it, and press E to craft."},
+    "r4": {"name": "North Pass", "spawn": (7, 7), "gaps": "NSE", "special": [], "chests": ["f"],
+           "hint": "A maze. Solve the crate for a Pyre Crystal. A boulder blocks the north exit: face it and press 1 for the Heavy Hammer."},
+    "r5": {"name": "East Thicket", "spawn": (1, 4), "gaps": "WEN", "special": [], "chests": ["e"],
+           "hint": "A maze. Solve the crate for a Coiled Rope. Vines cover the east exit: face them and press 3, or 2 if the Hand Saw is fire-augmented."},
+    "r6": {"name": "South Creek", "spawn": (7, 1), "gaps": "NSW", "special": [], "chests": ["f"],
+           "hint": "A maze. Solve the crate for a Pyre Crystal. A fallen log blocks the south exit: face it and press 2 for the Hand Saw."},
+    "r7": {"name": "Gatehouse", "spawn": (7, 4), "gaps": "SWNE", "special": ["B"], "chests": [],
+           "hint": "All three routes meet here. Solve the crate to unlock the bag board (B). Fit your crafted tool into its slot to open the door east."},
 }
 
 MAZE_SEEDS = {"r3": 3, "r4": 5, "r5": 8, "r6": 13, "r7": 21}
+
+
+def place_crate_puzzle(rows, spawn, gap_cells, rng, min_steps, tries=4000):
+    """Put one crate and one plate in a maze so the puzzle is solvable with at least min_steps moves.
+    Returns (rows, solution path)."""
+    rows = [list(r) for r in rows]
+    free = [(x, y) for y in range(1, ROWS - 1) for x in range(1, COLS - 1)
+            if rows[y][x] == "." and (x, y) != spawn and (x, y) not in gap_cells]
+    for _ in range(tries):
+        crate, plate = rng.sample(free, 2)
+        trial = [r[:] for r in rows]
+        trial[crate[1]][crate[0]] = "b"
+        trial[plate[1]][plate[0]] = "p"
+        flat = ["".join(r) for r in trial]
+        result = solve({"spawn": spawn, "rows": flat})
+        if result["steps"] is None or result["steps"] < min_steps:
+            continue
+        walls, _, _ = parse({"rows": flat, "spawn": spawn})
+        # the gate arrivals must stay reachable before pushing and after solving (crate covers the plate)
+        if not reachable(walls, spawn, gap_cells):
+            continue
+        if not reachable(walls | {plate}, spawn, gap_cells):
+            continue
+        return flat, result["path"], result["steps"]
+    raise RuntimeError("no crate puzzle found")
 
 
 def arrive_cells(gaps):
@@ -102,7 +128,8 @@ def neighbours_reachable(rows, spawn, char, walls, plates=()):
 
 
 def place_objects(rows, spawn, chars, gaps_cells, rng, must_keep_solution=False, tries=5000):
-    """Put each char on a free floor cell so that all gap arrivals stay connected and the object can be reached."""
+    """Put each char on a free floor cell so that all gap arrivals stay connected and the object can be reached.
+    With must_keep_solution, the room's crate puzzle must stay solvable after placing it."""
     rows = [list(r) for r in rows]
     free = [(x, y) for y in range(1, ROWS - 1) for x in range(1, COLS - 1)
             if rows[y][x] == "." and (x, y) != spawn]
@@ -119,10 +146,14 @@ def place_objects(rows, spawn, chars, gaps_cells, rng, must_keep_solution=False,
             rows[y][x] = ch
             flat = ["".join(r) for r in rows]
             walls, plates, _ = parse({"rows": flat, "spawn": spawn})
-            if not reachable(walls, spawn, gaps_cells):
+            blocked = walls | plates  # a plate with a crate on it blocks the way once solved
+            if not reachable(blocked, spawn, gaps_cells):
                 rows[y][x] = "."
                 continue
-            if not neighbours_reachable(flat, spawn, ch, walls):
+            if not neighbours_reachable(flat, spawn, ch, blocked):
+                rows[y][x] = "."
+                continue
+            if must_keep_solution and solve({"spawn": spawn, "rows": flat})["steps"] is None:
                 rows[y][x] = "."
                 continue
             chars = chars[1:]
@@ -154,7 +185,7 @@ def main():
     for rid, room in CRATE_ROOMS.items():
         rows = room["rows"]
         assert len(rows) == ROWS and all(len(r) == COLS for r in rows), rid
-        gaps = {"r0": "E", "r1": "WS", "r2": "NE"}[rid]
+        gaps = {"r0": "E", "r1": "WS", "r2": "NES"}[rid]
         gap_cells = arrive_cells(gaps)
         room["gaps_cells"] = gap_cells
         chests = room.get("chests", [])
@@ -175,21 +206,27 @@ def main():
         mrng = random.Random(MAZE_SEEDS[rid])
         rows = build_maze(mrng, list(spec["gaps"]))
         gap_cells = arrive_cells(spec["gaps"])
-        if spec["special"]:
-            rows = place_objects(rows, spec["spawn"], spec["special"], gap_cells, rng)
-        walls, _, _ = parse({"rows": rows, "spawn": spec["spawn"]})
-        if not reachable(walls, spec["spawn"], gap_cells):
-            raise RuntimeError(f"{rid}: exits not reachable")
+        rows, solution, steps = place_crate_puzzle(rows, spec["spawn"], gap_cells, rng, min_steps=6)
+        objects = spec["chests"] + spec["special"]
+        if objects:
+            rows = place_objects(rows, spec["spawn"], objects, gap_cells, rng, must_keep_solution=True)
+        walls, plates, _ = parse({"rows": rows, "spawn": spec["spawn"]})
+        chest_cells = {(x, y) for y, r in enumerate(rows) for x, ch in enumerate(r) if ch in "cdefhrB"}
+        if not reachable(walls | plates | chest_cells, spec["spawn"], gap_cells):
+            raise RuntimeError(f"{rid}: exits not reachable after solving")
+        result = solve({"spawn": spec["spawn"], "rows": rows})
+        if result["steps"] is None:
+            raise RuntimeError(f"{rid}: puzzle not solvable after placing objects")
         out[rid] = {
             "name": spec["name"],
             "spawn": list(spec["spawn"]),
             "hint": spec["hint"],
             "rows": rows,
-            "solution": None,
-            "shortest_moves": None,
-            "pushes": None,
+            "solution": result["path"],
+            "shortest_moves": result["steps"],
+            "pushes": result["pushes"],
         }
-        print(f"{rid}: maze ok, gaps {spec['gaps']}")
+        print(f"{rid}: maze with crate puzzle, gaps {spec['gaps']}, shortest {result['steps']} moves, {result['pushes']} pushes")
     OUT.write_text(json.dumps(out, indent=1), encoding="utf-8")
     print(f"wrote {OUT}")
 

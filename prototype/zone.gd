@@ -27,14 +27,16 @@ const ARRIVE := {"N": Vector2i(7, 1), "S": Vector2i(7, 7), "W": Vector2i(1, 4), 
 # "k" bag door (opens when the bag board is solved), "." open.
 const LINKS := [
 	["r0", "E", "r1", "W", "g"],
-	["r1", "S", "r2", "N", "."],
-	["r2", "E", "r3", "W", "."],
+	["r1", "S", "r2", "N", "g"],
+	["r2", "E", "r3", "W", "g"],
 	["r3", "N", "r4", "S", "."],
 	["r3", "E", "r5", "W", "."],
 	["r3", "S", "r6", "N", "."],
 	["r4", "N", "r7", "S", "o"],
+	["r4", "E", "r5", "N", "."],
 	["r5", "E", "r7", "W", "v"],
 	["r6", "S", "r7", "N", "l"],
+	["r2", "S", "r6", "W", "."],
 	["r7", "E", "", "", "k"],
 ]
 
@@ -49,8 +51,8 @@ const ITEM_NAMES := {
 	"saw": "Hand Saw",
 	"cutter": "Precision Cutter",
 }
-const CHEST_ITEM := {"c": "shaft", "h": "head", "r": "rope", "f": "pyre"}
-const CHEST_NAME := {"c": "shaft", "h": "head", "r": "rope", "f": "crystal"}
+const CHEST_ITEM := {"c": "shaft", "d": "shaft", "h": "head", "r": "rope", "e": "rope", "f": "pyre"}
+const CHEST_NAME := {"c": "shaft", "d": "shaft", "h": "head", "r": "rope", "e": "rope", "f": "crystal"}
 const TOOLS := ["hammer", "saw", "cutter"]
 const TOOL_FOR := {"o": "hammer", "l": "saw", "v": "cutter"}
 const RECIPES := [
@@ -389,6 +391,9 @@ func _interact() -> void:
 		menu_open = true
 		return
 	if t == "B":
+		if not _solved(cur):
+			_show("The bag board is locked. Solve this room's crate first.")
+			return
 		bag_open = true
 		_show("Bag board. Pick a tool with 1-3, arrows move, F rotates, E places, X takes back, Esc closes.")
 		return
@@ -848,7 +853,7 @@ func _draw() -> void:
 			"x":
 				draw_rect(rect.grow(-6), EXIT_C)
 				_label(font, rect, "exit", Color(0.2, 0.2, 0.2))
-			"c", "h", "r", "f":
+			"c", "d", "e", "h", "r", "f":
 				var key := "%s:%d:%d" % [cur, p.x, p.y]
 				var opened: bool = collected.has(key)
 				var body: Color = Color(0.5, 0.5, 0.52) if opened else CHEST_C

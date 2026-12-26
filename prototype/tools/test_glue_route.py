@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 GOAL = (13, 1)  # the cell just inside the north door (13,0)
 
 
-def reachable(room):
+def reachable(room, goal=GOAL):
     lay = Layout(room)
     start = start_state(lay)
     letters = list(DIRS) + (["n", "s", "w", "e"] if lay.glue else [])
@@ -25,7 +25,7 @@ def reachable(room):
     queue = deque([start])
     while queue:
         s = queue.popleft()
-        if s[0] % COLS == GOAL[0] and s[0] // COLS == GOAL[1]:
+        if s[0] % COLS == goal[0] and s[0] // COLS == goal[1]:
             path = []
             cur = s
             while seen[cur] is not None:
@@ -53,6 +53,12 @@ def main():
     with_glue = reachable(dict(room, glue=1))
     results.append((f"the Glue Gap north door is reachable with one glue charge ({len(with_glue or '')} moves)",
                     with_glue is not None))
+    # the Glue Cellar (r13): a chest past two deep cells, reached from the Glue Gap's west side
+    cellar = side["r13"]
+    results.append(("the Glue Cellar chest is unreachable without glue",
+                    reachable(dict(cellar, glue=0), goal=(2, 5)) is None))
+    results.append(("the Glue Cellar chest is reachable with one glue charge",
+                    reachable(dict(cellar, glue=1), goal=(2, 5)) is not None))
     for name, ok in results:
         print(("ok   " if ok else "FAIL ") + name)
     print(f"{sum(ok for _, ok in results)}/{len(results)} checks passed")

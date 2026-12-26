@@ -441,9 +441,7 @@ func _interact() -> void:
 
 
 func _tool_works(tool: String, t: String) -> bool:
-	if TOOL_FOR.get(t, "") == tool:
-		return true
-	return tool == "saw" and aug_saw and t == "v"
+	return Tools.works(tool, t, aug_saw)
 
 
 func _use_tool(tool: String) -> void:
@@ -592,72 +590,26 @@ func _bag_solved() -> bool:
 
 # ---------- shared shape helpers ----------
 
-func _shape_cells(shape: Array, rot: int, at: Vector2i) -> Array:
-	var pts: Array = []
-	for c in shape:
-		pts.append(c)
-	for i in rot:
-		var np: Array = []
-		for v in pts:
-			np.append(Vector2i(-v.y, v.x))
-		pts = np
-	var mx := 999
-	var my := 999
-	for v in pts:
-		mx = mini(mx, v.x)
-		my = mini(my, v.y)
-	var out: Array = []
-	for v in pts:
-		out.append(Vector2i(v.x - mx, v.y - my) + at)
-	return out
-
-
 # ---------- backpack ----------
 
+func _shape_cells(shape: Array, rot: int, at: Vector2i) -> Array:
+	return Backpack.shape_cells(shape, rot, at)
+
+
 func _bp_cells(item: String) -> Array:
-	var l: Dictionary = bp_layout[item]
-	return _shape_cells(BP_SHAPE[item], int(l["rot"]), l["origin"])
+	return Backpack.cells_of(bp_layout, item, BP_SHAPE)
 
 
 func _bp_fits(item: String, cells: Array) -> bool:
-	for c in cells:
-		if c.x < 0 or c.y < 0 or c.x >= BP_W or c.y >= BP_H:
-			return false
-	for other in bp_layout.keys():
-		if other == item:
-			continue
-		var oc := _bp_cells(other)
-		for c in cells:
-			if oc.has(c):
-				return false
-	return true
+	return Backpack.fits(bp_layout, item, cells, BP_SHAPE, BP_W, BP_H)
 
 
 func _bp_sync() -> void:
-	# Drop items you no longer have (crafted away), then give every new item the first free spot.
-	for item in bp_layout.keys():
-		if int(inv.get(item, 0)) < 1:
-			bp_layout.erase(item)
-	for item in BP_SHAPE.keys():
-		if int(inv.get(item, 0)) < 1 or bp_layout.has(item):
-			continue
-		var placed := false
-		for y in BP_H:
-			for x in BP_W:
-				var o := Vector2i(x, y)
-				if _bp_fits(item, _shape_cells(BP_SHAPE[item], 0, o)):
-					bp_layout[item] = {"origin": o, "rot": 0}
-					placed = true
-					break
-			if placed:
-				break
+	Backpack.sync(bp_layout, inv, BP_SHAPE, BP_W, BP_H)
 
 
 func _bp_item_at(c: Vector2i) -> String:
-	for item in bp_layout.keys():
-		if _bp_cells(item).has(c):
-			return item
-	return ""
+	return Backpack.item_at(bp_layout, c, BP_SHAPE)
 
 
 func _bp_open() -> void:
@@ -719,6 +671,8 @@ func _bp_input() -> void:
 # so undo is "drop the last press" and reset is "clear the history".
 
 const PuzzlePanels := preload("res://prototype/game/puzzle_panels.gd")
+const Backpack := preload("res://prototype/game/backpack.gd")
+const Tools := preload("res://prototype/game/tools.gd")
 const SEQ_COLORS := [Color(0.9, 0.3, 0.3), Color(0.35, 0.55, 1.0), Color(0.35, 0.85, 0.4), Color(0.95, 0.8, 0.3)]
 
 

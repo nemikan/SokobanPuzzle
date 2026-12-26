@@ -44,6 +44,8 @@ const LINKS := [
 	["r6", "S", "r7", "N", "l"],
 	["r2", "S", "r6", "W", "."],
 	["r7", "E", "", "", "k"],
+	["r5", "S", "r8", "N", "."],  # side area: the Log Gap (a two-cell log across a pit gap)
+	["r4", "W", "r9", "E", "."],  # side area: the Metal Cache (metal crate on a side plate opens its gate)
 ]
 
 var ROOMS := {}
@@ -223,6 +225,11 @@ func _load_rooms() -> void:
 	if typeof(data) != TYPE_DICTIONARY:
 		push_error("prototype/rooms.json could not be read")
 		return
+	# side areas (hand-made, not from build_rooms.py) live in side_rooms.json and are linked in LINKS
+	var side = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json"))
+	if typeof(side) == TYPE_DICTIONARY:
+		for id in side:
+			data[id] = side[id]
 	for id in data:
 		var d: Dictionary = data[id]
 		var s: Array = d["spawn"]
@@ -341,7 +348,8 @@ func _is_interior(p: Vector2i) -> bool:
 
 func _floor(r: Dictionary, p: Vector2i) -> bool:
 	var t: String = r["tiles"].get(p, "#")
-	return t == "." or t == "p" or t == "i" or t == "s"
+	# an inner gate ('g') is floor once its room is solved
+	return t == "." or t == "p" or t == "i" or t == "s" or (t == "g" and _solved(cur))
 
 
 func _beam_lit(r: Dictionary) -> bool:
@@ -541,6 +549,17 @@ func _move(d: String) -> void:
 			pos = ARRIVE[e["dir"]]
 			anim_t = 1.0
 			box_anim = {}
+		return
+	if t == "T":
+		# the player pushes a two-cell log piece one step and takes the cell it leaves
+		var pres := _push_piece(r, target, DIR_VEC[d], false)
+		if pres == "":
+			return
+		_snapshot()
+		_push_piece(r, target, DIR_VEC[d], true)
+		_start_anim(pos)
+		pos = target
+		_show("The log falls into the gap. The gap is floor now." if pres == "fall" else "You push the log.")
 		return
 	if t == "d":
 		_show("A sealed door. Bind a Wooden Shaft and a Coiled Rope together in the bag to open it.")

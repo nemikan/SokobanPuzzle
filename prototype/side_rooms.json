@@ -1,0 +1,94 @@
+{
+ "r8": {
+  "name": "Log Gap",
+  "spawn": [
+   7,
+   1
+  ],
+  "hint": "A two-cell log lies across a gap of pits. Push it onto the pits so it falls in and the gap becomes floor. Then cross and push the crate onto the plate.",
+  "rows": [
+   "################",
+   "#..............#",
+   "#......b.......#",
+   "#......TT......#",
+   "#######hh#######",
+   "#..............#",
+   "#......p....C..#",
+   "#..............#",
+   "################"
+  ],
+  "pieces": [
+   [
+    7,
+    3,
+    "H"
+   ]
+  ],
+  "chest": {
+   "type": "lights",
+   "item": "pyre",
+   "start": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "solution": [
+    1,
+    2,
+    3,
+    6,
+    8
+   ]
+  },
+  "solution": "SSSS"
+ },
+ "r9": {
+  "name": "Metal Cache",
+  "spawn": [
+   14,
+   4
+  ],
+  "hint": "A metal crate and a side plate. Push the crate onto the plate to open the gate to the cache.",
+  "rows": [
+   "################",
+   "#...#..........#",
+   "#...#..........#",
+   "#...#......p...#",
+   "#.C.g......m...#",
+   "#...#..........#",
+   "#...#..........#",
+   "#...#..........#",
+   "################"
+  ],
+  "pieces": [],
+  "chest": {
+   "type": "lights",
+   "item": "pyre",
+   "start": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "solution": [
+    1,
+    2,
+    3,
+    6,
+    8
+   ]
+  },
+  "solution": "WWSWN"
+ }
+}

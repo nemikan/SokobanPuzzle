@@ -173,8 +173,11 @@ def step(lay, state, letter):
     dx = DIRS[letter][0]
     n = player + off
     nb = 1 << n
-    if not (lay.m_interior & nb) or (lay.m_solid & nb) or (pits & nb) or (logs & nb) or (pm & nb):
+    if not (lay.m_interior & nb) or (lay.m_solid & nb) or (pits & nb) or (logs & nb):
         return None
+    if pm & nb:
+        # the player pushes a log piece one step, like a block, and takes the cell it leaves
+        return push_piece(lay, state, n, boxes, nb, off, [], crate=False)
     if not (boxes & nb):
         return (n, boxes, logs, pits, pieces), ()
     beyond = n + off
@@ -209,9 +212,10 @@ def step(lay, state, letter):
     return (n, boxes_after | (1 << landing), logs, pits, pieces), tuple(events)
 
 
-def push_piece(lay, state, n, boxes_after, bb, off, events):
-    """A crate on cell n pushes the log piece that covers cell bb one step in direction off.
-    The crate takes the cell bb. The piece moves both of its cells one step; if both land on pits it falls in."""
+def push_piece(lay, state, n, boxes_after, bb, off, events, crate=True):
+    """Something on cell n pushes the log piece that covers cell bb one step in direction off. The player
+    (crate=False) takes cell bb, or a crate (crate=True) takes it. The piece moves both of its cells one step;
+    if both land on pits it falls in."""
     player, boxes, logs, pits, pieces = state
     cell = bb.bit_length() - 1
     piece = next(p for p in pieces if cell in piece_cells(p))
@@ -228,7 +232,7 @@ def push_piece(lay, state, n, boxes_after, bb, off, events):
     if all((pits >> c) & 1 for c in moved):
         pits_after = pits & ~moved_mask
         pieces_after = tuple(p for p in pieces if p != piece)
-        return (n, boxes_after | bb, logs, pits_after, pieces_after), tuple(events + ["fall"])
+        return (n, boxes_after | bb if crate else boxes_after, logs, pits_after, pieces_after), tuple(events + ["fall"])
     for c in moved:
         if c in old:
             continue
@@ -237,7 +241,7 @@ def push_piece(lay, state, n, boxes_after, bb, off, events):
             return None
     new_piece = (piece[0] + off, piece[1])
     pieces_after = tuple(sorted([p for p in pieces if p != piece] + [new_piece]))
-    return (n, boxes_after | bb, logs, pits, pieces_after), tuple(events + ["roll"])
+    return (n, boxes_after | bb if crate else boxes_after, logs, pits, pieces_after), tuple(events + ["roll"])
 
 
 def slide_end(lay, beyond, off, boxes, logs, pits):

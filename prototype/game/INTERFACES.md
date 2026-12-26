@@ -53,5 +53,5 @@ Rules, in tools/crate_solver.py (`push_piece`):
 - If both moved cells are pits, the piece falls in: both pits become floor and the piece is gone. Event `fall`.
 - Pieces ignore lasers (a laser only stops crates).
 Game side (zone.gd `_push_piece`): the piece is the `T` tile on each cell plus an entry in the room's `pieces` list.
-The gap room is `prototype/tools/log_gap_room.json`. It is not linked into the zone yet; side area work will place it.
-Tests: `prototype/tools/test_log_piece.py` (solver) and `log_checks()` in `prototype/selftest.gd` (game).
+The Log Gap is room r8 in `prototype/side_rooms.json` (linked from r5's south edge). Side areas live in that file, not rooms.json, so build_rooms.py does not overwrite them. The player can push a piece too (`_push_piece` in zone.gd, `push_piece` in the solver).
+Tests: `prototype/tools/test_log_piece.py` (solver) and `log_checks()` in `prototype/selftest.gd` (game, also covers r9).

@@ -298,39 +298,56 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-# Two-cell log piece: plays the gap room (log_gap_room.json) through the real game code.
-# The solution rolls nothing: the first push drops the piece into the two pits, then the crate walks across.
-# Without the piece the crate fills the first pit and the plate is out of reach.
+# Side areas and the two-cell log piece, through the real game code (no route output, just checks).
+# r8 (Log Gap) is entered from r5's south edge. Its solution drops the log into the pits and pushes the crate
+# onto the plate. Without the log the crate fills the first pit and the plate is out of reach.
+# r9 (Metal Cache) is entered from r4's west edge. Its metal crate on the side plate opens the gate.
 func log_checks() -> void:
-	var gap: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/tools/log_gap_room.json"))
+	var side: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json"))
 	var z = ZONE.new()
 	root.add_child(z)
-	z.ROOMS["gap"] = {"name": gap["name"], "spawn": Vector2i(int(gap["spawn"][0]), int(gap["spawn"][1])),
-		"hint": "", "rows": gap["rows"], "chest": {}, "pieces": gap["pieces"]}
-	z.cur = "gap"
-	z.rooms["gap"] = z._fresh_room("gap")
-	z.pos = z.ROOMS["gap"]["spawn"]
-	var before: String = z.rooms["gap"]["tiles"][Vector2i(7, 4)]
-	for d in gap["solution"]:
+	var r8: Dictionary = side["r8"]
+	var r9: Dictionary = side["r9"]
+	z.cur = "r5"
+	z.pos = Vector2i(7, 7)
+	z._move("S")
+	_check("r5 south edge leads into the Log Gap", z.cur == "r8" and z.pos == Vector2i(7, 1), "in %s at %s" % [z.cur, z.pos])
+	_check("Log Gap starts with pits under the log", z.rooms["r8"]["tiles"][Vector2i(7, 4)] == "h")
+	for d in r8["solution"]:
 		z._move(d)
-	_check("log gap starts with pits", before == "h", "tile %s" % before)
-	_check("log gap is solved by the piece and one crate", z._solved("gap"))
-	_check("gap pits are floor after the piece falls", z.rooms["gap"]["tiles"][Vector2i(7, 4)] == "." and z.rooms["gap"]["tiles"][Vector2i(8, 4)] == ".")
-	_check("the piece is gone", z.rooms["gap"]["pieces"].is_empty())
-	# without the piece the same walk fails: the crate falls into the first pit and is lost
+	_check("Log Gap is solved by the log and one crate", z._solved("r8"))
+	_check("the gap pits are floor after the log falls", z.rooms["r8"]["tiles"][Vector2i(7, 4)] == "." and z.rooms["r8"]["tiles"][Vector2i(8, 4)] == ".")
+	_check("the log is gone", z.rooms["r8"]["pieces"].is_empty())
+	z.queue_free()
+
+	# without the log: the same crate walk fails
 	var z2 = ZONE.new()
 	root.add_child(z2)
 	var rows: Array = []
-	for row in gap["rows"]:
+	for row in r8["rows"]:
 		rows.append((row as String).replace("T", "."))
-	z2.ROOMS["gap"] = {"name": gap["name"], "spawn": z.ROOMS["gap"]["spawn"], "hint": "", "rows": rows,
-		"chest": {}, "pieces": []}
-	z2.cur = "gap"
-	z2.rooms["gap"] = z2._fresh_room("gap")
-	z2.pos = z2.ROOMS["gap"]["spawn"]
-	for d in gap["solution"]:
+	z2.ROOMS["r8"]["rows"] = rows
+	z2.ROOMS["r8"]["pieces"] = []
+	z2.rooms["r8"] = z2._fresh_room("r8")
+	z2.cur = "r8"
+	z2.pos = z2.ROOMS["r8"]["spawn"]
+	for d in r8["solution"]:
 		z2._move(d)
-	_check("without the log the gap room is not solved", not z2._solved("gap"))
+	_check("without the log the Log Gap is not solved", not z2._solved("r8"))
+	z2.queue_free()
+
+	# Metal Cache: the gate opens only when the metal crate sits on the side plate
+	var z3 = ZONE.new()
+	root.add_child(z3)
+	z3.cur = "r4"
+	z3.pos = Vector2i(1, 4)
+	z3._move("W")
+	_check("r4 west edge leads into the Metal Cache", z3.cur == "r9" and z3.pos == Vector2i(14, 4), "in %s at %s" % [z3.cur, z3.pos])
+	_check("cache gate starts shut", z3.rooms["r9"]["tiles"][Vector2i(4, 4)] == "g" and not z3._floor(z3.rooms["r9"], Vector2i(4, 4)))
+	for d in r9["solution"]:
+		z3._move(d)
+	_check("cache gate opens when the metal crate is on the plate", z3._solved("r9") and z3._floor(z3.rooms["r9"], Vector2i(4, 4)))
+	z3.queue_free()
 
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.

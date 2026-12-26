@@ -8,13 +8,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from crate_solver import COLS, Layout, solve, start_state, step, replay, piece_cells  # noqa: E402
 
-# The gap room, saved in log_gap_room.json so the solver test and the game's selftest share one layout.
+# The Log Gap room (r8), saved in side_rooms.json so the solver test and the game's selftest share one layout.
 # A wall line at row 4 with a two-cell gap of pits (7,4) and (8,4). One crate, one plate south of the gap.
 # The crate can fill only one pit, so the second pit blocks it unless the log piece rolls onto both pits
 # and falls in (the gap becomes floor).
 import json  # noqa: E402
 
-GAP_ROOM = json.loads((Path(__file__).resolve().parent / "log_gap_room.json").read_text(encoding="utf-8"))
+GAP_ROOM = json.loads((Path(__file__).resolve().parents[1] / "side_rooms.json").read_text(encoding="utf-8"))["r8"]
 
 
 def without_piece(room):
@@ -95,6 +95,19 @@ def main():
     lay3 = Layout(room3)
     blocked = step(lay3, start_state(lay3), "S")
     results.append(check("piece does not roll into a wall", blocked is None))
+
+    # 6. the player pushes the piece directly, like any block, and takes the cell it leaves
+    rows = [list(r) for r in ["#" * 16] + ["#" + "." * 14 + "#"] * 7 + ["#" * 16]]
+    rows[3][5] = "T"; rows[3][6] = "T"
+    room4 = {"spawn": (4, 3), "rows": ["".join(r) for r in rows], "pieces": [[5, 3, "H"]]}
+    lay4 = Layout(room4)
+    out4 = step(lay4, start_state(lay4), "E")
+    results.append(check("player pushes the piece east", out4 is not None))
+    if out4 is not None:
+        new, ev = out4
+        results.append(check("player stands where the piece was", new[0] == idx((5, 3))))
+        results.append(check("piece moved to (6,3),(7,3)", [piece_cells(p) for p in new[4]] == [(idx((6, 3)), idx((7, 3)))]))
+        results.append(check("no crate was created", new[1] == 0))
 
     print(f"{sum(results)}/{len(results)} checks passed")
     return 0 if all(results) else 1

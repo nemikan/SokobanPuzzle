@@ -51,6 +51,7 @@ var LINKS := [
 	["r3", "N", "r12", "S", ".", [13, 0], [13, 8]],  # the Glue Gap: a second north doorway, into the deep-gap chamber
 	["r12", "N", "r7", "N", ".", [13, 0], [13, 0]],  # the Glue Gap leads on to the Gatehouse's north side
 	["r12", "W", "r13", "E", ".", [0, 5], [15, 5]],  # the Glue Cellar: a side chest past two deep cells
+	["r13", "S", "r14", "N", ".", [10, 8], [4, 0]],  # the Gust Island: the Glue Cellar's pocket leads south to a gust puzzle
 	["r0", "W", "r10", "E", "."],  # side area: Pit Pull (the Magnet Glove drops a metal crate into a pit)
 ]
 
@@ -296,6 +297,7 @@ func _load_rooms() -> void:
 			"chest": d["chest"],
 			"pieces": d.get("pieces", []),
 			"glue": int(d.get("glue", 0)),
+			"gale": int(d.get("gale", 0)),
 		}
 
 

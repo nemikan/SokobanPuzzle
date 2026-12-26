@@ -311,6 +311,7 @@ func _process(_delta: float) -> bool:
 	glue_checks()
 	glue_route_checks()
 	gust_checks()
+	island_checks()
 	describe_checks()
 	hint_checks()
 	hero_checks()
@@ -958,6 +959,26 @@ func gale_tool_checks() -> void:
 	z._use_tool("gale")
 	z._reset_room()
 	_check("a room reset refills the Gale Rune charge", int(z.rooms["galetool"]["gale_left"]) == 1)
+	z.queue_free()
+
+# Gust Island (r14): the solver's 12-move solution, played through the game. R, U, L, D are gusts in that direction.
+const GUST_ISLAND_PATH := "SSSRSSSEEEEU"
+
+func island_checks() -> void:
+	var z = ZONE.new()
+	root.add_child(z)
+	z.inv["gale"] = 1
+	z.cur = "r14"
+	z.rooms["r14"] = z._fresh_room("r14")
+	z.pos = Vector2i(4, 1)
+	var gust_of := {"R": "E", "U": "N", "L": "W", "D": "S"}
+	for ch in GUST_ISLAND_PATH:
+		if gust_of.has(ch):
+			z.facing = gust_of[ch]
+			z._use_tool("gale")
+		else:
+			z._move(ch)
+	_check("Gust Island is solved by two gusts and the walk (%d moves)" % GUST_ISLAND_PATH.length(), z._solved("r14") and int(z.rooms["r14"]["gale_left"]) == 0, "solved %s, charges %s" % [z._solved("r14"), z.rooms["r14"]["gale_left"]])
 	z.queue_free()
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.

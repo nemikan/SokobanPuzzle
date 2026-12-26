@@ -205,5 +205,46 @@
   },
   "solution": null,
   "glue": 1
+ },
+ "r14": {
+  "name": "Gust Island",
+  "spawn": [
+   4,
+   1
+  ],
+  "hint": "A crate sits on an island the deep gaps cut off. A gust from two sides might push it onto the plate.",
+  "rows": [
+   "################",
+   "#.Cg.###########",
+   "####.DDDDD######",
+   "####.D.#pD######",
+   "####.D.b.D######",
+   "####.D...D######",
+   "####.DDDDD######",
+   "####.....#######",
+   "################"
+  ],
+  "pieces": [],
+  "chest": {
+   "type": "toggle_chain",
+   "item": "pyre",
+   "start": [
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0
+   ],
+   "solution": [
+    0,
+    3
+   ]
+  },
+  "solution": null,
+  "gale": 2
  }
 }

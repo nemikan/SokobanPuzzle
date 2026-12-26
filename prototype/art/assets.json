@@ -52,5 +52,12 @@
   "resin": "items/resin.png",
   "oil": "items/oil.png"
  },
- "player": "player.png"
+ "player": "player.png",
+ "heroes": {
+  "knight": {
+   "name": "Knight",
+   "sheet": "heroes/knight.png"
+  }
+ },
+ "active_hero": "knight"
 }

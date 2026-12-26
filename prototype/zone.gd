@@ -1465,7 +1465,11 @@ func _load_art() -> void:
 	ui_wood = art_tex.get("ui_wood", placeholder_tex)
 	for n in assets.get("items", {}):
 		item_tex[n] = _load_png(ART_DIR + str(assets["items"][n]))
-	player_tex = _load_png(ART_DIR + str(assets.get("player", "player.png")))
+	# the hero is chosen in assets.json ("active_hero" names an entry under "heroes"); each hero is one sheet
+	var heroes: Dictionary = assets.get("heroes", {})
+	var hero_id := str(assets.get("active_hero", ""))
+	var sheet := str(heroes[hero_id]["sheet"]) if heroes.has(hero_id) else str(assets.get("player", "player.png"))
+	player_tex = _load_png(ART_DIR + sheet)
 
 
 func _load_png(path: String) -> Texture2D:

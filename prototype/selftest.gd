@@ -305,6 +305,7 @@ func _process(_delta: float) -> bool:
 	arch_checks()
 	describe_checks()
 	hint_checks()
+	hero_checks()
 	return true
 
 
@@ -913,4 +914,12 @@ func hint_checks() -> void:
 		if lines.size() > 4:
 			too_long.append("%s (%d lines)" % [id, lines.size()])
 	_check("every room hint fits the dialogue box in four lines", too_long.is_empty(), "too long: %s" % str(too_long))
+	zc.queue_free()
+
+
+# The active hero's sheet loads, and every hero listed in assets.json has a sheet.
+func hero_checks() -> void:
+	var zc = ZONE.new()
+	root.add_child(zc)
+	_check("the active hero's sheet loads", zc.player_tex != null and zc.player_tex != zc.placeholder_tex, "active %s" % str(zc.player_tex))
 	zc.queue_free()

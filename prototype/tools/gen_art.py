@@ -436,66 +436,18 @@ def ice_tile():
     return t
 
 
-def icon_shaft():
-    t = Img(S, S)
-    t.line(3, 13, 13, 3, HANDLE, 2)
-    t.line(5, 10, 8, 7, LOG_R, 1)
-    t.outline(OUTLINE)
-    return t
 
 
-def icon_head():
-    t = Img(S, S)
-    t.poly([(2, 8), (9, 4), (14, 8), (9, 12)], STEEL)
-    t.line(4, 8, 12, 8, STEEL_D, 1)
-    t.outline(OUTLINE)
-    return t
 
 
-def icon_rope():
-    t = Img(S, S)
-    t.ring(8, 8, 5, LOG_R)
-    t.ring(8, 8, 2, LOG)
-    t.outline(OUTLINE)
-    return t
 
 
-def icon_pyre():
-    t = Img(S, S)
-    t.poly([(8, 2), (13, 8), (8, 14), (3, 8)], PYRE)
-    t.poly([(8, 5), (10, 8), (8, 11), (6, 8)], PYRE_L)
-    t.outline(OUTLINE)
-    return t
 
 
-def icon_hammer():
-    t = Img(S, S)
-    t.line(7, 14, 7, 6, HANDLE, 2)
-    t.fill(3, 2, 10, 5, STEEL)
-    t.fill(3, 6, 10, 1, STEEL_D)
-    t.outline(OUTLINE)
-    return t
 
 
-def icon_saw():
-    t = Img(S, S)
-    t.fill(1, 6, 13, 4, BLADE)
-    for x in range(1, 13, 2):
-        t.set(x, 10, BLADE)
-    t.fill(12, 3, 3, 4, HANDLE)
-    t.outline(OUTLINE)
-    return t
 
 
-def icon_cutter():
-    t = Img(S, S)
-    t.line(2, 2, 12, 12, BLADE, 2)
-    t.line(14, 2, 4, 12, BLADE, 2)
-    t.set(8, 8, OUTLINE)
-    t.circle(4, 13, 2, VINE)
-    t.circle(12, 13, 2, VINE)
-    t.outline(OUTLINE)
-    return t
 
 
 # ---- player sprite ----
@@ -560,52 +512,14 @@ def player_frame(direction, step, pushing):
     return p
 
 
-def icon_lodestone():
-    t = Img(S, S)
-    t.circle(8, 8, 6, hexc("#4a4e5c"))
-    t.circle(6, 6, 2, hexc("#9aa0b4"))
-    t.set(10, 10, hexc("#2b2e3a"))
-    t.outline(OUTLINE)
-    return t
 
 
-def icon_tether():
-    t = Img(S, S)
-    t.line(3, 3, 3, 12, LOG_R, 2)
-    t.line(3, 12, 12, 12, LOG_R, 2)
-    t.line(12, 12, 12, 9, STEEL, 2)
-    t.outline(OUTLINE)
-    return t
 
 
-def icon_ladder():
-    t = Img(S, S)
-    t.line(4, 2, 4, 14, LOG_R, 2)
-    t.line(11, 2, 11, 14, LOG_R, 2)
-    for y in (5, 8, 11):
-        t.line(4, y, 11, y, LOG, 1)
-    t.outline(OUTLINE)
-    return t
 
 
-def icon_magnet():
-    t = Img(S, S)
-    t.ring(8, 8, 5, hexc("#c94a4a"))
-    t.fill(3, 8, 3, 6, hexc("#c94a4a"))
-    t.fill(10, 8, 3, 6, hexc("#4a6ac9"))
-    t.fill(3, 12, 3, 2, STEEL)
-    t.fill(10, 12, 3, 2, STEEL)
-    t.outline(OUTLINE)
-    return t
 
 
-def icon_repulsor():
-    t = Img(S, S)
-    t.circle(8, 8, 6, hexc("#9a5ab0"))
-    t.line(5, 8, 11, 8, STEEL, 2)
-    t.poly([(11, 5), (14, 8), (11, 11)], STEEL)
-    t.outline(OUTLINE)
-    return t
 
 
 def build_player():
@@ -664,6 +578,140 @@ def switch_tile():
     return t
 
 
+# ---------- item icons: one silhouette per part, shaded (light top-left, shadow bottom-right) and outlined ----------
+# Each icon is drawn as masks: a mask is a shape in any colour, and each material gets its own base colour.
+# The shading and outline are added by the code, so every icon has the same light, shadow and dark edge.
+
+MASK = (255, 255, 255, 255)
+ICON_OUT = hexc("#150f14")
+
+
+def _opaque(img, x, y):
+    return 0 <= x < img.w and 0 <= y < img.h and img.px[y][x][3] > 0
+
+
+def shade_mask(mask, base):
+    """A mask filled with base colour, a light edge on its top and left, and a shadow edge on its bottom and right."""
+    light = mix(base, (255, 255, 255), 0.4)[:3] + (255,)
+    dark = mix(base, (20, 14, 24), 0.4)[:3] + (255,)
+    out = Img(S, S)
+    for y in range(S):
+        for x in range(S):
+            if not _opaque(mask, x, y):
+                continue
+            if not _opaque(mask, x, y - 1) or not _opaque(mask, x - 1, y):
+                out.set(x, y, light)
+            elif not _opaque(mask, x, y + 1) or not _opaque(mask, x + 1, y):
+                out.set(x, y, dark)
+            else:
+                out.set(x, y, base[:3] + (255,))
+    return out
+
+
+def finish_icon(parts):
+    """parts: list of (mask, base colour). Composites the shaded parts, then adds a one-pixel dark outline."""
+    out = Img(S, S)
+    for mask, base in parts:
+        shaded = shade_mask(mask, base)
+        for y in range(S):
+            for x in range(S):
+                if shaded.px[y][x][3]:
+                    out.set(x, y, shaded.px[y][x])
+    edge = Img(S, S)
+    for y in range(S):
+        for x in range(S):
+            if not _opaque(out, x, y) and any(_opaque(out, x + dx, y + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                edge.set(x, y, ICON_OUT)
+    for y in range(S):
+        for x in range(S):
+            if edge.px[y][x][3]:
+                out.set(x, y, edge.px[y][x])
+    return out
+
+
+def _mask():
+    return Img(S, S)
+
+
+WOOD = hexc("#b07a3e")
+STEEL_M = hexc("#aeb6c6")
+ROPE_C = hexc("#d8b46a")
+CRYSTAL = hexc("#f0633a")
+STONE_B = hexc("#5f6f9a")
+MAG_BLUE = hexc("#4f6fe0")
+PURPLE_C = hexc("#9a5ccc")
+
+
+def icon_shaft():
+    m = _mask(); m.line(3, 13, 12, 4, WOOD, 2)
+    return finish_icon([(m, WOOD)])
+
+
+def icon_head():
+    m = _mask(); m.fill(4, 5, 8, 6, MASK); m.fill(3, 6, 1, 3, MASK); m.fill(12, 6, 1, 3, MASK)
+    return finish_icon([(m, STEEL_M)])
+
+
+def icon_rope():
+    m = _mask(); m.ring(8, 8, 5, MASK); m.ring(8, 8, 2, MASK)
+    return finish_icon([(m, ROPE_C)])
+
+
+def icon_pyre():
+    m = _mask()
+    for y in range(2, 14):
+        half = 6 - abs(y - 8) if y != 2 else 1
+        m.fill(8 - half, y, 2 * half, 1, MASK)
+    return finish_icon([(m, CRYSTAL)])
+
+
+def icon_hammer():
+    # the Tiny Dungeon hammer (copied in by tools/pack_import.py); this is a placeholder for gen_art runs
+    m = _mask(); m.fill(3, 3, 10, 5, MASK); m.fill(7, 8, 2, 6, MASK)
+    return finish_icon([(m, STEEL_M)])
+
+
+def icon_saw():
+    blade = _mask(); blade.fill(1, 6, 11, 4, MASK)
+    handle = _mask(); handle.fill(12, 4, 3, 8, MASK)
+    return finish_icon([(blade, STEEL_M), (handle, WOOD)])
+
+
+def icon_cutter():
+    blades = _mask(); blades.line(2, 2, 10, 10, MASK, 2); blades.line(14, 2, 6, 10, MASK, 2)
+    rings = _mask(); rings.ring(4, 12, 2, MASK); rings.ring(12, 12, 2, MASK)
+    return finish_icon([(blades, STEEL_M), (rings, hexc("#4f8f4f"))])
+
+
+def icon_lodestone():
+    m = _mask(); m.circle(8, 8, 5, MASK)
+    return finish_icon([(m, STONE_B)])
+
+
+def icon_tether():
+    cord = _mask(); cord.line(8, 1, 8, 9, MASK, 2)
+    hook = _mask(); hook.ring(8, 11, 3, MASK)
+    return finish_icon([(cord, ROPE_C), (hook, STEEL_M)])
+
+
+def icon_ladder():
+    rails = _mask(); rails.fill(3, 1, 2, 14, MASK); rails.fill(11, 1, 2, 14, MASK)
+    rungs = _mask(); [rungs.fill(5, y, 6, 1, MASK) for y in (3, 7, 11)]
+    return finish_icon([(rails, WOOD), (rungs, ROPE_C)])
+
+
+def icon_magnet():
+    m = _mask(); m.fill(2, 2, 4, 11, MASK); m.fill(10, 2, 4, 11, MASK); m.fill(2, 10, 12, 4, MASK)
+    tips = _mask(); tips.fill(2, 2, 4, 3, MASK); tips.fill(10, 2, 4, 3, MASK)
+    return finish_icon([(m, MAG_BLUE), (tips, STEEL_M)])
+
+
+def icon_repulsor():
+    m = _mask(); m.circle(8, 8, 6, MASK)
+    dot = _mask(); dot.circle(8, 8, 2, MASK)
+    return finish_icon([(m, PURPLE_C), (dot, hexc("#f2e6ff"))])
+
+
 TILES = [
     ("floor0", lambda: floor_tile(0)),
     ("floor1", lambda: floor_tile(1)),
@@ -714,7 +762,7 @@ TILES = [
 
 
 # Tiles that come from another pack (see tools/pack_import.py). gen_art leaves their files alone.
-PACK_OWNED = {"wall_face", "wall_face_w", "wall_face_e", "wall_face_we", "wall_block", "wall_cap", "chest"}
+PACK_OWNED = {"wall_face", "wall_face_w", "wall_face_e", "wall_face_we", "wall_block", "wall_cap", "chest", "hammer"}
 ASSETS = OUT / "assets.json"
 MANIFEST = OUT / "generated.json"
 
@@ -739,7 +787,7 @@ def main():
         else:
             key, section, rel = name, "tiles", f"tiles/{name}.png"
         assets[section].setdefault(key, rel)
-        if key in PACK_OWNED and section == "tiles":
+        if key in PACK_OWNED:
             continue
         path = OUT / rel
         current = path.read_bytes() if path.exists() else None

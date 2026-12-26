@@ -27,8 +27,20 @@ IMPORTS = {
     "wall_face_we": (40, [(51, 56, 77), (76, 84, 107), (117, 128, 158)]),
     "wall_block": (40, [(51, 56, 77), (76, 84, 107), (117, 128, 158)]),
     "wall_cap": (40, [(51, 56, 77), (76, 84, 107), (117, 128, 158)]),
-    "chest": (90, [(143, 97, 31), (230, 179, 61), (250, 232, 160)]),
+    "chest": (90, [(90, 50, 18), (232, 170, 50), (255, 240, 170)]),
 }
+# Brightness and foot tweaks so walls read as blocks: a bright cap on the top, a dark foot,
+# and a darker tone for the sides that face away from the player.
+WALL_TWEAK = {
+    "wall_face": ("cap_foot", 0.0),
+    "wall_block": ("cap_foot", 0.0),
+    "wall_cap": ("cap", 0.0),
+    "wall_face_w": ("away", 0.2),
+    "wall_face_e": ("away", 0.2),
+    "wall_face_we": ("away", 0.35),
+}
+# Items: a pack tile used as-is, named by the item it stands for.
+ITEM_IMPORTS = {"hammer": 117}
 
 
 def ramp(lum, stops):
@@ -39,6 +51,40 @@ def ramp(lum, stops):
     t = f - i
     a, b = stops[i], stops[i + 1]
     return tuple(int(round(a[k] + (b[k] - a[k]) * t)) for k in range(3))
+
+
+def shade_rows(img, rows, target, amount):
+    """Mixes the given rows of pixels toward target (r, g, b) by amount 0..1, keeping their alpha."""
+    px = img.load()
+    for y in rows:
+        for x in range(img.width):
+            r, g, b, a = px[x, y]
+            if a:
+                px[x, y] = (
+                    int(round(r + (target[0] - r) * amount)),
+                    int(round(g + (target[1] - g) * amount)),
+                    int(round(b + (target[2] - b) * amount)),
+                    a,
+                )
+    return img
+
+
+def outline(img, colour=(21, 15, 20)):
+    """Adds a one-pixel dark outline around the opaque shape (a transparent pixel next to it becomes outline)."""
+    src = img.copy()
+    px = src.load()
+    out = img.load()
+    w, h = img.size
+    for y in range(h):
+        for x in range(w):
+            if px[x, y][3]:
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < w and 0 <= ny < h and px[nx, ny][3]:
+                    out[x, y] = colour + (255,)
+                    break
+    return img
 
 
 def tile_at(sheet, index):
@@ -69,17 +115,34 @@ def main():
     done = {}
     for name, (index, stops) in IMPORTS.items():
         src = tile_at(sheet, index)
-        if name == "wall_face":  # one source file for the wall tiles
+        if index == 40:  # one source file for the wall tiles
             src.save(ART / "pack_source" / f"tiny_dungeon_{index:03d}.png")
+        img = recolour(src, stops)
+        kind, amount = WALL_TWEAK.get(name, (None, 0.0))
+        if kind == "cap_foot":
+            shade_rows(img, [0, 1], (150, 160, 190), 0.5)
+            shade_rows(img, [14, 15], (40, 44, 62), 0.6)
+        elif kind == "cap":
+            shade_rows(img, range(0, 6), (150, 160, 190), 0.45)
+        elif kind == "away":
+            shade_rows(img, range(16), (40, 44, 62), amount)
+        if name == "chest":
+            outline(img)
         out_rel = f"tiles/{name}.png"
-        recolour(src, stops).save(ART / out_rel)
+        img.save(ART / out_rel)
         assets["tiles"][name] = out_rel
         done.setdefault(index, []).append(name)
+    for name, index in ITEM_IMPORTS.items():
+        src = tile_at(sheet, index)
+        src.save(ART / "pack_source" / f"tiny_dungeon_{index:03d}.png")
+        out_rel = f"items/{name}.png"
+        src.save(ART / out_rel)
+        assets["items"][name] = out_rel
     if 90 in done:
         tile_at(sheet, 90).save(ART / "pack_source" / "tiny_dungeon_090.png")
     assets_path.write_text(json.dumps(assets, indent=1), encoding="utf-8")
     # The import is not in generated.json, so gen_art.py skips these names and never overwrites them.
-    print("imported", ", ".join(sorted(IMPORTS)))
+    print("imported", ", ".join(sorted(list(IMPORTS) + list(ITEM_IMPORTS))))
 
 
 if __name__ == "__main__":

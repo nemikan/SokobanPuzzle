@@ -40,6 +40,18 @@ func _process(_delta: float) -> bool:
 				"saw": {"origin": Vector2i(2, 0), "rot": 0, "flip": false},
 				"pyre": {"origin": Vector2i(2, 1), "rot": 0, "flip": false},
 			}
+		if args.has("side"):
+			# the sample items in the always-on side panel, without opening the full backpack
+			zone.inv = {"shaft": 1, "head": 1, "saw": 1, "pyre": 1, "rope": 1, "hammer": 1, "lodestone": 1}
+			zone.bp_layout = {
+				"shaft": {"origin": Vector2i(0, 0), "rot": 0, "flip": false},
+				"head": {"origin": Vector2i(2, 0), "rot": 0, "flip": false},
+				"saw": {"origin": Vector2i(3, 0), "rot": 0, "flip": false},
+				"pyre": {"origin": Vector2i(1, 2), "rot": 0, "flip": false},
+				"rope": {"origin": Vector2i(4, 2), "rot": 0, "flip": false},
+				"hammer": {"origin": Vector2i(0, 3), "rot": 0, "flip": false},
+				"lodestone": {"origin": Vector2i(3, 4), "rot": 0, "flip": false},
+			}
 		if args.has("panel"):
 			zone.panel_open = true
 			zone.panel_room = zone.cur

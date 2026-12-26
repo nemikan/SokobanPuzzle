@@ -16,7 +16,7 @@ const BAG_H := 3
 # The backpack grid. One setting: change these two numbers to resize the bag.
 const BP_W := 10
 const BP_H := 10
-const BP_SIDE_CELL := 18.0  # square size in the always-on side panel
+const BP_SIDE_CELL := 22.0  # square size in the always-on side panel
 const BP_FULL_CELL := 34.0  # square size in the full backpack view (I)
 
 const DIR_VEC := {"N": Vector2i(0, -1), "S": Vector2i(0, 1), "W": Vector2i(-1, 0), "E": Vector2i(1, 0)}
@@ -121,6 +121,14 @@ const ITEM_DESC := {
 	"magnet": "Magnet Glove. Pulls a crate toward you.",
 	"repulsor": "Repulsor Badge. Pushes a crate away from you.",
 }
+# Each item belongs to one kind; the kind sets the colour behind its cells (part, tool or element).
+const ITEM_KIND := {
+	"shaft": "part", "head": "part", "rope": "part", "lodestone": "part",
+	"pyre": "element",
+	"hammer": "tool", "saw": "tool", "cutter": "tool", "tether": "tool", "ladder": "tool", "magnet": "tool", "repulsor": "tool",
+}
+# backgrounds chosen to contrast with the icons: wood on pale grey-green, steel on dark plum, crystal on teal
+const KIND_COL := {"part": Color(0.66, 0.74, 0.62), "tool": Color(0.24, 0.20, 0.30), "element": Color(0.22, 0.46, 0.50)}
 const ITEM_COL := {
 	"shaft": Color(0.62, 0.42, 0.22),
 	"head": Color(0.66, 0.68, 0.74),
@@ -1615,11 +1623,11 @@ func _draw() -> void:
 	var hx := 840.0
 	draw_string(font, Vector2(48, 56), "Zone 1 · %s" % ROOMS[cur]["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, TEXT_C)
 	if not bp_open:
-		_panel(Rect2(hx - 16, 84, 400, 392))
+		_panel(Rect2(hx - 16, 84, 400, 440))
 		draw_string(font, Vector2(hx, 108), "Backpack · press I to organise", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
 		_draw_bp_grid(Vector2(hx, 122), BP_SIDE_CELL)
 		_draw_bp_items(Vector2(hx, 122), BP_SIDE_CELL, font, false)
-		var y := 322.0
+		var y := 352.0
 		draw_string(font, Vector2(hx, y), "Tools (face the obstacle, press key)", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TEXT_C)
 		y += 26.0
 		for i in USE_TOOLS.size():
@@ -1683,12 +1691,13 @@ func _draw_bp_items(origin: Vector2, cell: float, font: Font, full: bool) -> voi
 		var mine := {}
 		for c in cells:
 			mine[c] = true
+		var kind_c: Color = KIND_COL[ITEM_KIND[item]]
 		for c in cells:
 			# every cell is filled, and overlaps its neighbours by a pixel so the shape reads as one object
 			var cellrect := Rect2(origin + Vector2(c) * cell, Vector2(cell, cell))
-			draw_rect(cellrect.grow(1.0), ITEM_COL[item].darkened(0.25))
-			draw_rect(cellrect.grow(-2.0), ITEM_COL[item])
-			var edge: Color = ITEM_COL[item].darkened(0.5)
+			draw_rect(cellrect.grow(1.0), kind_c.darkened(0.35))
+			draw_rect(cellrect.grow(-2.0), kind_c)
+			var edge: Color = kind_c.darkened(0.6)
 			if not mine.has(c + Vector2i(0, -1)):
 				draw_line(cellrect.position, cellrect.position + Vector2(cell, 0), edge, 2.0)
 			if not mine.has(c + Vector2i(0, 1)):
@@ -1697,8 +1706,9 @@ func _draw_bp_items(origin: Vector2, cell: float, font: Font, full: bool) -> voi
 				draw_line(cellrect.position, cellrect.position + Vector2(0, cell), edge, 2.0)
 			if not mine.has(c + Vector2i(1, 0)):
 				draw_line(cellrect.position + Vector2(cell, 0), cellrect.position + Vector2(cell, cell), edge, 2.0)
-		var box := Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-5)
-		_draw_icon(item, box)
+		# the item is drawn once, across all the cells of its shape (a three-cell saw is a long saw)
+		var box := Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-2)
+		draw_texture_rect(item_tex.get(item, placeholder_tex), box, false)
 		var count := int(inv.get(item, 0))
 		if count > 1:
 			draw_string(font, box.position + Vector2(box.size.x - 22, 12), "x%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT_C)

@@ -18,14 +18,16 @@ ART = Path(__file__).resolve().parents[1] / "art"
 PACK = Path("C:/Users/nemik/Downloads/kenney_tiny-dungeon/Tilemap/tilemap.png")
 KNIGHT_TILE = 97  # the open-faced knight in the pack (the coordinator's hero 7)
 M = g.MASK
-STEEL = g.hexc("#cccce4")
-STEEL_M = g.hexc("#8494b4")
-STEEL_D = g.hexc("#546c84")
+# the front view's own palette, read from the pack's knight, so every direction matches it
+OUTLINE = g.hexc("#3c243c")
+HELM_L = g.hexc("#ccccE4".replace("E", "e"))
+HELM_M = g.hexc("#849cb4")
+HELM_D = g.hexc("#546c84")
+BAR = g.hexc("#2c3446")
 SKIN = g.hexc("#e49c6c")
 EYE = g.hexc("#243c24")
-DARK = g.hexc("#24243c")
 TABARD = g.hexc("#3f5fa8")
-BROWN = g.hexc("#6b4a2b")
+BELT = g.hexc("#6b4a2b")
 
 
 def _mask():
@@ -33,6 +35,7 @@ def _mask():
 
 
 def _finish(parts):
+    g.ICON_OUT = OUTLINE  # the outline colour of the front view
     return g.finish_icon(parts)
 
 
@@ -47,37 +50,35 @@ def _to_pil(img):
 
 
 def side_view():
-    """Facing east: helm with a visor and an open faceplate at the front, shield on the back, one leg in front."""
-    helm, face, eye, visor, neck, body, shield, belt, arm, legs, boots = [_mask() for _ in range(11)]
-    helm.fill(4, 1, 8, 5, M); helm.fill(3, 2, 2, 4, M)
-    visor.fill(9, 3, 3, 1, M)
+    """Facing east, drawn to the front view's proportions: barred helm, open faceplate with one eye, tabard, belt, legs."""
+    helm, bars, face, eye, body, tabard, belt, legs, boots, shield = [_mask() for _ in range(10)]
+    helm.fill(4, 1, 8, 6, M); helm.fill(3, 2, 1, 4, M)
+    bars.fill(6, 2, 1, 4, M); bars.fill(8, 2, 1, 4, M); bars.fill(10, 2, 1, 4, M)
     face.fill(9, 4, 3, 3, M)
     eye.set(11, 5, M)
-    neck.fill(7, 6, 4, 1, M)
-    body.fill(5, 7, 6, 6, M)
-    shield.fill(2, 6, 2, 6, M)
-    belt.fill(5, 11, 6, 1, M)
-    arm.fill(9, 8, 2, 4, M)
-    legs.fill(6, 13, 2, 2, M); legs.fill(9, 13, 2, 2, M)
-    boots.fill(5, 15, 3, 1, M); boots.fill(9, 15, 3, 1, M)
+    body.fill(4, 7, 8, 5, M)
+    tabard.fill(6, 8, 4, 4, M)
+    belt.fill(4, 11, 8, 1, M)
+    legs.fill(5, 12, 2, 3, M); legs.fill(9, 12, 2, 3, M)
+    boots.fill(5, 15, 2, 1, M); boots.fill(9, 15, 2, 1, M)
+    shield.fill(2, 7, 2, 5, M)
     return _finish([
-        (shield, TABARD), (helm, STEEL), (visor, DARK), (face, SKIN), (eye, EYE), (neck, STEEL_D), (body, STEEL_M),
-        (belt, BROWN), (arm, STEEL_M), (legs, STEEL_D), (boots, DARK),
+        (shield, TABARD), (helm, HELM_L), (bars, BAR), (face, SKIN), (eye, EYE), (body, HELM_M),
+        (tabard, TABARD), (belt, BELT), (legs, HELM_D), (boots, OUTLINE),
     ])
 
 
 def back_view():
-    """Facing south (away): the helm from behind with no face, the tabard down the back, the shield on the arm."""
-    helm, body, tabard, shoulders, arms, legs, boots = [_mask() for _ in range(7)]
-    helm.fill(4, 1, 8, 6, M); helm.set(4, 1, (0, 0, 0, 0)); helm.set(11, 1, (0, 0, 0, 0))
+    """Facing away: the helm from behind with no face, the shoulders, the tabard down the back, the legs."""
+    helm, shoulders, body, tabard, legs, boots = [_mask() for _ in range(6)]
+    helm.fill(4, 1, 8, 6, M)
     shoulders.fill(2, 7, 12, 2, M)
-    body.fill(4, 7, 8, 6, M)
-    tabard.fill(7, 8, 2, 6, M)
-    arms.fill(2, 9, 2, 4, M); arms.fill(12, 9, 2, 4, M)
-    legs.fill(5, 13, 2, 2, M); legs.fill(9, 13, 2, 2, M)
+    body.fill(4, 9, 8, 3, M)
+    tabard.fill(7, 9, 2, 3, M)
+    legs.fill(5, 12, 2, 3, M); legs.fill(9, 12, 2, 3, M)
     boots.fill(5, 15, 2, 1, M); boots.fill(9, 15, 2, 1, M)
     return _finish([
-        (helm, STEEL), (shoulders, STEEL), (body, STEEL_M), (arms, STEEL_M), (tabard, TABARD), (legs, STEEL_D), (boots, DARK),
+        (helm, HELM_L), (shoulders, HELM_M), (body, HELM_M), (tabard, TABARD), (legs, HELM_D), (boots, OUTLINE),
     ])
 
 
@@ -87,45 +88,32 @@ def _front():
     return tiles.crop((x * 17, y * 17, x * 17 + 16, y * 17 + 16))
 
 
-def _shift(img, dx, dy):
+def _bob(img):
+    """Moves the upper body up one pixel. Row 0 is empty in every view, so nothing is lost; the legs stay put."""
     out = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    out.paste(img, (dx, dy), img)
+    out.paste(img.crop((0, 1, 16, 12)), (0, 0), img.crop((0, 1, 16, 12)))  # rows 1..11 move to 0..10
+    out.paste(img.crop((0, 12, 16, 16)), (0, 12), img.crop((0, 12, 16, 16)))  # legs unchanged
     return out
 
 
-def _strides(base):
-    """Idle, walk A and B (the legs step, the body bobs), push A and B (the body leans into the push)."""
-    legs = base.crop((0, 12, 16, 16))
-    no_legs = base.copy()
-    no_legs.paste((0, 0, 0, 0), (0, 12, 16, 16))
-    left = legs.crop((0, 0, 8, 4))
-    right = legs.crop((8, 0, 16, 4))
-    walk_a = no_legs.copy()
-    walk_a.paste(left, (-1, 12), left)
-    walk_a.paste(right, (1, 12), right)
-    walk_b = no_legs.copy()
-    walk_b.paste(left, (1, 12), left)
-    walk_b.paste(right, (-1, 12), right)
-    return {
-        "idle": base,
-        "walkA": _shift(walk_a, 0, -1),
-        "walkB": _shift(walk_b, 0, -1),
-        "pushA": _shift(base, 1, 0),
-        "pushB": _shift(base, 1, -1),
-    }
+def _frames(base):
+    """idle, walk A (body up 1 px), walk B (body up 1 px as well: no leg change is drawn yet), push A and B.
+
+    Push frames are not drawn yet for the front and back views; they use the same bob as the walk.
+    """
+    b = _bob(base)
+    return {"idle": base, "walkA": b, "walkB": base, "pushA": b, "pushB": base}
 
 
 def build_knight():
     side = _to_pil(side_view())
     back = _to_pil(back_view())
     rows = {
-        "S": _strides(_front()),
-        "W": _strides(side.transpose(Image.FLIP_LEFT_RIGHT)),
-        "E": _strides(side),
-        "N": _strides(back),
+        "S": _frames(_front()),
+        "W": _frames(side.transpose(Image.FLIP_LEFT_RIGHT)),
+        "E": _frames(side),
+        "N": _frames(back),
     }
-    rows["W"]["pushA"] = _shift(rows["W"]["idle"], -1, 0)
-    rows["W"]["pushB"] = _shift(rows["W"]["idle"], -1, -1)
     sheet = Image.new("RGBA", (80, 64), (0, 0, 0, 0))
     for r, d in enumerate(["S", "W", "E", "N"]):
         for c, f in enumerate(["idle", "walkA", "walkB", "pushA", "pushB"]):

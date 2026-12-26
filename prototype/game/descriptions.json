@@ -15,6 +15,7 @@
 		"h": {"name": "Pit", "line": "A deep pit. You cannot walk into it.", "nudge": "A crate pushed in can fill it."},
 		"i": {"name": "Ice", "line": "Slick ice. Things pushed onto it keep sliding.", "nudge": "Look for something to stop the slide."},
 		"D": {"name": "Deep gap", "line": "A deep gap. A single crate pushed in is lost.", "nudge": "A fused crate covering both of its cells can wedge across it as a bridge."},
+		"j": {"name": "Bridged gap", "line": "A deep gap with a crate wedged across it. You can walk over it now.", "nudge": "It stays a bridge until the room is reset."},
 		"z": {"name": "Laser", "line": "A laser emitter. Its beam stops crates.", "nudge": "Crates cannot enter the red beam while it is lit."},
 		"s": {"name": "Switch", "line": "A floor switch.", "nudge": "Lasers stay off while a crate rests on it."},
 		"C": {"name": "Chest", "line": "A locked chest with an item inside.", "nudge": "Solve the panel on it to open it."},

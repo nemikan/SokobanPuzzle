@@ -829,7 +829,7 @@ func glue_checks() -> void:
 	zb._move("E")  # the fused crate covers (3,4),(4,4): one deep cell under it
 	zb._move("E")  # now it covers (4,4),(5,4): both deep cells, so it wedges into a bridge
 	var rb: Dictionary = zb.rooms["gluebridge"]
-	_check("a fused crate over both deep cells wedges into a bridge", rb["fused"].is_empty() and rb["tiles"].get(Vector2i(4, 4)) == "." and rb["tiles"].get(Vector2i(5, 4)) == ".")
+	_check("a fused crate over both deep cells wedges into a bridge", rb["fused"].is_empty() and rb["tiles"].get(Vector2i(4, 4)) == "j" and rb["tiles"].get(Vector2i(5, 4)) == "j")
 	zb._move("E")
 	zb._move("E")
 	_check("the bridge is walkable", zb.pos.x >= 5)

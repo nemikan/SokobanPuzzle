@@ -1,0 +1,157 @@
+"""Hero sheets. Each hero is one PNG in art/heroes/: 5 columns (idle, walk A, walk B, push A, push B) by
+4 rows (S, W, E, N) of 16px frames, read by zone.gd. Add a hero by adding a builder here, a line in MAIN, and an
+entry under "heroes" in art/assets.json; then set "active_hero" to its id.
+
+Knight (the first hero, from Kenney's Tiny Dungeon, CC0): S is the pack's own front view. E (side) and N (back) are
+drawn here from masks in the same style as the item icons, so they share the shading and outline. W is E mirrored.
+Run from the project root:  python prototype/tools/heroes.py
+"""
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gen_art as g  # noqa: E402
+
+ART = Path(__file__).resolve().parents[1] / "art"
+PACK = Path("C:/Users/nemik/Downloads/kenney_tiny-dungeon/Tilemap/tilemap.png")
+KNIGHT_TILE = 97  # the open-faced knight in the pack (the coordinator's hero 7)
+M = g.MASK
+# the front view's own palette, read from the pack's knight, so every direction matches it
+OUTLINE = g.hexc("#3c243c")
+HELM_L = g.hexc("#ccccE4".replace("E", "e"))
+HELM_M = g.hexc("#849cb4")
+HELM_D = g.hexc("#546c84")
+BAR = g.hexc("#2c3446")
+SKIN = g.hexc("#e49c6c")
+EYE = g.hexc("#243c24")
+TABARD = g.hexc("#3f5fa8")
+BELT = g.hexc("#6b4a2b")
+
+
+def _mask():
+    return g.Img(16, 16)
+
+
+def _finish(parts):
+    g.ICON_OUT = OUTLINE  # the outline colour of the front view
+    return g.finish_icon(parts)
+
+
+def _to_pil(img):
+    out = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    for y in range(16):
+        for x in range(16):
+            r, gg, b, a = img.px[y][x]
+            if a:
+                out.putpixel((x, y), (r, gg, b, a))
+    return out
+
+
+def _front():
+    tiles = Image.open(PACK).convert("RGBA")
+    x, y = KNIGHT_TILE % 12, KNIGHT_TILE // 12
+    return tiles.crop((x * 17, y * 17, x * 17 + 16, y * 17 + 16))
+
+
+FACE_ROWS = range(4, 10)  # the open faceplate of the front view, rows 4..9
+SKIN_COLS = {(228, 156, 108), (36, 36, 60)}  # warm skin and the eye colour in the front sprite
+HELM_GREYS = [(132, 156, 180), (204, 204, 228), (84, 108, 132)]
+
+
+def _is_face(px):
+    r, gg, b, a = px
+    return a and (r, gg, b) in {(252, 204, 132), (228, 156, 108), (36, 36, 60), (60, 36, 60)} and (r > 200 or r < 60) and not (r == 60 and gg == 36 and b == 60)
+
+
+def _recipe_side(front):
+    """Side view from the front sprite: the face and eye move 1 px toward the direction of travel (east),
+    and the far edge of the face is covered by helm grey. Everything else keeps the front's pixels."""
+    out = front.copy()
+    for y in FACE_ROWS:
+        row = [front.getpixel((x, y)) for x in range(16)]
+        face_xs = [x for x in range(16) if row[x][3] and (row[x][:3] in [(252, 204, 132), (228, 156, 108), (36, 36, 60)])]
+        if not face_xs:
+            continue
+        # cover the far (west) edge of the face with helm grey, then move the face pixels 1 px east
+        west = min(face_xs)
+        for x in face_xs:
+            out.putpixel((x, y), (0, 0, 0, 0))
+        for x in face_xs:
+            nx = min(15, x + 1)
+            out.putpixel((nx, y), row[x])
+        out.putpixel((west, y), HELM_GREYS[1] + (255,))
+    return out
+
+
+def _recipe_back(front):
+    """Back view from the front sprite: the open face is filled with helm greys, the belt and everything else stay."""
+    out = front.copy()
+    for y in FACE_ROWS:
+        for x in range(16):
+            r, gg, b, a = front.getpixel((x, y))
+            if a and (r, gg, b) in {(252, 204, 132), (228, 156, 108), (36, 36, 60)}:
+                out.putpixel((x, y), HELM_GREYS[0] + (255,) if (x + y) % 2 == 0 else HELM_GREYS[1] + (255,))
+    return out
+
+
+def _foot(img, left):
+    """Raises one foot (the left or the right) by 1 px; everything above the feet stays where it is."""
+    out = img.copy()
+    xs = range(0, 8) if left else range(8, 16)
+    feet = [(x, y) for x in xs for y in (14, 15) if img.getpixel((x, y))[3]]
+    for x, y in feet:
+        out.putpixel((x, y), (0, 0, 0, 0))
+    for x, y in feet:
+        out.putpixel((x, y - 1), img.getpixel((x, y)))
+    return out
+
+
+def _push(img, dx):
+    """Body shifted 1 px toward the crate; the feet stay on the floor."""
+    out = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    upper = img.crop((0, 0, 16, 14))
+    out.paste(upper, (dx, 0), upper)
+    out.paste(img.crop((0, 14, 16, 16)), (0, 14), img.crop((0, 14, 16, 16)))
+    return out
+
+
+def _frames(front, facing):
+    """Every frame starts from the front sprite's pixels. idle; walk A and B raise the left and right foot;
+    push A and B lean the body 1 px toward the crate, with the feet still on the floor."""
+    idle = front
+    dx = {"E": 1, "W": -1, "S": 0, "N": 0}[facing]
+    return {
+        "idle": idle,
+        "walkA": _foot(idle, left=True),
+        "walkB": _foot(idle, left=False),
+        "pushA": _push(idle, dx) if dx else _push(idle, 0),
+        "pushB": _push(_foot(idle, left=False), dx) if dx else _push(_foot(idle, left=False), 0),
+    }
+
+
+def build_knight():
+    front = _front().convert("RGBA")
+    side = _recipe_side(front)
+    back = _recipe_back(front)
+    rows = {
+        "S": _frames(front, "S"),
+        "W": _frames(side.transpose(Image.FLIP_LEFT_RIGHT), "W"),
+        "E": _frames(side, "E"),
+        "N": _frames(back, "N"),
+    }
+    sheet = Image.new("RGBA", (80, 64), (0, 0, 0, 0))
+    for r, d in enumerate(["S", "W", "E", "N"]):
+        for c, f in enumerate(["idle", "walkA", "walkB", "pushA", "pushB"]):
+            sheet.paste(rows[d][f], (c * 16, r * 16), rows[d][f])
+    return sheet
+
+
+MAIN = {"knight": build_knight}
+
+if __name__ == "__main__":
+    (ART / "heroes").mkdir(parents=True, exist_ok=True)
+    for hid, make in MAIN.items():
+        make().save(ART / "heroes" / f"{hid}.png")
+        print("wrote heroes/%s.png" % hid)

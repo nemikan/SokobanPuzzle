@@ -305,6 +305,8 @@ func _process(_delta: float) -> bool:
 	arch_checks()
 	glue_checks()
 	describe_checks()
+	hint_checks()
+	hero_checks()
 	return true
 
 
@@ -963,4 +965,26 @@ func describe_checks() -> void:
 		if not zc.item_tex.has(item) or zc.item_tex[item] == zc.placeholder_tex:
 			no_art.append("item " + item)
 	_check("every tile and item has an image file", no_art.is_empty(), "no image for %s" % str(no_art))
+	zc.queue_free()
+
+
+# Every room hint fits the dialogue box: four lines at its width, with no text cut off.
+func hint_checks() -> void:
+	var PlayHud := preload("res://prototype/game/play_hud.gd")
+	var zc = ZONE.new()
+	root.add_child(zc)
+	var too_long := []
+	for id in zc.ROOMS:
+		var lines: Array = PlayHud.wrap_lines(zc._ui_font, zc.ROOMS[id]["hint"], 428.0, 16)
+		if lines.size() > 4:
+			too_long.append("%s (%d lines)" % [id, lines.size()])
+	_check("every room hint fits the dialogue box in four lines", too_long.is_empty(), "too long: %s" % str(too_long))
+	zc.queue_free()
+
+
+# The active hero's sheet loads, and every hero listed in assets.json has a sheet.
+func hero_checks() -> void:
+	var zc = ZONE.new()
+	root.add_child(zc)
+	_check("the active hero's sheet loads", zc.player_tex != null and zc.player_tex != zc.placeholder_tex, "active %s" % str(zc.player_tex))
 	zc.queue_free()

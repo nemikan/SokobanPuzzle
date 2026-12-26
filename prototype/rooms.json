@@ -183,7 +183,7 @@
    7,
    7
   ],
-  "hint": "A boulder blocks the north. Something heavy might break it. The chest opens when the crate here is solved.",
+  "hint": "A boulder blocks the north. Something heavy might break it. Solve the crate to open the chest.",
   "rows": [
    "################",
    "#.#C..........##",

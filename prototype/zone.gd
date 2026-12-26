@@ -17,7 +17,7 @@ const BAG_H := 3
 const BP_W := 10
 const BP_H := 10
 const BP_SIDE_CELL := 22.0  # square size in the always-on side panel
-const BP_FULL_CELL := 34.0  # square size in the full backpack view (I)
+const BP_FULL_CELL := 54.0  # square size in the full backpack view (I): 10 cells fill the height
 
 const DIR_VEC := {"N": Vector2i(0, -1), "S": Vector2i(0, 1), "W": Vector2i(-1, 0), "E": Vector2i(1, 0)}
 const DIR_ACTION := {"N": "move_up", "S": "move_down", "W": "move_left", "E": "move_right"}
@@ -1228,7 +1228,7 @@ func _bp_item_at(c: Vector2i) -> String:
 
 # Full backpack grid: its top-left corner on screen (matches _draw_backpack).
 func _bp_grid_origin() -> Vector2:
-	return ORIGIN + Vector2(120, 40) + Vector2(40, 60)
+	return BackpackScreen.GRID_ORIGIN
 
 
 func _bp_cell_at(mouse: Vector2) -> Vector2i:
@@ -1369,6 +1369,7 @@ const PuzzlePanels := preload("res://prototype/game/puzzle_panels.gd")
 const Backpack := preload("res://prototype/game/backpack.gd")
 const Tools := preload("res://prototype/game/tools.gd")
 const Describe := preload("res://prototype/game/describe.gd")
+const BackpackScreen := preload("res://prototype/game/backpack_screen.gd")
 const PlayHud := preload("res://prototype/game/play_hud.gd")
 const SEQ_COLORS := [Color(0.9, 0.3, 0.3), Color(0.35, 0.55, 1.0), Color(0.35, 0.85, 0.4), Color(0.95, 0.8, 0.3)]
 # Each colour also has a shape (circle, square, triangle, diamond), so the order works without colour.
@@ -1592,6 +1593,11 @@ var ui_wood: Texture2D = null  # nine-patch frame, wood
 var _ui_font: Font = null  # Press Start 2P (OFL), see fonts/OFL.txt
 
 
+# The pixel font, or the default if it has not loaded yet (so nothing is drawn with a null font).
+func _font() -> Font:
+	return _ui_font if _ui_font != null else ThemeDB.fallback_font
+
+
 func _load_art() -> void:
 	# a missing or unreadable image is drawn as a black and magenta check, so the game still runs
 	placeholder_tex = _placeholder()
@@ -1606,7 +1612,11 @@ func _load_art() -> void:
 	ui_wood = art_tex.get("ui_wood", placeholder_tex)
 	for n in assets.get("items", {}):
 		item_tex[n] = _load_png(ART_DIR + str(assets["items"][n]))
-	player_tex = _load_png(ART_DIR + str(assets.get("player", "player.png")))
+	# the hero is chosen in assets.json ("active_hero" names an entry under "heroes"); each hero is one sheet
+	var heroes: Dictionary = assets.get("heroes", {})
+	var hero_id := str(assets.get("active_hero", ""))
+	var sheet := str(heroes[hero_id]["sheet"]) if heroes.has(hero_id) else str(assets.get("player", "player.png"))
+	player_tex = _load_png(ART_DIR + sheet)
 
 
 func _load_png(path: String) -> Texture2D:
@@ -1713,11 +1723,9 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 		"B":
 			_spr("bagboard", rect, tint)
 		"a":
-			# a low arch: crates pass under it; the player never stands on it
+			# a low arch: crates pass under it; the player never stands on it. The arch itself is drawn over the crate
+			# (see _draw_arch), so its posts and lintel show even with a crate on it.
 			_spr(floor_name, rect, tint)
-			draw_arc(rect.get_center() + Vector2(0, rect.size.y * 0.25), rect.size.x * 0.36, PI, TAU, 16, Color(0.36, 0.30, 0.24), 3.0)
-			draw_line(rect.position + Vector2(rect.size.x * 0.14, rect.size.y * 0.75), rect.position + Vector2(rect.size.x * 0.14, rect.size.y * 0.92), Color(0.36, 0.30, 0.24), 3.0)
-			draw_line(rect.position + Vector2(rect.size.x * 0.86, rect.size.y * 0.75), rect.position + Vector2(rect.size.x * 0.86, rect.size.y * 0.92), Color(0.36, 0.30, 0.24), 3.0)
 		"D":
 			draw_rect(rect, Color(0.05, 0.06, 0.16), true)
 			draw_rect(rect.grow(-3), Color(0.12, 0.2, 0.42), false, 2.0)
@@ -1753,6 +1761,27 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 	# shadow along the top of a floor cell that sits under a wall
 	if tiles.get(p + Vector2i(0, -1), ".") == "#" and t != "#":
 		draw_rect(Rect2(rect.position, Vector2(TILE, 10)), Color(0, 0, 0, 0.26))
+
+
+# A low arch: two stone posts down the sides and a lintel across the top. The middle stays open, so a crate under it shows.
+func _draw_arch(rect: Rect2) -> void:
+	var stone := Color(0.52, 0.49, 0.55)
+	var stone_l := Color(0.70, 0.67, 0.74)
+	var stone_d := Color(0.30, 0.28, 0.34)
+	var w := rect.size.x
+	var h := rect.size.y
+	var post := w * 0.22
+	for x in [rect.position.x, rect.end.x - post]:
+		var pr := Rect2(x, rect.position.y + h * 0.12, post, h * 0.88)
+		draw_rect(pr, stone)
+		draw_rect(Rect2(pr.position, Vector2(post, 4)), stone_l)
+		draw_rect(Rect2(pr.position + Vector2(0, pr.size.y - 4), Vector2(post, 4)), stone_d)
+	var lintel := Rect2(rect.position.x, rect.position.y, w, h * 0.22)
+	draw_rect(lintel, stone)
+	draw_rect(Rect2(lintel.position, Vector2(w, 4)), stone_l)
+	draw_rect(Rect2(lintel.position + Vector2(0, lintel.size.y - 4), Vector2(w, 4)), stone_d)
+	draw_rect(Rect2(rect.position.x + post, rect.position.y + h * 0.22, w - 2 * post, 3), stone_d)
+	draw_rect(rect, Color(0.12, 0.10, 0.14), false, 2.0)
 
 
 func _draw_motes(tint: Color) -> void:
@@ -1806,7 +1835,7 @@ func _draw_metal_crate(rect: Rect2) -> void:
 
 
 func _draw() -> void:
-	var font := _ui_font
+	var font := _font()
 	draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.07, 0.06, 0.10))
 	if rooms.is_empty():
 		draw_string(font, Vector2(48, 60), "Missing prototype/rooms.json", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, WARN_C)
@@ -1817,7 +1846,7 @@ func _draw() -> void:
 	draw_rect(Rect2(ORIGIN - Vector2(8, 8), Vector2(COLS * TILE + 16, ROWS * TILE + 16)), OUTLINE)
 
 	var tint := _room_tint(cur)
-	_draw_sequence_clue(_ui_font)
+	_draw_sequence_clue(_font())
 	for p in tiles:
 		var rect := Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE))
 		_draw_map_tile(p, tiles[p], rect, tiles, tint)
@@ -1845,6 +1874,11 @@ func _draw() -> void:
 	if box_anim.size() > 0 and box_anim.get("sink", false):
 		var sink_at := Vector2(box_anim["from"]).lerp(Vector2(box_anim["to"]), _ease()) * TILE
 		_spr("crate", Rect2(ORIGIN + sink_at, Vector2(TILE, TILE)), Color(1, 1, 1, 1.0 - _ease()))
+
+	# low arches: stone posts and a lintel drawn over the crate, so the arch reads at a glance
+	for p in tiles:
+		if tiles[p] == "a":
+			_draw_arch(Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE)))
 
 	# player: idle, two walk frames, or two push frames while a crate moves
 	var col := 0
@@ -1984,37 +2018,7 @@ func _draw_bag(font: Font) -> void:
 
 
 func _draw_backpack(font: Font) -> void:
-	var panel := Rect2(ORIGIN + Vector2(120, 40), Vector2(528, 580))
-	_panel(panel)
-	draw_string(font, panel.position + Vector2(20, 34), "Backpack", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
-	var bo := panel.position + Vector2(40, 60)
-	_draw_bp_grid(bo, BP_FULL_CELL)
-	_draw_bp_items(bo, BP_FULL_CELL, font, true)
-	_draw_bp_drag(bo, BP_FULL_CELL)
-	draw_rect(Rect2(bo + Vector2(bp_cursor) * BP_FULL_CELL, Vector2(BP_FULL_CELL, BP_FULL_CELL)), Color.WHITE, false, 2.0)
-
-	var py := panel.position.y + 60.0 + BP_H * BP_FULL_CELL + 24.0
-	var text_w := panel.size.x - 40.0
-	var focus := drag_item
-	if focus == "":
-		focus = hover_bp
-	if focus == "":
-		focus = bp_sel
-	if focus == "":
-		focus = _bp_item_at(bp_cursor)
-	if hover_bp != "" and drag_item == "":
-		_draw_tooltip(Describe.entry("items", hover_bp), get_viewport().get_mouse_position() + Vector2(18, 18))
-	if focus != "":
-		draw_string(font, Vector2(panel.position.x + 20, py), _fit_text(font, ITEM_NAMES[focus], 18, text_w), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT_C)
-		draw_multiline_string(font, Vector2(panel.position.x + 20, py + 26), ITEM_DESC[focus], HORIZONTAL_ALIGNMENT_LEFT, text_w, 14, 2, MUTED_C)
-	else:
-		draw_string(font, Vector2(panel.position.x + 20, py), "Empty cell", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED_C)
-	draw_string(font, Vector2(panel.position.x + 20, py + 70), "Items held: %d" % bp_layout.size(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-	var preview := _craft_preview()
-	if preview != "":
-		draw_string(font, Vector2(panel.position.x + 20, py + 92), preview, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOOD_C)
-	draw_string(font, Vector2(panel.position.x + 20, panel.end.y - 38), "Arrows move · E pick up / put down · F rotate · G flip", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
-	draw_string(font, Vector2(panel.position.x + 20, panel.end.y - 20), "X drops on the floor in front of you · I or Esc closes", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
+	BackpackScreen.draw(self, font)
 
 
 # Shortens text with an ellipsis so it never runs past its column (long item names used to overlap).
@@ -2067,7 +2071,7 @@ func _inspect() -> void:
 func _draw_tooltip(info: Dictionary, at: Vector2) -> void:
 	if info.is_empty():
 		return
-	var font := _ui_font
+	var font := _font()
 	var w := 300.0
 	var line_s: String = info.get("line", "")
 	var nudge_s: String = info.get("nudge", "")

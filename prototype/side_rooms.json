@@ -125,7 +125,7 @@
    2,
    1
   ],
-  "hint": "A crate sits under a low arch you cannot step under. Something slick might carry it over the floor beyond.",
+  "hint": "A crate is stuck under a low arch. Something slick might carry it past.",
   "needs": "oil",
   "rows": [
    "################",

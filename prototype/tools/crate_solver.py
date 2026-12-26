@@ -85,6 +85,7 @@ class Layout:
         self.arch = set()  # low arches: crates pass under them, the player cannot stand on them
         self.deep = set()  # deep gaps ('d'): a single crate is lost in one; a fused crate wedges across two
         self.glue = int(room.get("glue", 0))  # glue charges in the room (a Glue Pot use each)
+        self.gale = int(room.get("gale", 0))  # gust charges in the room (a Gale Rune use each)
         for y, row in enumerate(room["rows"]):
             for x, ch in enumerate(row):
                 p = (x, y)
@@ -171,9 +172,9 @@ def piece_mask(pieces):
 
 
 def start_state(lay):
-    """(player, crate mask, log mask, pit mask, pieces, fused, deep mask, glue charges). Masks use bit(cell)."""
+    """(player, crate mask, log mask, pit mask, pieces, fused, deep mask, glue charges, gust charges). Masks use bit(cell)."""
     return (lay.spawn[1] * COLS + lay.spawn[0], mask_of(lay.boxes), mask_of(lay.logs), mask_of(lay.pits),
-            tuple(lay.pieces), (), mask_of(lay.deep), lay.glue)
+            tuple(lay.pieces), (), mask_of(lay.deep), lay.glue, lay.gale)
 
 
 def fused_cells(f):
@@ -220,7 +221,9 @@ def step(lay, state, letter):
     deep gap), 'bridge' (a fused crate wedged across a deep gap), 'glue', 'beam_pass'."""
     if letter in "nsew":
         return glue_step(lay, state, letter.upper())
-    player, boxes, logs, pits, pieces, fused, deep, glue = state
+    if letter in GUST:
+        return gust_step(lay, state, letter)
+    player, boxes, logs, pits, pieces, fused, deep, glue, gale = state
     pm = piece_mask(pieces)
     fm = fused_mask(fused)
     off = OFF[letter]
@@ -238,7 +241,7 @@ def step(lay, state, letter):
         # the player pushes a log piece one step, like a block, and takes the cell it leaves
         return push_piece(lay, state, n, boxes, nb, off, [], crate=False)
     if not (boxes & nb):
-        return (n, boxes, logs, pits, pieces, fused, deep, glue), ()
+        return (n, boxes, logs, pits, pieces, fused, deep, glue, gale), ()
     if fm & nb:
         return push_fused(lay, state, n, off, stay)
     beyond = n + off
@@ -256,9 +259,9 @@ def step(lay, state, letter):
     newp = player if stay else n
     if deep & bb:
         # a single crate dropped into a deep gap is lost; the gap stays
-        return (newp, boxes_after, logs, pits, pieces, fused, deep, glue), tuple(events + ["fall"])
+        return (newp, boxes_after, logs, pits, pieces, fused, deep, glue, gale), tuple(events + ["fall"])
     if pits & bb:
-        return (newp, boxes_after, logs, pits & ~bb, pieces, fused, deep, glue), tuple(events + ["fill"])
+        return (newp, boxes_after, logs, pits & ~bb, pieces, fused, deep, glue, gale), tuple(events + ["fill"])
     if pm & bb:
         return push_piece(lay, state, n, boxes_after, bb, off, events)
     if logs & bb:
@@ -274,12 +277,64 @@ def step(lay, state, letter):
         landing = beyond
     else:
         landing = slide_end(lay, beyond, off, boxes_after, logs | pm | fm, pits | deep)
-    return (newp, boxes_after | (1 << landing), logs, pits, pieces, fused, deep, glue), tuple(events)
+    return (newp, boxes_after | (1 << landing), logs, pits, pieces, fused, deep, glue, gale), tuple(events)
 
+
+# Gale Rune: a gust in one of four directions. The gust letters are U (north), D (south), L (west) and R (east).
+# It looks along the line from the player: the first wooden crate or log at a distance of two or more cells moves
+# one cell away from the player, by the normal push rules (the player is placed behind it for the push, then put back).
+# Walls, solid cells (boulders, metal crates, gates), fused crates and closed doors stop the gust. A gust that moves
+# nothing costs no charge. A rolling log moves by hand onto plain floor only (it rolls for a crate, not a player);
+# two-cell log pieces are not moved by a gust yet.
+GUST = {"U": "N", "D": "S", "L": "W", "R": "E"}
+
+
+def gust_step(lay, state, letter):
+    player, boxes, logs, pits, pieces, fused, deep, glue, gale = state
+    if gale < 1:
+        return None
+    move = GUST[letter]
+    dx, dy = DIRS[move]
+    px, py = player % COLS, player // COLS
+    fm = fused_mask(fused)
+    k = 1
+    target = None
+    while True:
+        cx, cy = px + k * dx, py + k * dy
+        if not (0 <= cx < COLS and 0 <= cy < ROWS):
+            return None
+        idx = cy * COLS + cx
+        b = 1 << idx
+        if not (lay.m_interior & b) or (lay.m_solid & b):
+            return None
+        if (boxes | logs) & b:
+            if k >= 2 and not (fm & b) and not (boxes & b and logs & b):
+                target = idx
+            break
+        if fm & b:
+            return None
+        k += 1
+    if target is None:
+        return None
+    if (logs >> target) & 1:
+        # a rolling log only rolls for a crate pushing it, so the gust moves it by hand: onto plain floor only
+        dest = target + OFF[move]
+        db = 1 << dest
+        if not (lay.m_interior & db) or (lay.m_solid & db) or (boxes & db) or (logs & db) or (pits & db) \
+                or (deep & db) or (lay.m_plates & db) or (lay.m_ice & db) or (lay.m_switches & db) or (fm & db):
+            return None
+        logs = (logs & ~(1 << target)) | db
+        return (player, boxes, logs, pits, pieces, fused, deep, glue, gale - 1), ("gust", "roll")
+    behind = target - OFF[move]
+    res = step(lay, (behind, boxes, logs, pits, pieces, fused, deep, glue, gale), move)
+    if res is None:
+        return None
+    moved, events = res
+    return (player, moved[1], moved[2], moved[3], moved[4], moved[5], moved[6], glue, gale - 1), ("gust",) + tuple(events)
 
 def glue_step(lay, state, letter):
     """Fuse the single crate in direction `letter` with the crate directly behind it. One glue charge."""
-    player, boxes, logs, pits, pieces, fused, deep, glue = state
+    player, boxes, logs, pits, pieces, fused, deep, glue, gale = state
     if glue < 1:
         return None
     off = OFF[letter]
@@ -294,12 +349,12 @@ def glue_step(lay, state, letter):
     orient = 0 if abs(off) == 1 else 1
     anchor = min(c1, c2)
     new_fused = tuple(sorted(fused + ((anchor, orient),)))
-    return (player, boxes, logs, pits, pieces, new_fused, deep, glue - 1), ("glue",)
+    return (player, boxes, logs, pits, pieces, new_fused, deep, glue - 1, gale), ("glue",)
 
 
 def push_fused(lay, state, n, off, stay):
     """The player on the far side of a fused crate pushes it. `n` is the fused cell in front of the player."""
-    player, boxes, logs, pits, pieces, fused, deep, glue = state
+    player, boxes, logs, pits, pieces, fused, deep, glue, gale = state
     f = next(x for x in fused if n in fused_cells(x))
     old = set(fused_cells(f))
     new = [c + off for c in old]
@@ -327,7 +382,7 @@ def push_fused(lay, state, n, off, stay):
         pits_after = pits & ~imask(new)
         deep_after = deep & ~imask(new)
         fused_after = tuple(x for x in fused if x != f)
-        return (newp, base_boxes, logs, pits_after, pieces, fused_after, deep_after, glue), \
+        return (newp, base_boxes, logs, pits_after, pieces, fused_after, deep_after, glue, gale), \
             tuple(events + (["bridge"] if bridge else ["fill"]))
     # otherwise the crate moves; a cell over a pit or a deep gap keeps it up (it still moves on)
     moved = [c for c in new]
@@ -355,14 +410,14 @@ def push_fused(lay, state, n, off, stay):
         fused_after = tuple(sorted([x for x in fused if x != f] + [moved_fused]))
         events.append("slide")
         lead_ice = any((lay.m_ice >> c) & 1 for c in moved)
-    return (newp, boxes_after, logs, pits, pieces, fused_after, deep, glue), tuple(events)
+    return (newp, boxes_after, logs, pits, pieces, fused_after, deep, glue, gale), tuple(events)
 
 
 def push_piece(lay, state, n, boxes_after, bb, off, events, crate=True):
     """Something on cell n pushes the log piece that covers cell bb one step in direction off. The player
     (crate=False) takes cell bb, or a crate (crate=True) takes it. The piece moves both of its cells one step;
     if both land on pits it falls in."""
-    player, boxes, logs, pits, pieces, fused, deep, glue = state
+    player, boxes, logs, pits, pieces, fused, deep, glue, gale = state
     cell = bb.bit_length() - 1
     piece = next(p for p in pieces if cell in piece_cells(p))
     old = set(piece_cells(piece))
@@ -379,7 +434,7 @@ def push_piece(lay, state, n, boxes_after, bb, off, events, crate=True):
     if all((pits >> c) & 1 for c in moved):
         pits_after = pits & ~moved_mask
         pieces_after = tuple(p for p in pieces if p != piece)
-        return (n, boxes_after | bb if crate else boxes_after, logs, pits_after, pieces_after, fused, deep, glue), \
+        return (n, boxes_after | bb if crate else boxes_after, logs, pits_after, pieces_after, fused, deep, glue, gale), \
             tuple(events + ["fall"])
     for c in moved:
         if c in old:
@@ -389,7 +444,7 @@ def push_piece(lay, state, n, boxes_after, bb, off, events, crate=True):
             return None
     new_piece = (piece[0] + off, piece[1])
     pieces_after = tuple(sorted([p for p in pieces if p != piece] + [new_piece]))
-    return (n, boxes_after | bb if crate else boxes_after, logs, pits, pieces_after, fused, deep, glue), \
+    return (n, boxes_after | bb if crate else boxes_after, logs, pits, pieces_after, fused, deep, glue, gale), \
         tuple(events + ["roll"])
 
 
@@ -411,9 +466,9 @@ def solved(lay, state):
 
 def state_cells(state):
     """(player, crates, logs, pits) as cell coordinates, for callers outside the search."""
-    player, boxes, logs, pits, pieces, fused, deep, glue = state
+    player, boxes, logs, pits, pieces, fused, deep, glue, gale = state
     return ((player % COLS, player // COLS), cells_of(boxes), cells_of(logs), cells_of(pits),
-            [piece_cells(p) for p in pieces], [fused_cells(f) for f in fused], cells_of(deep), glue)
+            [piece_cells(p) for p in pieces], [fused_cells(f) for f in fused], cells_of(deep), glue, gale)
 
 
 def replay(lay, path):
@@ -492,7 +547,7 @@ def solve(room, max_expanded=None):
         expanded += 1
         if max_expanded is not None and expanded > max_expanded:
             break
-        for letter in list(DIRS) + (["n", "s", "w", "e"] if lay.glue else []):
+        for letter in list(DIRS) + (["n", "s", "w", "e"] if lay.glue else []) + (list(GUST) if lay.gale else []):
             res = step(lay, state, letter)
             if res is None:
                 continue

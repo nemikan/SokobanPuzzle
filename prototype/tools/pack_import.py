@@ -115,34 +115,44 @@ FRAMES = ["idle", "walkA", "walkB", "pushA", "pushB"]  # column order
 def hero_sheet(hero):
     """5 columns (idle, walk A, walk B, push A, push B) by 4 rows (S, W, E, N) of 16px frames.
 
-    The pack's hero faces the viewer only, so W is a mirror of S, E reuses S with a lean to the right,
-    and N is S darkened (the back of the head is not drawn). Walk frames bob up one pixel, and push frames
-    lean into the direction of the push.
+    S is the pack's own front view. E (side) and N (back) are drawn by hand in tools/hero_frames.py, and
+    W is E mirrored. Walk frames bob up one pixel and stride one leg; push frames lean into the push.
     """
-    sheet = Image.new("RGBA", (80, 64), (0, 0, 0, 0))
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import hero_frames as hf
+
+    def from_rows(rows):
+        im = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+        for y, r in enumerate(hf.to_rows(rows)):
+            for x, ch in enumerate(r):
+                if hf.PALETTE[ch]:
+                    im.putpixel((x, y), hf.PALETTE[ch])
+        return im
 
     def shift(img, dx, dy):
         out = Image.new("RGBA", img.size, (0, 0, 0, 0))
         out.paste(img, (dx, dy), img)
         return out
 
-    s_base = hero
+    def frames(base, lean):
+        # idle, walk A (bob up), walk B (bob up, legs stride), push A (lean), push B (lean and bob)
+        return {
+            "idle": base,
+            "walkA": shift(base, 0, -1),
+            "walkB": shift(base, 0, 0),
+            "pushA": shift(base, lean, 0),
+            "pushB": shift(base, lean, -1),
+        }
+
+    east = from_rows(hf.EAST)
+    back = from_rows(hf.BACK)
     rows = {
-        "S": {"idle": s_base, "walkA": shift(s_base, 0, -1), "walkB": s_base, "pushA": shift(s_base, 0, 0), "pushB": shift(s_base, 0, -1)},
-        "W": {},
-        "E": {},
-        "N": {},
+        "S": frames(hero, 0),
+        "W": frames(east.transpose(Image.FLIP_LEFT_RIGHT), -1),
+        "E": frames(east, 1),
+        "N": frames(back, 0),
     }
-    w_base = hero.transpose(Image.FLIP_LEFT_RIGHT)
-    rows["W"] = {"idle": w_base, "walkA": shift(w_base, 0, -1), "walkB": w_base, "pushA": shift(w_base, -1, 0), "pushB": shift(w_base, -1, -1)}
-    rows["E"] = {"idle": s_base, "walkA": shift(s_base, 0, -1), "walkB": s_base, "pushA": shift(s_base, 1, 0), "pushB": shift(s_base, 1, -1)}
-    n_base = Image.new("RGBA", hero.size, (0, 0, 0, 0))
-    for x in range(16):
-        for y in range(16):
-            r, g, b, a = s_base.getpixel((x, y))
-            if a:
-                n_base.putpixel((x, y), (int(r * 0.7), int(g * 0.7), int(b * 0.7), a))
-    rows["N"] = {"idle": n_base, "walkA": shift(n_base, 0, -1), "walkB": n_base, "pushA": shift(n_base, 0, 0), "pushB": shift(n_base, 0, -1)}
+    sheet = Image.new("RGBA", (80, 64), (0, 0, 0, 0))
     for r, d in enumerate(PLAYER_ROWS):
         for c, f in enumerate(FRAMES):
             sheet.paste(rows[d][f], (c * 16, r * 16), rows[d][f])

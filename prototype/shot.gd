@@ -24,6 +24,10 @@ func _process(_delta: float) -> bool:
 			zone.bag_open = true
 		if args.has("bp"):
 			zone._bp_open()
+		if args.has("panel"):
+			zone.panel_open = true
+			zone.panel_room = zone.cur
+			zone.panel_cursor = 0
 	if frames == 12:
 		var args := OS.get_cmdline_user_args()
 		var out := "user://shot.png"

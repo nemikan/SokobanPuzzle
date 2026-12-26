@@ -49,14 +49,14 @@ CRATE_ROOMS = {
     "r1": {
         "name": "Storeroom",
         "spawn": (2, 4),
-        "hint": "Crates and plates. Solve the room to unlock both chests.",
+        "hint": "Crates and plates. Solve the room to pass the gate south.",
         "chests": ["C"],
         "rows": read_candidate("candidates_r0_r1.txt", 1),
     },
     "r2": {
         "name": "Switch Room",
         "spawn": (7, 1),
-        "hint": "Three crates, three plates again. Solving the room unlocks both chests.",
+        "hint": "Three crates, three plates again. Solve the room to pass the gate south.",
         "chests": ["C"],
         "rows": read_candidate("candidates_r2.txt", 0),
     },
@@ -199,21 +199,66 @@ def light_press(state, i):
     return out
 
 
+PANEL_TYPE_BY_ROOM = {
+    "r0": "lights", "r1": "sequence", "r2": "rotate", "r3": "lights",
+    "r4": "sequence", "r5": "rotate", "r6": "lights", "r7": "sequence",
+}
+COLOUR_NAMES = ["red", "blue", "green", "gold"]
+
+
+def replay(panel):
+    """Apply the stored presses to the start state and report whether the panel is solved."""
+    kind = panel["type"]
+    if kind == "lights":
+        cells = list(panel["start"])
+        for i in panel["solution"]:
+            cells = light_press(cells, i)
+        return not any(cells)
+    if kind == "rotate":
+        cells = list(panel["start"])
+        for i in panel["solution"]:
+            cells[i] = (cells[i] + 1) % 4
+        return not any(cells)
+    if kind == "sequence":
+        target = panel["start"]
+        progress = 0
+        for i in panel["solution"]:
+            if i == target[progress]:
+                progress += 1
+            else:
+                progress = 1 if i == target[0] else 0
+        return progress == len(target)
+    raise ValueError(kind)
+
+
 def make_panel(rid):
     rng = random.Random(f"panel-{rid}")
-    while True:
-        presses = sorted(rng.sample(range(9), rng.randint(4, 6)))
-        start = [0] * 9
-        for i in presses:
-            start = light_press(start, i)
-        if any(start):
-            break
-    # check: the stored solution clears the panel
-    cleared = list(start)
-    for i in presses:
-        cleared = light_press(cleared, i)
-    assert not any(cleared), rid
-    return {"item": CHEST_ITEM_BY_ROOM[rid], "start": start, "solution": presses}
+    kind = PANEL_TYPE_BY_ROOM[rid]
+    if kind == "lights":
+        while True:
+            presses = sorted(rng.sample(range(9), rng.randint(4, 6)))
+            start = [0] * 9
+            for i in presses:
+                start = light_press(start, i)
+            if any(start):
+                break
+    elif kind == "sequence":
+        # press the four colours in the order the room's hint gives
+        start = [0, 1, 2, 3]
+        rng.shuffle(start)
+        presses = list(start)
+    else:
+        # rotate: each tile starts turned; press it until it points back to zero
+        while True:
+            start = [rng.randint(0, 3) for _ in range(9)]
+            if any(start):
+                break
+        presses = []
+        for i, k in enumerate(start):
+            presses += [i] * ((4 - k) % 4)
+    panel = {"type": kind, "item": CHEST_ITEM_BY_ROOM[rid], "start": start, "solution": presses}
+    assert replay(panel), rid
+    return panel
 
 
 def main():
@@ -268,6 +313,9 @@ def main():
         print(f"{rid}: maze with crate puzzle, gaps {spec['gaps']}, shortest {result['steps']} moves, {result['pushes']} pushes")
     for rid in out:
         out[rid]["chest"] = make_panel(rid)
+        if out[rid]["chest"]["type"] == "sequence":
+            order = ", ".join(COLOUR_NAMES[k] for k in out[rid]["chest"]["start"])
+            out[rid]["hint"] += f" The light panel in this room wants the colours in this order: {order}."
     OUT.write_text(json.dumps(out, indent=1), encoding="utf-8")
     print(f"wrote {OUT}")
 

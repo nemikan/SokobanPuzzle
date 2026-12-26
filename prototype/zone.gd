@@ -714,16 +714,58 @@ func _bp_input() -> void:
 			_show("It does not fit turned that way.")
 
 
-# ---------- chest light panels (one per chest, no crate pushing) ----------
+# ---------- chest puzzles: light panels, colour sequences, pipe rotation ----------
+# Each chest has one panel type. A panel's state is the start state replayed with the press history,
+# so undo is "drop the last press" and reset is "clear the history".
 
-func _panel_cells(id: String) -> Array:
+const SEQ_COLORS := [Color(0.9, 0.3, 0.3), Color(0.35, 0.55, 1.0), Color(0.35, 0.85, 0.4), Color(0.95, 0.8, 0.3)]
+
+
+func _panel_history(id: String) -> Array:
 	if not panels.has(id):
-		panels[id] = {"cells": ROOMS[id]["chest"]["start"].duplicate(), "history": []}
-	return panels[id]["cells"]
+		panels[id] = []
+	return panels[id]
+
+
+func _panel_state(id: String, history: Array) -> Variant:
+	var ch: Dictionary = ROOMS[id]["chest"]
+	var start: Array = ch["start"]
+	match ch["type"]:
+		"lights":
+			var cells := start.duplicate()
+			for i in history:
+				_panel_toggle(cells, i)
+			return cells
+		"rotate":
+			var turned := start.duplicate()
+			for i in history:
+				turned[i] = (int(turned[i]) + 1) % 4
+			return turned
+		"sequence":
+			var progress := 0
+			for i in history:
+				if i == start[progress]:
+					progress += 1
+				else:
+					progress = 1 if i == start[0] else 0
+			return progress
+	return null
+
+
+func _panel_solved(id: String, history: Array) -> bool:
+	var st = _panel_state(id, history)
+	match ROOMS[id]["chest"]["type"]:
+		"lights":
+			return not st.has(1)
+		"rotate":
+			return not st.has(1) and not st.has(2) and not st.has(3)
+		"sequence":
+			return st == ROOMS[id]["chest"]["start"].size()
+	return false
 
 
 func _panel_toggle(cells: Array, i: int) -> void:
-	# a press flips the light and its orthogonal neighbours; pressing twice cancels, so undo is a second press
+	# a press flips the light and its orthogonal neighbours
 	var r := i / 3
 	var c := i % 3
 	for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
@@ -734,28 +776,30 @@ func _panel_toggle(cells: Array, i: int) -> void:
 
 
 func _panel_press(i: int) -> void:
-	var cells := _panel_cells(panel_room)
-	panels[panel_room]["history"].append(i)
-	_panel_toggle(cells, i)
-	if not cells.has(1):
+	if not panel_open:
+		return
+	var hist := _panel_history(panel_room)
+	hist.append(i)
+	if _panel_solved(panel_room, hist):
 		_chest_open(panel_room)
 
 
 func _panel_undo() -> void:
-	var hist: Array = panels[panel_room]["history"]
+	var hist := _panel_history(panel_room)
 	if hist.is_empty():
 		_show("Nothing to undo on this panel.")
 		return
-	var i: int = hist.pop_back()
-	_panel_toggle(_panel_cells(panel_room), i)
+	hist.pop_back()
 
 
 func _panel_reset() -> void:
-	panels[panel_room] = {"cells": ROOMS[panel_room]["chest"]["start"].duplicate(), "history": []}
+	panels[panel_room] = []
 	_show("Panel reset.")
 
 
 func _chest_open(id: String) -> void:
+	if collected.has(id + ":chest"):
+		return
 	var item: String = ROOMS[id]["chest"]["item"]
 	collected[id + ":chest"] = true
 	inv[item] = int(inv.get(item, 0)) + 1
@@ -767,6 +811,7 @@ func _panel_input() -> void:
 	if Input.is_action_just_pressed("cancel"):
 		panel_open = false
 		return
+	var kind: String = ROOMS[panel_room]["chest"]["type"]
 	var mv := Vector2i.ZERO
 	if Input.is_action_just_pressed("move_up"):
 		mv = Vector2i(0, -1)
@@ -777,9 +822,12 @@ func _panel_input() -> void:
 	elif Input.is_action_just_pressed("move_right"):
 		mv = Vector2i(1, 0)
 	if mv != Vector2i.ZERO:
-		var r := clampi(panel_cursor / 3 + mv.y, 0, 2)
-		var c := clampi(panel_cursor % 3 + mv.x, 0, 2)
-		panel_cursor = r * 3 + c
+		if kind == "sequence":
+			panel_cursor = clampi(panel_cursor + mv.x, 0, 3)
+		else:
+			var r := clampi(panel_cursor / 3 + mv.y, 0, 2)
+			var c := clampi(panel_cursor % 3 + mv.x, 0, 2)
+			panel_cursor = r * 3 + c
 	if Input.is_action_just_pressed("interact") and panel_open:
 		_panel_press(panel_cursor)
 	if Input.is_action_just_pressed("undo") and panel_open:
@@ -789,21 +837,44 @@ func _panel_input() -> void:
 
 
 func _draw_panel(font: Font) -> void:
-	var box := Rect2(ORIGIN + Vector2(200, 110), Vector2(368, 300))
+	var kind: String = ROOMS[panel_room]["chest"]["type"]
+	var hist := _panel_history(panel_room)
+	var st = _panel_state(panel_room, hist)
+	var box := Rect2(ORIGIN + Vector2(200, 100), Vector2(368, 340))
 	_panel(box)
-	draw_string(font, box.position + Vector2(20, 32), "Light panel", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
-	var cells := _panel_cells(panel_room)
+	var titles := {"lights": "Light panel", "rotate": "Pipe panel", "sequence": "Colour panel"}
+	draw_string(font, box.position + Vector2(20, 32), titles[kind], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
 	var bo := box.position + Vector2(44, 56)
-	for i in 9:
-		var r := i / 3
-		var c := i % 3
-		var rr := Rect2(bo + Vector2(c * 72, r * 72), Vector2(64, 64))
-		draw_rect(rr, Color(0.9, 0.78, 0.3) if cells[i] == 1 else Color(0.18, 0.15, 0.3))
-		draw_rect(rr, HUD_EDGE, false, 2.0)
-		if i == panel_cursor:
-			draw_rect(rr.grow(3), Color.WHITE, false, 2.0)
-	draw_string(font, box.position + Vector2(20, 268), "A press flips a light and its neighbours.", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
-	draw_string(font, box.position + Vector2(20, 286), "Arrows move · E press · Z undo · R reset · Esc close", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
+	if kind == "sequence":
+		for k in 4:
+			var rr := Rect2(bo + Vector2(k * 76, 60), Vector2(64, 64))
+			draw_rect(rr, SEQ_COLORS[k])
+			draw_rect(rr, HUD_EDGE, false, 2.0)
+			if k == panel_cursor:
+				draw_rect(rr.grow(3), Color.WHITE, false, 2.0)
+		for k in int(st):
+			draw_rect(Rect2(bo + Vector2(k * 76 + 22, 150), Vector2(20, 20)), SEQ_COLORS[ROOMS[panel_room]["chest"]["start"][k]])
+		draw_string(font, box.position + Vector2(20, 240), "Press the colours in the order the room gives.", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
+	else:
+		for i in 9:
+			var r := i / 3
+			var c := i % 3
+			var rr := Rect2(bo + Vector2(c * 72, r * 72), Vector2(64, 64))
+			if kind == "lights":
+				draw_rect(rr, Color(0.9, 0.78, 0.3) if st[i] == 1 else Color(0.18, 0.15, 0.3))
+			else:
+				draw_rect(rr, Color(0.2, 0.18, 0.3))
+				var centre := rr.get_center()
+				var dirs := [Vector2(0, -1), Vector2(1, 0)]
+				for dv in dirs:
+					var v: Vector2 = dv.rotated(int(st[i]) * PI / 2.0)
+					draw_line(centre, centre + v * 26.0, Color(0.95, 0.8, 0.3), 6.0)
+			draw_rect(rr, HUD_EDGE, false, 2.0)
+			if i == panel_cursor:
+				draw_rect(rr.grow(3), Color.WHITE, false, 2.0)
+		var hint := "A press flips a light and its neighbours." if kind == "lights" else "A press turns a pipe a quarter turn. Connect the light."
+		draw_string(font, box.position + Vector2(20, 306), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
+	draw_string(font, box.position + Vector2(20, 326), "Arrows move · E press · Z undo · R reset · Esc close", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
 
 
 # ---------- undo / reset ----------

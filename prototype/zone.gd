@@ -1346,35 +1346,54 @@ func _reset_room() -> void:
 
 # ---------- drawing: 16-bit style, all shapes are original ----------
 
-# ---------- drawing: pixel art from prototype/art (tiles.png, player.png, atlas.json) ----------
+# ---------- drawing: pixel art from prototype/art, named in art/assets.json (see art/README.md) ----------
 
-const TILE_PX := 16
-var tiles_tex: Texture2D = null
+const ART_DIR := "res://prototype/art/"
+const TILE_PX := 16  # the player sheet is cut into 16px frames
+# Overlay tiles: their images are see-through, so the floor is painted under them first.
+const OVERLAY_TILES := ["p", "o", "v", "l", "T", "W", "B", "h", "L", "s"]
+var art_tex := {}  # tile name -> Texture2D
+var item_tex := {}  # item id -> Texture2D
 var player_tex: Texture2D = null
-var atlas := {}
+var placeholder_tex: Texture2D = null
 
 
 func _load_art() -> void:
-	var img := Image.load_from_file("res://prototype/art/tiles.png")
+	# a missing or unreadable image is drawn as a black and magenta check, so the game still runs
+	placeholder_tex = _placeholder()
+	var assets = JSON.parse_string(FileAccess.get_file_as_string(ART_DIR + "assets.json"))
+	if typeof(assets) != TYPE_DICTIONARY:
+		push_warning("prototype/art/assets.json could not be read: every image is a placeholder")
+		assets = {}
+	for n in assets.get("tiles", {}):
+		art_tex[n] = _load_png(ART_DIR + str(assets["tiles"][n]))
+	for n in assets.get("items", {}):
+		item_tex[n] = _load_png(ART_DIR + str(assets["items"][n]))
+	player_tex = _load_png(ART_DIR + str(assets.get("player", "player.png")))
+
+
+func _load_png(path: String) -> Texture2D:
+	var img := Image.load_from_file(path)
 	if img == null:
-		push_error("missing prototype/art/tiles.png")
-	else:
-		tiles_tex = ImageTexture.create_from_image(img)
-	var pimg := Image.load_from_file("res://prototype/art/player.png")
-	if pimg == null:
-		push_error("missing prototype/art/player.png")
-	else:
-		player_tex = ImageTexture.create_from_image(pimg)
-	var data = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/art/atlas.json"))
-	if typeof(data) == TYPE_DICTIONARY:
-		atlas = data
+		push_warning("missing art file %s: drawn as a placeholder" % path)
+		return placeholder_tex
+	return ImageTexture.create_from_image(img)
+
+
+func _placeholder() -> Texture2D:
+	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	for y in 16:
+		for x in 16:
+			img.set_pixel(x, y, Color(1, 0, 1) if ((x / 4) + (y / 4)) % 2 == 0 else Color(0, 0, 0))
+	return ImageTexture.create_from_image(img)
 
 
 func _spr(name: String, rect: Rect2, tint: Color = Color.WHITE) -> void:
-	if tiles_tex == null or not atlas.has(name):
-		return
-	var c: Array = atlas[name]
-	draw_texture_rect_region(tiles_tex, rect, Rect2(c[0] * TILE_PX, c[1] * TILE_PX, TILE_PX, TILE_PX), tint)
+	draw_texture_rect(art_tex.get(name, placeholder_tex), rect, false, tint)
+
+
+func _spr_item(item: String, rect: Rect2) -> void:
+	draw_texture_rect(item_tex.get(item, placeholder_tex), rect, false)
 
 
 func _hash(p: Vector2i) -> int:
@@ -1431,6 +1450,8 @@ func _decor_name(p: Vector2i, room_id: String) -> String:
 
 func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint: Color) -> void:
 	var floor_name := "floor%d" % (_hash(p) % 6)
+	if OVERLAY_TILES.has(t):
+		_spr(floor_name, rect, tint)  # overlay images are see-through: the floor goes under them
 	match t:
 		"#":
 			_spr(_wall_name(p, tiles), rect, tint)
@@ -1507,7 +1528,7 @@ func _draw_motes(tint: Color) -> void:
 func _draw_icon(item: String, r: Rect2) -> void:
 	# icons stay square and centred, so a two-cell item does not stretch its icon
 	var s := minf(r.size.x, r.size.y)
-	_spr("icon_" + item, Rect2(r.get_center() - Vector2(s, s) * 0.5, Vector2(s, s)))
+	_spr_item(item, Rect2(r.get_center() - Vector2(s, s) * 0.5, Vector2(s, s)))
 
 
 # Horizontal centre of each player frame's drawn pixels (in its 16-pixel cell). Most frames centre at 8; the

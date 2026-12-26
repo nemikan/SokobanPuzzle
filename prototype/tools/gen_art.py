@@ -1,12 +1,13 @@
 """Generates the prototype's pixel art: a 16x16 tileset, item icons and a player sprite sheet.
 
 All art is drawn here, pixel by pixel, in original colours. Output (in prototype/art/):
-  tiles.png    the tileset, 8 columns of 16x16 tiles, in TILES order
-  atlas.json   tile name -> [column, row] in tiles.png
+  tiles/*.png  one 16x16 image per tile; items/*.png one per item icon
+  assets.json  the map from each name to its file (see art/README.md)
   player.png   80x64 sheet: 5 columns (idle, walk A, walk B, push A, push B) x 4 rows (S, W, E, N)
 
 Pure Python, no image library needed. Run from the project root:  python prototype/tools/gen_art.py
 """
+import hashlib
 import json
 import struct
 import zlib
@@ -279,7 +280,7 @@ def gate_tile(bag=False):
 
 def plate_tile():
     # a square pressure pad: blue frame, light centre, corner rivets. Square reads apart from the round switch.
-    t = floor_tile(1)
+    t = Img(S, S)
     t.fill(2, 2, 12, 12, OUTLINE)
     t.fill(3, 3, 10, 10, PLATE_RING)
     t.fill(5, 5, 6, 6, PLATE_IN)
@@ -359,7 +360,8 @@ def decor_flower():
 
 
 def floor_with(prop):
-    t = floor_tile(0)
+    # only the prop: zone.gd paints the floor under every overlay tile
+    t = Img(S, S)
     t.paste(prop, 0, 0)
     return t
 
@@ -624,7 +626,7 @@ def build_player():
 
 def pit_tile():
     # a hole: dark centre inside a stone rim, drawn over the floor
-    t = floor_tile(0)
+    t = Img(S, S)
     t.circle(8, 8, 7, STONE_D)
     t.circle(8, 8, 5, hexc("#0d0b12"))
     t.circle(7, 6, 1, hexc("#2d2839"))
@@ -654,7 +656,7 @@ def laser_tile():
 
 def switch_tile():
     # a floor switch: a round gold dish with a lever standing up from it. Round and tall, so it is not a plate.
-    t = floor_tile(1)
+    t = Img(S, S)
     t.circle(8, 10, 4, GOLD_D)
     t.circle(8, 10, 3, GOLD)
     t.line(8, 10, 8, 3, STEEL, 2)
@@ -711,19 +713,47 @@ TILES = [
 ]
 
 
+# Tiles that come from another pack (see tools/pack_import.py). gen_art leaves their files alone.
+PACK_OWNED = {"wall_face", "wall_face_w", "wall_face_e", "wall_face_we", "wall_block", "wall_cap", "chest"}
+ASSETS = OUT / "assets.json"
+MANIFEST = OUT / "generated.json"
+
+
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    rows = (len(TILES) + COLS - 1) // COLS
-    sheet = Img(COLS * S, rows * S)
-    atlas = {}
-    for i, (name, make) in enumerate(TILES):
-        col, row = i % COLS, i // COLS
-        sheet.paste(make(), col * S, row * S)
-        atlas[name] = [col, row]
-    sheet.to_png(OUT / "tiles.png")
-    (OUT / "atlas.json").write_text(json.dumps(atlas, indent=1), encoding="utf-8")
+    """Writes one PNG per tile and per item, and assets.json (the map from names to files).
+
+    Files that someone replaced by hand are kept: generated.json records the hash of each file as
+    generated, and a file whose hash differs is skipped. assets.json keeps any path already set.
+    """
+    (OUT / "tiles").mkdir(parents=True, exist_ok=True)
+    (OUT / "items").mkdir(parents=True, exist_ok=True)
+    manifest = json.loads(MANIFEST.read_text(encoding="utf-8")) if MANIFEST.exists() else {}
+    assets = json.loads(ASSETS.read_text(encoding="utf-8")) if ASSETS.exists() else {}
+    assets.setdefault("tiles", {})
+    assets.setdefault("items", {})
+    assets.setdefault("player", "player.png")
+    kept = []
+    for name, make in TILES:
+        if name.startswith("icon_"):
+            key, section, rel = name[5:], "items", f"items/{name[5:]}.png"
+        else:
+            key, section, rel = name, "tiles", f"tiles/{name}.png"
+        assets[section].setdefault(key, rel)
+        if key in PACK_OWNED and section == "tiles":
+            continue
+        path = OUT / rel
+        current = path.read_bytes() if path.exists() else None
+        if current is not None and hashlib.sha256(current).hexdigest() != manifest.get(rel):
+            kept.append(rel)  # replaced by hand: do not overwrite
+            continue
+        make().to_png(path)
+        manifest[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
     build_player().to_png(OUT / "player.png")
-    print(f"wrote {len(TILES)} tiles to {OUT / 'tiles.png'}, and player.png")
+    MANIFEST.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+    ASSETS.write_text(json.dumps(assets, indent=1), encoding="utf-8")
+    print(f"wrote {len(TILES)} images under {OUT}, and assets.json")
+    if kept:
+        print("kept these files, which were replaced by hand: " + ", ".join(kept))
 
 
 if __name__ == "__main__":

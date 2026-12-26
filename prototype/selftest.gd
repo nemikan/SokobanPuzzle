@@ -726,4 +726,14 @@ func describe_checks() -> void:
 	zc.pos = Vector2i(5, 3)
 	zc._inspect()
 	_check("inspect names the crate the player faces", zc.message.begins_with("Crate."), "message '%s'" % zc.message)
+	# every image the game draws loads from art/assets.json (none falls back to the placeholder)
+	var tile_names := ["floor0", "floor1", "floor2", "floor3", "floor4", "floor5", "wall_face", "wall_face_w", "wall_face_e", "wall_face_we", "wall_block", "wall_cap", "gate", "bagdoor", "plate", "exit", "crate", "crate_on", "chest", "chest_open", "boulder", "vine", "log", "bench", "bagboard", "ice", "pit", "roll_log", "laser", "switch", "decor_pebble", "decor_grass", "decor_flower"]
+	var no_art := []
+	for n in tile_names:
+		if not zc.art_tex.has(n) or zc.art_tex[n] == zc.placeholder_tex:
+			no_art.append(n)
+	for item in zc.ITEM_NAMES:
+		if not zc.item_tex.has(item) or zc.item_tex[item] == zc.placeholder_tex:
+			no_art.append("item " + item)
+	_check("every tile and item has an image file", no_art.is_empty(), "no image for %s" % str(no_art))
 	zc.queue_free()

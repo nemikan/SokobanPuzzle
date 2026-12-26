@@ -1,0 +1,106 @@
+{
+ "floor0": [
+  0,
+  0
+ ],
+ "floor1": [
+  1,
+  0
+ ],
+ "floor2": [
+  2,
+  0
+ ],
+ "floor3": [
+  3,
+  0
+ ],
+ "wall_face": [
+  4,
+  0
+ ],
+ "wall_block": [
+  5,
+  0
+ ],
+ "gate": [
+  6,
+  0
+ ],
+ "bagdoor": [
+  7,
+  0
+ ],
+ "plate": [
+  0,
+  1
+ ],
+ "exit": [
+  1,
+  1
+ ],
+ "crate": [
+  2,
+  1
+ ],
+ "crate_on": [
+  3,
+  1
+ ],
+ "chest": [
+  4,
+  1
+ ],
+ "chest_open": [
+  5,
+  1
+ ],
+ "boulder": [
+  6,
+  1
+ ],
+ "vine": [
+  7,
+  1
+ ],
+ "log": [
+  0,
+  2
+ ],
+ "bench": [
+  1,
+  2
+ ],
+ "bagboard": [
+  2,
+  2
+ ],
+ "icon_shaft": [
+  3,
+  2
+ ],
+ "icon_head": [
+  4,
+  2
+ ],
+ "icon_rope": [
+  5,
+  2
+ ],
+ "icon_pyre": [
+  6,
+  2
+ ],
+ "icon_hammer": [
+  7,
+  2
+ ],
+ "icon_saw": [
+  0,
+  3
+ ],
+ "icon_cutter": [
+  1,
+  3
+ ]
+}

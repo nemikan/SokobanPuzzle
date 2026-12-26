@@ -81,7 +81,7 @@ class Layout:
                 p = (x, y)
                 if ch == "#":
                     self.walls.add(p)
-                if ch == "b":
+                if ch == "b" or ch == "m":  # 'm' is a metal crate: a crate for solving; the game keeps its metal kind
                     self.boxes.add(p)
                 elif ch == "p":
                     self.plates.add(p)

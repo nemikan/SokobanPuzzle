@@ -72,7 +72,7 @@ MAZE_ROOMS = {
            "hint": "A maze with the workbench in it. Solve the crate here for a Wooden Shaft. Stand next to the bench, face it, and press E to craft."},
     "r4": {"name": "North Pass", "spawn": (7, 7), "gaps": "NSE", "special": [], "chests": ["C"],
            "hint": "A maze. Solve the crate for a Pyre Crystal. A boulder blocks the north exit: face it and press 1 for the Heavy Hammer."},
-    "r5": {"name": "East Thicket", "spawn": (1, 4), "gaps": "WEN", "special": [], "chests": ["C"],
+    "r5": {"name": "East Thicket", "spawn": (1, 4), "gaps": "WEN", "special": ["m"], "chests": ["C"],
            "hint": "A maze. Solve the crate for a Pyre Crystal. Vines cover the east exit: face them and press 3, or 2 if the Hand Saw is fire-augmented."},
     "r6": {"name": "South Creek", "spawn": (7, 1), "gaps": "NSW", "special": [], "chests": ["C"], "ice": 2,
            "hint": "A maze. Solve the crate for a Pyre Crystal. A fallen log blocks the south exit: face it and press 2 for the Hand Saw."},

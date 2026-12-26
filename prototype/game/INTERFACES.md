@@ -15,8 +15,11 @@ Tile characters: `#` wall, `.` floor, `p` plate, `b` crate, `g` gate, `k` bag do
 `v` vine, `l` log, `W` workbench, `B` bag board, `x` exit, `C` chest, `@` spawn marker (not used).
 
 ## Items (item ids)
-`shaft`, `head`, `rope`, `pyre`, `hammer`, `saw`, `cutter`.
-Tools are crafted, never found. Parts: shaft (2 per run), head (1), rope (1), pyre (plenty).
+`shaft`, `head`, `rope`, `pyre`, `lodestone`, `hammer`, `saw`, `cutter`, `tether`, `ladder`, `magnet`, `repulsor`.
+Tools are crafted, never found. Parts: shaft (2 per run), head (1), rope (1), pyre (plenty), lodestone (1, no chest yet).
+Coiled Rope pair: `tether` (Tether Hook) or `ladder` (Rope Ladder), each from one rope.
+Lodestone pair: `magnet` (Magnet Glove) or `repulsor` (Repulsor Badge), each from one lodestone.
+Use keys 1-7 in the world (`USE_TOOLS` in zone.gd). Names in `zone.gd` (`ITEM_NAMES`).
 Names and descriptions live in `zone.gd` (`ITEM_NAMES`, `ITEM_DESC`) until the item module exists.
 
 ## Chest puzzles (prototype/game/puzzle_panels.gd)

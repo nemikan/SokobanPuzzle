@@ -50,14 +50,25 @@ const ITEM_NAMES := {
 	"hammer": "Heavy Hammer",
 	"saw": "Hand Saw",
 	"cutter": "Precision Cutter",
+	"lodestone": "Lodestone",
+	"magnet": "Magnet Glove",
+	"repulsor": "Repulsor Badge",
+	"tether": "Tether Hook",
+	"ladder": "Rope Ladder",
 }
 const TOOLS := ["hammer", "saw", "cutter"]
+# Every tool with a use key (1-7), in key order. TOOLS stays the bag board's three slots.
+const USE_TOOLS := ["hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor"]
 const TOOL_FOR := {"o": "hammer", "l": "saw", "v": "cutter"}
 const RECIPES := [
 	{"out": "hammer", "ins": ["shaft", "head"], "desc": "Breaks boulders", "line": "Heavy Hammer = Wooden Shaft + Hardened Steel Head"},
 	{"out": "saw", "ins": ["shaft", "rope"], "desc": "Cuts logs", "line": "Hand Saw = Wooden Shaft + Coiled Rope"},
 	{"out": "cutter", "ins": ["head", "rope"], "desc": "Snips vines", "line": "Precision Cutter = Hardened Steel Head + Coiled Rope"},
 	{"out": "saw", "ins": ["pyre"], "augment": true, "desc": "Augment: your Hand Saw also burns vines", "line": "Fire-augment Hand Saw = Pyre Crystal"},
+	{"out": "tether", "ins": ["rope"], "desc": "Hooks a log or vine clear of a gap", "line": "Tether Hook = Coiled Rope"},
+	{"out": "ladder", "ins": ["rope"], "desc": "Climbs over a boulder or a log", "line": "Rope Ladder = Coiled Rope"},
+	{"out": "magnet", "ins": ["lodestone"], "desc": "Pulls a crate two cells away one cell toward you", "line": "Magnet Glove = Lodestone"},
+	{"out": "repulsor", "ins": ["lodestone"], "desc": "Pushes the crate in front of you one cell away", "line": "Repulsor Badge = Lodestone"},
 ]
 
 # Bag board: base shape of each piece, and the slot it must fill (after rotation and placement).
@@ -90,6 +101,11 @@ const ITEM_DESC := {
 	"hammer": "Heavy Hammer. Breaks boulders.",
 	"saw": "Hand Saw. Cuts logs.",
 	"cutter": "Precision Cutter. Snips vines.",
+	"lodestone": "Lodestone. A magnetic part. Used in the Magnet Glove or the Repulsor Badge.",
+	"tether": "Tether Hook. Hooks a log or vine clear of a gap.",
+	"ladder": "Rope Ladder. Climbs over a boulder or a log.",
+	"magnet": "Magnet Glove. Pulls a crate toward you.",
+	"repulsor": "Repulsor Badge. Pushes a crate away from you.",
 }
 const ITEM_COL := {
 	"shaft": Color(0.62, 0.42, 0.22),
@@ -99,6 +115,11 @@ const ITEM_COL := {
 	"hammer": Color(0.5, 0.52, 0.58),
 	"saw": Color(0.56, 0.36, 0.18),
 	"cutter": Color(0.3, 0.64, 0.32),
+	"lodestone": Color(0.42, 0.44, 0.52),
+	"tether": Color(0.80, 0.66, 0.36),
+	"ladder": Color(0.70, 0.56, 0.30),
+	"magnet": Color(0.36, 0.40, 0.70),
+	"repulsor": Color(0.62, 0.36, 0.66),
 }
 
 # Palette: warm stone floors, cool blue-grey walls, gold accents (original colours for this game).
@@ -225,6 +246,10 @@ func _setup_actions() -> void:
 		"tool_2": [KEY_2],
 		"tool_3": [KEY_3],
 		"tool_4": [KEY_4],
+		"tool_5": [KEY_5],
+		"tool_6": [KEY_6],
+		"tool_7": [KEY_7],
+		"tool_8": [KEY_8],
 		"rotate": [KEY_F],
 		"pickup": [KEY_X],
 		"inventory": [KEY_I],
@@ -378,9 +403,9 @@ func _process(delta: float) -> void:
 		_reset_room()
 	if Input.is_action_just_pressed("interact"):
 		_interact()
-	for i in TOOLS.size():
+	for i in USE_TOOLS.size():
 		if Input.is_action_just_pressed("tool_%d" % (i + 1)):
-			_use_tool(TOOLS[i])
+			_use_tool(USE_TOOLS[i])
 	queue_redraw()
 
 
@@ -463,6 +488,17 @@ func _use_tool(tool: String) -> void:
 	var target: Vector2i = pos + DIR_VEC[facing]
 	var r: Dictionary = rooms[cur]
 	var t: String = r["tiles"].get(target, "#")
+	if tool in Tools.LODESTONE_TOOLS:
+		var free := func(p: Vector2i) -> bool: return _is_interior(p) and _floor(r, p) and not r["boxes"].has(p)
+		var mv := Tools.lodestone_move(tool, pos, DIR_VEC[facing], r["boxes"], free)
+		if mv.is_empty():
+			_show("The %s finds no crate it can move there." % ITEM_NAMES[tool])
+			return
+		_snapshot()
+		r["boxes"].erase(mv["from"])
+		r["boxes"][mv["to"]] = true
+		_show("The %s moves the crate." % ITEM_NAMES[tool] + (" Crates solved." if _solved(cur) else ""))
+		return
 	if _tool_works(tool, t):
 		_snapshot()
 		r["tiles"][target] = "."

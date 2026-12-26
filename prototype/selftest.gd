@@ -171,6 +171,30 @@ func run_step(z, step: String) -> bool:
 	if step == "BAGCLOSE":
 		z.bag_open = false
 		return true
+	# new tool routes only. Lodestone parts have no chest yet, so the route grants one (test-only).
+	if step.begins_with("U:"):
+		z._use_tool(step.substr(2))
+		return true
+	if step.begins_with("grant:"):
+		var item: String = step.substr(6)
+		z.inv[item] = int(z.inv.get(item, 0)) + 1
+		return true
+	if step.begins_with("dir:"):
+		z.facing = step.substr(4)
+		return true
+	if step.begins_with("inject:"):
+		# test-only: place a crate on an open cell of the current room
+		var xy := step.substr(7).split(",")
+		z.rooms[z.cur]["boxes"][Vector2i(int(xy[0]), int(xy[1]))] = true
+		return true
+	if step.begins_with("expect_box:") or step.begins_with("expect_empty:"):
+		var want_box := step.begins_with("expect_box:")
+		var xy := step.substr(step.find(":") + 1).split(",")
+		var has: bool = z.rooms[z.cur]["boxes"].has(Vector2i(int(xy[0]), int(xy[1])))
+		if has != want_box:
+			failures.append("%s %s crate at %s" % [z.cur, "no" if want_box else "unexpected", xy])
+			return false
+		return true
 	failures.append("unknown step %s" % step)
 	return false
 
@@ -248,4 +272,23 @@ func _process(_delta: float) -> bool:
 	# Hammer + Cutter: both need the one Heavy Head, so only one can be crafted.
 	var hammer_cutter: Array = common + ["obj:W", "I", "C0", "C2"]
 	run_route("hammer+cutter", hammer_cutter, false)
+
+	# Coiled Rope: the one rope is the second way past the r6 log (Tether Hook) and the r4 boulder (Rope Ladder).
+	var tether: Array = common + rope + [
+		"obj:W", "I", "C0", "C4", "gap:S", "solve:r6", "check:r6",
+		"goto:7,7", "face:S", "U:tether", "gap:S",
+		"goto:7,3", "solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
+	]
+	run_route("tether (hammer for the bag)", tether)
+	var ladder: Array = common + rope + [
+		"obj:W", "I", "C0", "C5", "gap:N", "goto:7,1", "face:N", "U:ladder", "gap:N",
+		"goto:7,3", "solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
+	]
+	run_route("ladder (hammer for the bag)", ladder)
+
+	# Lodestone: no iron crate exists in the rooms yet, so these check the crate effect in r0 and do not win.
+	var magnet: Array = ["grant:lodestone", "C6", "goto:1,5", "dir:E", "inject:3,5", "U:magnet", "expect_box:2,5", "expect_empty:3,5"]
+	run_route("magnet (crate effect only)", magnet, false)
+	var repulsor: Array = ["grant:lodestone", "C7", "goto:1,5", "dir:E", "inject:2,5", "U:repulsor", "expect_box:3,5", "expect_empty:2,5"]
+	run_route("repulsor (crate effect only)", repulsor, false)
 	return true

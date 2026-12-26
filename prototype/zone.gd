@@ -48,6 +48,9 @@ var LINKS := [
 	["r4", "W", "r9", "E", "."],  # side area: the Metal Cache (metal crate on a side plate opens its gate)
 	["r3", "N", "r11", "N", ".", [2, 0], [2, 0]],  # the Oil Arch: a second doorway on the Workshop's north side
 	["r11", "E", "r7", "W", "g", [15, 4], [0, 1]],  # the plate opens the Oil Arch's east door into the Gatehouse
+	["r3", "N", "r12", "S", ".", [13, 0], [13, 8]],  # the Glue Gap: a second north doorway, into the deep-gap chamber
+	["r12", "N", "r7", "N", ".", [13, 0], [13, 0]],  # the Glue Gap leads on to the Gatehouse's north side
+	["r12", "W", "r13", "E", ".", [0, 5], [15, 5]],  # the Glue Cellar: a side chest past two deep cells
 	["r0", "W", "r10", "E", "."],  # side area: Pit Pull (the Magnet Glove drops a metal crate into a pit)
 ]
 
@@ -68,10 +71,11 @@ const ITEM_NAMES := {
 	"ladder": "Rope Ladder",
 	"resin": "Resin",
 	"oil": "Oil Dispenser",
+	"glue": "Glue Pot",
 }
 const TOOLS := ["hammer", "saw", "cutter"]
 # Every tool with a use key (1-7), in key order. TOOLS stays the bag board's three slots.
-const USE_TOOLS := ["hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor", "oil"]
+const USE_TOOLS := ["hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor", "oil", "glue"]
 # the Oil Dispenser has this many charges in each room; a reset refills them
 const OIL_CHARGES := 2
 const TOOL_FOR := {"o": "hammer", "l": "saw", "v": "cutter"}
@@ -85,6 +89,7 @@ const RECIPES := [
 	{"out": "magnet", "ins": ["lodestone"], "desc": "Pulls a crate two cells away one cell toward you", "line": "Magnet Glove = Lodestone"},
 	{"out": "repulsor", "ins": ["lodestone"], "desc": "Pushes the crate in front of you one cell away", "line": "Repulsor Badge = Lodestone"},
 	{"out": "oil", "ins": ["resin"], "desc": "Oils the floor in front of you: crates slide like ice", "line": "Oil Dispenser = Resin"},
+	{"out": "glue", "ins": ["resin"], "desc": "Fuses the crate in front with the crate behind it", "line": "Glue Pot = Resin"},
 ]
 
 # Bag board: base shape of each piece, and the slot it must fill (after rotation and placement).
@@ -115,6 +120,7 @@ const BP_SHAPE := {
 	"ladder": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
 	"resin": [Vector2i(0, 0)],
 	"oil": [Vector2i(0, 0), Vector2i(0, 1)],
+	"glue": [Vector2i(0, 0), Vector2i(1, 0)],
 }
 const ITEM_DESC := {
 	"shaft": "Wooden shaft. Used in the Heavy Hammer and Hand Saw.",
@@ -137,7 +143,7 @@ const ITEM_KIND := {
 	"shaft": "part", "head": "part", "rope": "part", "lodestone": "part",
 	"pyre": "element",
 	"hammer": "tool", "saw": "tool", "cutter": "tool", "tether": "tool", "ladder": "tool", "magnet": "tool", "repulsor": "tool",
-	"oil": "tool", "resin": "part",
+	"oil": "tool", "glue": "tool", "resin": "part",
 }
 # backgrounds chosen to contrast with the icons: wood on pale grey-green, steel on dark plum, crystal on teal
 const KIND_COL := {"part": Color(0.46, 0.42, 0.38), "tool": Color(0.24, 0.20, 0.30), "element": Color(0.22, 0.46, 0.50)}
@@ -156,6 +162,7 @@ const ITEM_COL := {
 	"repulsor": Color(0.62, 0.36, 0.66),
 	"resin": Color(0.84, 0.56, 0.2),
 	"oil": Color(0.2, 0.44, 0.48),
+	"glue": Color(0.7, 0.5, 0.3),
 }
 
 # Palette: warm stone floors, cool blue-grey walls, gold accents (original colours for this game).
@@ -277,6 +284,7 @@ func _load_rooms() -> void:
 			"rows": d["rows"],
 			"chest": d["chest"],
 			"pieces": d.get("pieces", []),
+			"glue": int(d.get("glue", 0)),
 		}
 
 
@@ -308,6 +316,7 @@ func _setup_actions() -> void:
 		"tool_6": [KEY_6],
 		"tool_7": [KEY_7],
 		"tool_8": [KEY_8],
+		"tool_9": [KEY_9],
 		"rotate": [KEY_F],
 		"flip": [KEY_G],
 		"pickup": [KEY_X],
@@ -396,7 +405,8 @@ func _fresh_room(id: String) -> Dictionary:
 	var pieces: Array = []
 	for pc in ROOMS[id]["pieces"]:
 		pieces.append({"a": Vector2i(int(pc[0]), int(pc[1])), "o": pc[2]})
-	return {"tiles": tiles, "boxes": boxes, "pieces": pieces, "oil_left": OIL_CHARGES}
+	return {"tiles": tiles, "boxes": boxes, "pieces": pieces, "oil_left": OIL_CHARGES,
+		"fused": [], "glue_left": int(ROOMS[id].get("glue", 0))}
 
 
 func _solved(id: String) -> bool:
@@ -519,6 +529,100 @@ func _push_piece(r: Dictionary, cell: Vector2i, step: Vector2i, apply: bool) -> 
 		r["tiles"][c + step] = "T"
 	pc["a"] = pc["a"] + step
 	return "roll"
+
+
+# ---------- fused crates (Glue Pot): two crates that move as one piece ----------
+# A fused crate is two boxes cells ("fused") plus an entry in r["fused"]: anchor "a" and orientation "o".
+
+
+# The kind of a box: "metal", "fused", or "" for a plain wood crate (wood crates hold true, which is not a String).
+func _box_kind(r: Dictionary, cell: Vector2i) -> String:
+	var v: Variant = r["boxes"].get(cell, false)
+	return v if v is String else ""
+
+
+func _fused_cells(f: Dictionary) -> Array:
+	var a: Vector2i = f["a"]
+	return [a, a + (Vector2i(1, 0) if f["o"] == "H" else Vector2i(0, 1))]
+
+
+func _fused_index(r: Dictionary, cell: Vector2i) -> int:
+	for i in r["fused"].size():
+		if _fused_cells(r["fused"][i]).has(cell):
+			return i
+	return -1
+
+
+# The fused crate under `cell` is pushed one step in `step`. Returns "move", "fill", "bridge" or "" when blocked.
+# It moves as one piece: a cell that cannot move blocks the whole crate. A cell over a pit or a deep gap keeps it
+# up; when both cells would be over pits the crate fills them, and when both are over deep gaps it wedges into a
+# bridge. On ice it keeps sliding as one piece. With apply false it only checks.
+func _push_fused(r: Dictionary, cell: Vector2i, step: Vector2i, apply: bool) -> String:
+	var i := _fused_index(r, cell)
+	if i < 0:
+		return ""
+	var f: Dictionary = r["fused"][i]
+	var old := _fused_cells(f)
+	var moved: Array = []
+	for c in old:
+		moved.append(c + step)
+	if not _fused_free(r, moved, old):
+		return ""
+	while _all_ice(r, moved):
+		var nxt: Array = []
+		for c in moved:
+			nxt.append(c + step)
+		if not _fused_free(r, nxt, old):
+			break
+		moved = nxt
+	var drop := true
+	var deep := false
+	for c in moved:
+		var t: String = r["tiles"].get(c, "#")
+		if t != "h" and t != "D":
+			drop = false
+		if t == "D":
+			deep = true
+	var kind := "move"
+	if drop:
+		kind = "bridge" if deep else "fill"
+	if not apply:
+		return kind
+	for c in old:
+		r["boxes"].erase(c)
+	if drop:
+		for c in moved:
+			if r["tiles"].get(c, "") == "h" or r["tiles"].get(c, "") == "D":
+				r["tiles"][c] = "."
+		r["fused"].remove_at(i)
+	else:
+		for c in moved:
+			r["boxes"][c] = "fused"
+		var lo: Vector2i = moved[0] if (moved[0].y * COLS + moved[0].x) < (moved[1].y * COLS + moved[1].x) else moved[1]
+		f["a"] = lo
+	return kind
+
+
+# Every new cell of a fused crate must be open floor (or a pit or deep gap, which it can cover) and free.
+func _fused_free(r: Dictionary, cells: Array, old: Array) -> bool:
+	for c in cells:
+		if old.has(c):
+			continue
+		if not _is_interior(c) or r["boxes"].has(c) or _has_floor_item(cur, c):
+			return false
+		var t: String = r["tiles"].get(c, "#")
+		if not [".", "p", "i", "s", "h", "D", "a"].has(t):
+			return false
+		if _beam_lit(r) and _beam_cells(r).has(c):
+			return false
+	return true
+
+
+func _all_ice(r: Dictionary, cells: Array) -> bool:
+	for c in cells:
+		if r["tiles"].get(c, "") != "i":
+			return false
+	return true
 
 
 func _snapshot() -> void:
@@ -658,7 +762,18 @@ func _move(d: String) -> void:
 		_show("A sealed door. Bind a Wooden Shaft and a Coiled Rope together in the bag to open it.")
 		return
 	if r["boxes"].has(target):
-		if r["boxes"][target] is String:  # wood crates hold true; a metal crate holds "metal"
+		if _box_kind(r, target) == "fused":
+			var fres := _push_fused(r, target, DIR_VEC[d], false)
+			if fres == "":
+				return
+			_snapshot()
+			_push_fused(r, target, DIR_VEC[d], true)
+			_start_anim(pos)
+			if r["tiles"].get(target, "") != "a":
+				pos = target  # under an arch the fused crate is shoved through and the player stays put
+			_show({"bridge": "The fused crate wedges across the deep gap. It is a bridge now.", "fill": "The fused crate drops into the pits and fills them.", "move": "The fused crates move as one."}[fres])
+			return
+		if _box_kind(r, target) == "metal":  # wood crates hold true; a metal crate holds "metal"
 			_show("The metal crate is too heavy to push. A Magnet Glove or Repulsor Badge can move it.")
 			return
 		var step: Vector2i = DIR_VEC[d]
@@ -670,6 +785,15 @@ func _move(d: String) -> void:
 			_show("A laser beam stops the crate.")
 			return
 		var there: String = r["tiles"].get(beyond, "#")
+		if there == "D":
+			# a single crate dropped into a deep gap is lost; the gap stays
+			_snapshot()
+			r["boxes"].erase(target)
+			_start_anim(pos)
+			box_anim = {"from": target, "to": beyond, "sink": true}
+			pos = target
+			_show("The crate falls into the deep gap and is lost.")
+			return
 		var sink := there == "h"
 		if sink:
 			# a crate pushed onto a pit fills it: the pit becomes floor and the crate is gone
@@ -769,6 +893,27 @@ func _use_tool(tool: String) -> void:
 	var target: Vector2i = pos + DIR_VEC[facing]
 	var r: Dictionary = rooms[cur]
 	var t: String = r["tiles"].get(target, "#")
+	if tool == "glue":
+		var c1 := target
+		var c2: Vector2i = target + DIR_VEC[facing]
+		if r["boxes"].get(c1, false) != true or r["boxes"].get(c2, false) != true:
+			_show("Face a crate that has another crate directly behind it.")
+			return
+		if not _is_interior(c1) or not _is_interior(c2):
+			_show("Face a crate that has another crate directly behind it.")
+			return
+		if int(r.get("glue_left", 0)) < 1:
+			_show("The Glue Pot is empty for this room. Reset the room to refill it.")
+			return
+		_snapshot()
+		var positive: bool = facing == "E" or facing == "S"
+		var a: Vector2i = c1 if positive else c2
+		r["boxes"][c1] = "fused"
+		r["boxes"][c2] = "fused"
+		r["fused"].append({"a": a, "o": "H" if DIR_VEC[facing].x != 0 else "V"})
+		r["glue_left"] = int(r.get("glue_left", 0)) - 1
+		_show("The Glue Pot fuses the two crates. They move as one.")
+		return
 	if tool == "oil":
 		if t != "." or not _is_interior(target) or r["boxes"].has(target) or _has_floor_item(cur, target):
 			_show("Oil only works on bare floor in front of you.")
@@ -1537,6 +1682,9 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 			# a low arch: crates pass under it; the player never stands on it. The arch itself is drawn over the crate
 			# (see _draw_arch), so its posts and lintel show even with a crate on it.
 			_spr(floor_name, rect, tint)
+		"D":
+			draw_rect(rect, Color(0.05, 0.06, 0.16), true)
+			draw_rect(rect.grow(-3), Color(0.12, 0.2, 0.42), false, 2.0)
 		"d":
 			_spr("gate", rect, tint)
 		"x":
@@ -1673,7 +1821,7 @@ func _draw() -> void:
 		if box_anim.size() > 0 and box_anim["to"] == p:
 			draw_at = Vector2(box_anim["from"]).lerp(Vector2(box_anim["to"]), _ease()) * TILE
 		var box_rect := Rect2(ORIGIN + draw_at, Vector2(TILE, TILE))
-		if r["boxes"][p] is String:  # a metal crate: grey steel with rivets, so it reads apart from wood
+		if _box_kind(r, p) == "metal":  # a metal crate: grey steel with rivets, so it reads apart from wood
 			_draw_metal_crate(box_rect)
 		else:
 			_spr("crate_on" if tiles[p] == "p" else "crate", box_rect)
@@ -1815,7 +1963,7 @@ func _cell_info(p: Vector2i) -> Dictionary:
 		return Describe.entry("items", floor_items[cur][p])
 	var r: Dictionary = rooms[cur]
 	if r["boxes"].has(p):
-		return Describe.entry("boxes", "metal" if r["boxes"][p] is String else "crate")
+		return Describe.entry("boxes", "metal" if _box_kind(r, p) == "metal" else ("fused" if _box_kind(r, p) == "fused" else "crate"))
 	var t: String = r["tiles"].get(p, ".")
 	if t == ".":
 		return {}

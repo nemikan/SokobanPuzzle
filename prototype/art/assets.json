@@ -50,7 +50,8 @@
   "magnet": "items/magnet.png",
   "repulsor": "items/repulsor.png",
   "resin": "items/resin.png",
-  "oil": "items/oil.png"
+  "oil": "items/oil.png",
+  "glue": "items/glue.png"
  },
  "player": "player.png",
  "heroes": {

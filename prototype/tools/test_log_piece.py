@@ -8,24 +8,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from crate_solver import COLS, Layout, solve, start_state, step, replay, piece_cells  # noqa: E402
 
-# The gap room. A wall line at row 4 with a two-cell gap of pits (7,4) and (8,4). One crate, one plate
-# south of the gap. The crate can fill only one pit, so the second pit blocks it unless the log piece
-# rolls onto both pits first and falls in (the gap becomes floor).
-GAP_ROOM = {
-    "spawn": (2, 1),
-    "rows": [
-        "################",
-        "#..............#",
-        "#......b.......#",
-        "#......TT......#",
-        "#######hh#######",
-        "#..............#",
-        "#......p.......#",
-        "#..............#",
-        "################",
-    ],
-    "pieces": [[7, 3, "H"]],
-}
+# The gap room, saved in log_gap_room.json so the solver test and the game's selftest share one layout.
+# A wall line at row 4 with a two-cell gap of pits (7,4) and (8,4). One crate, one plate south of the gap.
+# The crate can fill only one pit, so the second pit blocks it unless the log piece rolls onto both pits
+# and falls in (the gap becomes floor).
+import json  # noqa: E402
+
+GAP_ROOM = json.loads((Path(__file__).resolve().parent / "log_gap_room.json").read_text(encoding="utf-8"))
 
 
 def without_piece(room):

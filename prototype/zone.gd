@@ -232,6 +232,7 @@ func _load_rooms() -> void:
 			"hint": d["hint"],
 			"rows": d["rows"],
 			"chest": d["chest"],
+			"pieces": d.get("pieces", []),
 		}
 
 
@@ -313,7 +314,10 @@ func _fresh_room(id: String) -> Dictionary:
 		tiles[g] = blockers.get(id + d, "#")
 	if DOOR2_CELL.has(id) and not gate2_open:
 		tiles[DOOR2_CELL[id]] = "d"
-	return {"tiles": tiles, "boxes": boxes}
+	var pieces: Array = []
+	for pc in ROOMS[id]["pieces"]:
+		pieces.append({"a": Vector2i(int(pc[0]), int(pc[1])), "o": pc[2]})
+	return {"tiles": tiles, "boxes": boxes, "pieces": pieces}
 
 
 func _solved(id: String) -> bool:
@@ -363,7 +367,7 @@ func _beam_cells(r: Dictionary) -> Dictionary:
 			continue
 		var step: Vector2i = -DIR_VEC[sides[0]]
 		var c: Vector2i = e + step
-		while _is_interior(c) and (_floor(r, c) or r["tiles"].get(c, "#") == "h" or r["tiles"].get(c, "#") == "L"):
+		while _is_interior(c) and (_floor(r, c) or r["tiles"].get(c, "#") in ["h", "L", "T"]):
 			cells[c] = true
 			c += step
 	return cells
@@ -378,6 +382,62 @@ func _slide_end(r: Dictionary, start: Vector2i, step: Vector2i) -> Vector2i:
 			break
 		dest = nxt
 	return dest
+
+
+# ---------- two-cell log pieces (mirrors push_piece in tools/crate_solver.py) ----------
+# A piece is a tile 'T' on each of its two cells plus an entry in r["pieces"]: anchor "a" and orientation "o".
+
+
+func _piece_cells(pc: Dictionary) -> Array:
+	var a: Vector2i = pc["a"]
+	return [a, a + (Vector2i(1, 0) if pc["o"] == "H" else Vector2i(0, 1))]
+
+
+func _piece_index(r: Dictionary, cell: Vector2i) -> int:
+	for i in r["pieces"].size():
+		if _piece_cells(r["pieces"][i]).has(cell):
+			return i
+	return -1
+
+
+# A crate on the piece's cell pushes it one step. Returns "roll", "fall", or "" when blocked.
+# With apply false it only checks; with apply true it changes the room (the caller takes the snapshot first).
+func _push_piece(r: Dictionary, cell: Vector2i, step: Vector2i, apply: bool) -> String:
+	var i := _piece_index(r, cell)
+	if i < 0:
+		return ""
+	var pc: Dictionary = r["pieces"][i]
+	var old := _piece_cells(pc)
+	var fresh: Array = []
+	var pits := 0
+	for c in old:
+		var nc: Vector2i = c + step
+		if old.has(nc) or fresh.has(nc):
+			continue  # the piece's own cell
+		fresh.append(nc)
+		if not _is_interior(nc) or r["boxes"].has(nc) or _has_floor_item(cur, nc):
+			return ""
+		var t: String = r["tiles"].get(nc, "#")
+		if t == "h":
+			pits += 1
+		elif t != ".":
+			return ""
+	var fall := pits == 2 and fresh.size() == 2
+	if pits > 0 and not fall:
+		return ""  # one pit is not enough: the piece is blocked by it
+	if not apply:
+		return "fall" if fall else "roll"
+	for c in old:
+		r["tiles"][c] = "."
+	if fall:
+		for c in fresh:
+			r["tiles"][c] = "."
+		r["pieces"].remove_at(i)
+		return "fall"
+	for c in fresh:
+		r["tiles"][c] = "T"
+	pc["a"] = pc["a"] + step
+	return "roll"
 
 
 func _snapshot() -> void:
@@ -500,6 +560,17 @@ func _move(d: String) -> void:
 			# a crate pushed onto a pit fills it: the pit becomes floor and the crate is gone
 			_snapshot()
 			r["tiles"][beyond] = "."
+		elif there == "T":
+			# a two-cell log piece: it rolls or shoves one step, or falls into a two-cell gap
+			var kind_res := _push_piece(r, beyond, step, false)
+			if kind_res == "":
+				return
+			_snapshot()
+			_push_piece(r, beyond, step, true)
+			if kind_res == "fall":
+				_show("The log falls into the gap. The gap is floor now.")
+			else:
+				_show("The crate moves the log.")
 		elif there == "L":
 			# a log rolls along its length (east or west) and stands still when pushed across
 			var far: Vector2i = beyond + step
@@ -1225,7 +1296,7 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 			_spr("boulder", rect, tint)
 		"v":
 			_spr("vine", rect, tint)
-		"l":
+		"l", "T":
 			_spr("log", rect, tint)
 		"W":
 			_spr("bench", rect, tint)

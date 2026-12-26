@@ -294,7 +294,43 @@ func _process(_delta: float) -> bool:
 	run_route("repulsor (crate effect only)", repulsor, false)
 	if OS.get_cmdline_user_args().has("backpack"):
 		backpack_checks()
+	log_checks()
 	return true
+
+
+# Two-cell log piece: plays the gap room (log_gap_room.json) through the real game code.
+# The solution rolls nothing: the first push drops the piece into the two pits, then the crate walks across.
+# Without the piece the crate fills the first pit and the plate is out of reach.
+func log_checks() -> void:
+	var gap: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/tools/log_gap_room.json"))
+	var z = ZONE.new()
+	root.add_child(z)
+	z.ROOMS["gap"] = {"name": gap["name"], "spawn": Vector2i(int(gap["spawn"][0]), int(gap["spawn"][1])),
+		"hint": "", "rows": gap["rows"], "chest": {}, "pieces": gap["pieces"]}
+	z.cur = "gap"
+	z.rooms["gap"] = z._fresh_room("gap")
+	z.pos = z.ROOMS["gap"]["spawn"]
+	var before: String = z.rooms["gap"]["tiles"][Vector2i(7, 4)]
+	for d in gap["solution"]:
+		z._move(d)
+	_check("log gap starts with pits", before == "h", "tile %s" % before)
+	_check("log gap is solved by the piece and one crate", z._solved("gap"))
+	_check("gap pits are floor after the piece falls", z.rooms["gap"]["tiles"][Vector2i(7, 4)] == "." and z.rooms["gap"]["tiles"][Vector2i(8, 4)] == ".")
+	_check("the piece is gone", z.rooms["gap"]["pieces"].is_empty())
+	# without the piece the same walk fails: the crate falls into the first pit and is lost
+	var z2 = ZONE.new()
+	root.add_child(z2)
+	var rows: Array = []
+	for row in gap["rows"]:
+		rows.append((row as String).replace("T", "."))
+	z2.ROOMS["gap"] = {"name": gap["name"], "spawn": z.ROOMS["gap"]["spawn"], "hint": "", "rows": rows,
+		"chest": {}, "pieces": []}
+	z2.cur = "gap"
+	z2.rooms["gap"] = z2._fresh_room("gap")
+	z2.pos = z2.ROOMS["gap"]["spawn"]
+	for d in gap["solution"]:
+		z2._move(d)
+	_check("without the log the gap room is not solved", not z2._solved("gap"))
 
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.

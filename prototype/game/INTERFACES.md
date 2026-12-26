@@ -41,7 +41,7 @@ it is solvable to the solver. Not yet written.
 ## Route test (prototype/selftest.gd)
 Replays solutions for every craft set and checks the expected outcome. Any new mechanic adds steps here.
 
-## Two-cell log piece (solver first, game next)
+## Two-cell log piece (solver and game)
 Rows mark both cells of a piece with `T`. The room's `pieces` list gives each piece as `[x, y, o]`: the anchor
 cell (x, y), and `o` is `H` (cells x and x+1) or `V` (cells y and y+1). Each `T` cell must belong to a piece.
 Rules, in tools/crate_solver.py (`push_piece`):
@@ -52,4 +52,6 @@ Rules, in tools/crate_solver.py (`push_piece`):
   switch. A moved cell that is a pit blocks the move, unless every moved cell is a pit.
 - If both moved cells are pits, the piece falls in: both pits become floor and the piece is gone. Event `fall`.
 - Pieces ignore lasers (a laser only stops crates).
-Tests: `prototype/tools/test_log_piece.py`. The gap room is `GAP_ROOM` in that file, until it moves to rooms.json.
+Game side (zone.gd `_push_piece`): the piece is the `T` tile on each cell plus an entry in the room's `pieces` list.
+The gap room is `prototype/tools/log_gap_room.json`. It is not linked into the zone yet; side area work will place it.
+Tests: `prototype/tools/test_log_piece.py` (solver) and `log_checks()` in `prototype/selftest.gd` (game).

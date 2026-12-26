@@ -296,6 +296,7 @@ func _process(_delta: float) -> bool:
 		backpack_checks()
 	log_checks()
 	side_checks()
+	motion_checks()
 	return true
 
 
@@ -430,6 +431,17 @@ func side_checks() -> void:
 	_check("the Log Gap chest gives a Pyre Crystal", int(z8.inv.get("pyre", 0)) == 1, "pyre %s" % z8.inv.get("pyre", 0))
 	z8.queue_free()
 
+	# a metal crate cannot be pushed by hand: the player stays put and the crate stays
+	var zm = ZONE.new()
+	root.add_child(zm)
+	zm.cur = "r9"
+	zm.rooms["r9"] = zm._fresh_room("r9")
+	zm.rooms["r9"]["boxes"] = {Vector2i(11, 5): "metal"}
+	zm.pos = Vector2i(11, 6)
+	zm._move("N")
+	_check("a metal crate cannot be pushed by hand", zm.pos == Vector2i(11, 6) and zm.rooms["r9"]["boxes"].get(Vector2i(11, 5)) == "metal")
+	zm.queue_free()
+
 	# mouse drag in the backpack: a drop on free cells moves the item, a drop on another item sends it back
 	var zb = ZONE.new()
 	root.add_child(zb)
@@ -447,6 +459,71 @@ func side_checks() -> void:
 	zb._bp_end_drag(Vector2i(5, 5))
 	_check("a drag onto another item sends it back", zb.bp_layout["shaft"]["origin"] == Vector2i(3, 3))
 	zb.queue_free()
+
+
+# Motion checks: the drawn position of the player and of a pushed crate, sampled each frame of a held walk and a
+# push, in the real zone code. Steps must be even, with no frame that stands still between two cells.
+func motion_checks() -> void:
+	var z = ZONE.new()
+	root.add_child(z)
+	z.cur = "r0"
+	z.pos = Vector2i(2, 4)
+	z.anim_t = 1.0
+	var xs: Array = []
+	for step in 3:
+		z._move("E")
+		var frames := 0
+		while z.anim_t < 1.0 and frames < 60:
+			z._process(1.0 / 60.0)
+			xs.append(roundf(lerpf(float(z.player_from.x), float(z.pos.x), z._ease()) * z.TILE))
+			frames += 1
+	var steps_even := true
+	var still := false
+	var first := true
+	var last := 0.0
+	# the last frame of a step is only a fraction of a frame long, so it moves less; it is skipped
+	for i in range(1, xs.size()):
+		var d: float = xs[i] - xs[i - 1]
+		if absf(d) < 2.0:
+			continue
+		if first:
+			last = d
+			first = false
+		elif absf(d - last) > 1.0:
+			steps_even = false
+	for i in range(1, xs.size()):
+		if xs[i] == xs[i - 1] and i % 8 != 0:
+			still = true
+	_check("a held walk moves at one speed, frame to frame", steps_even, "deltas %s" % str(xs))
+	_check("a held walk never stands still between cells", not still)
+	z.queue_free()
+
+	# a crate pushed ahead of the player moves in step with the player
+	var zc = ZONE.new()
+	root.add_child(zc)
+	zc.cur = "r0"
+	zc.pos = Vector2i(3, 4)
+	zc.rooms["r0"]["boxes"] = {Vector2i(4, 4): true}
+	zc.anim_t = 1.0
+	zc.facing = "E"
+	zc._move("E")
+	var cx: Array = []
+	var frames2 := 0
+	while zc.anim_t < 1.0 and frames2 < 60:
+		zc._process(1.0 / 60.0)
+		var from_x: float = float(zc.box_anim["from"].x)
+		var to_x: float = float(zc.box_anim["to"].x)
+		cx.append(roundf(lerpf(from_x, to_x, zc._ease()) * zc.TILE))
+		frames2 += 1
+	var crate_even := true
+	for i in range(1, cx.size()):
+		var d: float = cx[i] - cx[i - 1]
+		if absf(d) < 2.0:
+			continue  # the last, fractional frame
+		if absf(d - (cx[1] - cx[0])) > 1.0:
+			crate_even = false
+	_check("a pushed crate moves at the player's speed", cx.size() > 2 and crate_even, "deltas %s" % str(cx))
+	zc.queue_free()
 
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.

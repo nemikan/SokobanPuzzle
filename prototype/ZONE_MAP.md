@@ -88,7 +88,13 @@ Decided with nemikan: chests and tools should matter more. The plan, built in pi
 5. Scarcity holds: no run can have everything, and every set of choices reaches the ending. The route harness and
    the selftest are extended with each piece.
 
-Step 4 notes (not built yet): r5 has a metal crate at (5,7) that only walls off a west pocket (x1 to x4 of row 7),
+East Thicket shortcut (built): r5 has a pocket passage at (1,6) from the north, and a niche at (5,6). The
+Magnet Glove, used from (5,5) facing south, parks the metal crate at (5,7) in the niche. The west pocket then opens
+onto the south corridor: 8 moves from the west entrance to (6,7), down from 12. Without the magnet the room is as
+before, and its crate solution is unchanged. The edit is kept in build_rooms.py (HAND_PATCHES) so a rebuild keeps it.
+The r4 Repulsor Badge shortcut is still to do.
+
+Step 4 notes (still to build): r5 has a metal crate at (5,7) that only walls off a west pocket (x1 to x4 of row 7),
 which holds no chest and has no link. That pocket is the candidate for a Magnet Glove shortcut once it connects
 elsewhere. r4 has no metal crate; a Repulsor Badge shortcut there would need one placed and its route checked.
 Each change must keep the room finishable without either tool, and the solver and the route harness must agree.

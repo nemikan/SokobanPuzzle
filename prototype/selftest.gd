@@ -298,6 +298,7 @@ func _process(_delta: float) -> bool:
 	side_checks()
 	motion_checks()
 	lodestone_replays()
+	east_thicket_checks()
 	describe_checks()
 	return true
 
@@ -607,6 +608,27 @@ func side_solution(branch: String) -> String:
 func side_chest(cache: String) -> Dictionary:
 	var side: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json"))
 	return side[cache]["chest"]
+
+
+# East Thicket: the Magnet Glove parks the metal crate in the niche at (5,6), which opens the west pocket as a
+# shorter way to the south corridor. Without the magnet the room is as before.
+func east_thicket_checks() -> void:
+	var z = ZONE.new()
+	root.add_child(z)
+	z.cur = "r5"
+	z.rooms["r5"] = z._fresh_room("r5")
+	z.pos = Vector2i(1, 4)
+	var before: Array = plan(z, Vector2i(6, 7))
+	_check("the south corridor is reached the long way while the metal crate blocks the pocket", before.size() > 0, "%d moves" % before.size())
+	z.pos = Vector2i(5, 5)
+	z.facing = "S"
+	z.inv["magnet"] = 1
+	z._use_tool("magnet")
+	_check("the Magnet Glove parks the metal crate in the niche", z.rooms["r5"]["boxes"].get(Vector2i(5, 6)) == "metal" and not z.rooms["r5"]["boxes"].has(Vector2i(5, 7)))
+	z.pos = Vector2i(1, 4)
+	var after: Array = plan(z, Vector2i(6, 7))
+	_check("with the crate parked, the pocket is a shorter way to the south corridor", after.size() > 0 and after.size() < before.size(), "%d moves, was %d" % [after.size(), before.size()])
+	z.queue_free()
 
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.

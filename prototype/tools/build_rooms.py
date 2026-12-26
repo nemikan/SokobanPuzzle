@@ -80,6 +80,8 @@ MAZE_ROOMS = {
            "hint": "All three routes meet here. The bag board opens the door."},
 }
 
+HAND_PATCHES = {"r5": {6: "#.###.##.####.##"}}
+
 MAZE_SEEDS = {"r3": 3, "r4": 5, "r5": 8, "r6": 13, "r7": 21}
 
 
@@ -426,6 +428,14 @@ def main():
             "pushes": result["pushes"],
         }
         print(f"{rid}: maze with crate puzzle, gaps {spec['gaps']}, shortest {result['steps']} moves, {result['pushes']} pushes")
+    # hand edits to generated rooms, kept here so a rebuild keeps them. r5 (East Thicket): a pocket passage
+    # from the north at (1,6), and a niche at (5,6) where the Magnet Glove parks the metal crate, so the
+    # pocket can open onto the south corridor (see ZONE_MAP.md, East Thicket shortcut).
+    for rid, row_changes in HAND_PATCHES.items():
+        for y, row in row_changes.items():
+            rows = list(out[rid]["rows"])
+            rows[y] = row
+            out[rid]["rows"] = rows
     for rid in out:
         out[rid]["chest"] = make_panel(rid)
         if out[rid]["chest"]["type"] == "sequence":

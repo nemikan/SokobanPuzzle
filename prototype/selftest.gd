@@ -297,6 +297,7 @@ func _process(_delta: float) -> bool:
 	log_checks()
 	side_checks()
 	motion_checks()
+	describe_checks()
 	return true
 
 
@@ -611,3 +612,38 @@ func backpack_checks() -> void:
 	z._reset_room()
 	_check("room reset returns dropped items", int(z.inv.get("head", 0)) == 1 and not z._has_floor_item("r3", target))
 	z.queue_free()
+
+
+# Tooltip text: every tile, crate kind and item the game can show has a name and a line in descriptions.json,
+# and inspect reports what the player faces.
+func describe_checks() -> void:
+	var Describe := preload("res://prototype/game/describe.gd")
+	var zc = ZONE.new()
+	root.add_child(zc)
+	var missing := []
+	for id in zc.ROOMS:
+		for row in zc.ROOMS[id]["rows"]:
+			for ch in row:
+				# b and m are crates in the layout (zone.gd turns them into boxes), so they are checked as boxes below
+				if ch == "." or ch == "@" or ch == "b" or ch == "m":
+					continue
+				if Describe.entry("tiles", ch).get("name", "") == "":
+					missing.append("tile " + ch)
+	for k in ["crate", "metal"]:
+		if Describe.entry("boxes", k).get("name", "") == "":
+			missing.append("box " + k)
+	for item in zc.ITEM_NAMES:
+		if Describe.entry("items", item).get("line", "") == "":
+			missing.append("item " + item)
+	_check("every tile, crate and item has a tooltip entry", missing.is_empty(), "missing %s" % str(missing))
+	zc.cur = "r0"
+	zc.pos = Vector2i(2, 4)
+	zc.pos = Vector2i(6, 1)  # r0 (7, 1) is a wall; (0, 4) is the open west gap, so it is not used
+	zc.facing = "E"
+	zc._inspect()
+	_check("inspect names the wall the player faces", zc.message.begins_with("Wall."), "message '%s'" % zc.message)
+	zc.facing = "E"
+	zc.pos = Vector2i(5, 3)
+	zc._inspect()
+	_check("inspect names the crate the player faces", zc.message.begins_with("Crate."), "message '%s'" % zc.message)
+	zc.queue_free()

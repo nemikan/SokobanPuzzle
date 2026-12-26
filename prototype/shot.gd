@@ -2,7 +2,7 @@ extends SceneTree
 ## Renders one room of the prototype in a real window and saves the game viewport to a PNG, then quits.
 ## Captures only the game's own viewport, never the desktop.
 ## Run: Godot --path . -s res://prototype/shot.gd -- <room id> <output.png> [extra flags]
-## Extra flags: "bag" opens the bag board, "bp" opens the backpack (with sample items).
+## Extra flags: "bag" opens the bag board, "bp" opens the backpack (with sample items), "warp:x,y" puts the mouse over a point for tooltips.
 
 const ZONE := preload("res://prototype/zone.gd")
 
@@ -44,6 +44,12 @@ func _process(_delta: float) -> bool:
 			zone.panel_open = true
 			zone.panel_room = zone.cur
 			zone.panel_cursor = 0
+	if frames == 3:
+		# "warp:x,y" moves the mouse over the game window, so hover tooltips show in the capture
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("warp:"):
+				var parts := a.substr(5).split(",")
+				Input.warp_mouse(Vector2(float(parts[0]), float(parts[1])))
 	if frames == 12:
 		var args := OS.get_cmdline_user_args()
 		var out := "user://shot.png"

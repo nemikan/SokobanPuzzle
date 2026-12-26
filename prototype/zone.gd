@@ -209,6 +209,8 @@ var anim_t := 1.0
 var player_from := Vector2i(2, 4)
 var box_anim := {}
 var buffered_dir := ""  # one turn pressed during a step, applied when the step ends
+var hover_cell := Vector2i(-1, -1)  # room cell under the mouse, for the tooltip (-1 when off the room)
+var hover_bp := ""  # item under the mouse in the full backpack
 const ANIM_TIME := 0.12
 
 
@@ -282,6 +284,7 @@ func _setup_actions() -> void:
 		"flip": [KEY_G],
 		"pickup": [KEY_X],
 		"inventory": [KEY_I],
+		"inspect": [KEY_C],
 	}
 	for action in bindings:
 		if not InputMap.has_action(action):
@@ -480,6 +483,9 @@ func _show(text: String) -> void:
 
 func _process(delta: float) -> void:
 	_bp_sync()
+	hover_cell = _room_cell_at(get_viewport().get_mouse_position())
+	if not bp_open:
+		hover_bp = ""
 	_check_gate2()
 	if message_time > 0.0:
 		message_time -= delta
@@ -527,6 +533,8 @@ func _process(delta: float) -> void:
 		_move(dir)
 	if Input.is_action_just_pressed("inventory"):
 		_bp_open()
+	if Input.is_action_just_pressed("inspect"):
+		_inspect()
 	if Input.is_action_just_pressed("undo"):
 		_undo()
 	if Input.is_action_just_pressed("reset"):
@@ -999,6 +1007,8 @@ func _bp_cell_at(mouse: Vector2) -> Vector2i:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and bp_open:
+		hover_bp = _bp_item_at(_bp_cell_at(event.position))
 	if not bp_open or not (event is InputEventMouse):
 		return
 	var cell := _bp_cell_at(event.position)
@@ -1128,6 +1138,7 @@ func _bp_input() -> void:
 const PuzzlePanels := preload("res://prototype/game/puzzle_panels.gd")
 const Backpack := preload("res://prototype/game/backpack.gd")
 const Tools := preload("res://prototype/game/tools.gd")
+const Describe := preload("res://prototype/game/describe.gd")
 const SEQ_COLORS := [Color(0.9, 0.3, 0.3), Color(0.35, 0.55, 1.0), Color(0.35, 0.85, 0.4), Color(0.95, 0.8, 0.3)]
 # Each colour also has a shape (circle, square, triangle, diamond), so the order works without colour.
 const SEQ_NAMES := ["red circle", "blue square", "green triangle", "gold diamond"]
@@ -1606,7 +1617,7 @@ func _draw() -> void:
 			draw_string(font, Vector2(hx, 540), "Crates solved", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C)
 		_panel(Rect2(hx - 16, 600, 400, 92))
 		draw_string(font, Vector2(hx, 628), "Move: arrows / WASD", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-		draw_string(font, Vector2(hx, 650), "I backpack · E use · 1-3 tools", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+		draw_string(font, Vector2(hx, 650), "I backpack · E use · C inspect", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 		draw_string(font, Vector2(hx, 672), "Z undo · R reset room", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 
 	# hint and message sit under the backpack overlay, so they are hidden while it is open
@@ -1615,6 +1626,10 @@ func _draw() -> void:
 		if message_time > 0.0:
 			draw_multiline_string(font, Vector2(48, 676), message, HORIZONTAL_ALIGNMENT_LEFT, 760.0, 18, 2, WARN_C)
 
+	if not (bp_open or bag_open or panel_open or menu_open or won) and hover_cell != Vector2i(-1, -1):
+		var hinfo := _cell_info(hover_cell)
+		if not hinfo.is_empty():
+			_draw_tooltip(hinfo, get_viewport().get_mouse_position() + Vector2(18, 18))
 	if menu_open:
 		_draw_workbench(font)
 	if panel_open:
@@ -1741,9 +1756,15 @@ func _draw_backpack(font: Font) -> void:
 
 	var py := panel.position.y + 60.0 + BP_H * BP_FULL_CELL + 24.0
 	var text_w := panel.size.x - 40.0
-	var focus := bp_sel
+	var focus := drag_item
+	if focus == "":
+		focus = hover_bp
+	if focus == "":
+		focus = bp_sel
 	if focus == "":
 		focus = _bp_item_at(bp_cursor)
+	if hover_bp != "" and drag_item == "":
+		_draw_tooltip(Describe.entry("items", hover_bp), get_viewport().get_mouse_position() + Vector2(18, 18))
 	if focus != "":
 		draw_string(font, Vector2(panel.position.x + 20, py), _fit_text(font, ITEM_NAMES[focus], 18, text_w), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT_C)
 		draw_multiline_string(font, Vector2(panel.position.x + 20, py + 26), ITEM_DESC[focus], HORIZONTAL_ALIGNMENT_LEFT, text_w, 14, 2, MUTED_C)
@@ -1765,3 +1786,61 @@ func _fit_text(font: Font, text: String, size: int, max_w: float) -> String:
 	while out.length() > 1 and font.get_string_size(out + "...", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > max_w:
 		out = out.substr(0, out.length() - 1)
 	return out + "..."
+
+
+# ---------- readability: hover tooltips and the inspect key (text lives in game/descriptions.json) ----------
+
+func _room_cell_at(mouse: Vector2) -> Vector2i:
+	var local := (mouse - ORIGIN) / TILE
+	var c := Vector2i(floori(local.x), floori(local.y))
+	if c.x < 0 or c.y < 0 or c.x >= COLS or c.y >= ROWS:
+		return Vector2i(-1, -1)
+	return c
+
+
+# What a cell holds, as a description entry: a dropped item, a crate, or the tile. {} when there is nothing to say.
+func _cell_info(p: Vector2i) -> Dictionary:
+	if floor_items.get(cur, {}).has(p):
+		return Describe.entry("items", floor_items[cur][p])
+	var r: Dictionary = rooms[cur]
+	if r["boxes"].has(p):
+		return Describe.entry("boxes", "metal" if r["boxes"][p] is String else "crate")
+	var t: String = r["tiles"].get(p, ".")
+	if t == ".":
+		return {}
+	return Describe.entry("tiles", t)
+
+
+# Inspect (C): the cell under you, or else the cell you face.
+func _inspect() -> void:
+	var info := _cell_info(pos)
+	if info.is_empty():
+		info = _cell_info(pos + DIR_VEC[facing])
+	if info.is_empty():
+		_show("Nothing to inspect here.")
+		return
+	var text: String = "%s. %s" % [info.get("name", ""), info.get("line", "")]
+	if info.get("nudge", "") != "":
+		text += " " + info["nudge"]
+	_show(text)
+
+
+func _draw_tooltip(info: Dictionary, at: Vector2) -> void:
+	if info.is_empty():
+		return
+	var font := ThemeDB.fallback_font
+	var w := 300.0
+	var line_s: String = info.get("line", "")
+	var nudge_s: String = info.get("nudge", "")
+	var h_line := font.get_multiline_string_size(line_s, HORIZONTAL_ALIGNMENT_LEFT, w, 14).y
+	var h_nudge := 0.0
+	if nudge_s != "":
+		h_nudge = font.get_multiline_string_size(nudge_s, HORIZONTAL_ALIGNMENT_LEFT, w, 13).y + 8.0
+	var box := Rect2(at, Vector2(w + 20.0, 46.0 + h_line + h_nudge))
+	box.position.x = clampf(box.position.x, 4.0, 1280.0 - box.size.x - 4.0)
+	box.position.y = clampf(box.position.y, 4.0, 720.0 - box.size.y - 4.0)
+	_panel(box)
+	draw_string(font, box.position + Vector2(10, 22), info.get("name", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
+	draw_multiline_string(font, box.position + Vector2(10, 42), line_s, HORIZONTAL_ALIGNMENT_LEFT, w, 14, -1, TEXT_C)
+	if nudge_s != "":
+		draw_multiline_string(font, box.position + Vector2(10, 42 + h_line + 8.0), nudge_s, HORIZONTAL_ALIGNMENT_LEFT, w, 13, -1, MUTED_C)

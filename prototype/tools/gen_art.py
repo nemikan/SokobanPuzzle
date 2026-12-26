@@ -613,6 +613,44 @@ def build_player():
     return sheet
 
 
+def pit_tile():
+    # a hole: dark centre inside a stone rim, drawn over the floor
+    t = floor_tile(0)
+    t.circle(8, 8, 7, STONE_D)
+    t.circle(8, 8, 5, hexc("#0d0b12"))
+    t.circle(7, 6, 1, hexc("#2d2839"))
+    return t
+
+
+def roll_log_tile():
+    # a log that a crate can roll east or west: the log plus two rolling marks above it
+    t = log_tile()
+    t.line(3, 3, 1, 5, STONE_L, 1)
+    t.line(3, 3, 5, 5, STONE_L, 1)
+    t.line(12, 3, 14, 5, STONE_L, 1)
+    t.line(12, 3, 10, 5, STONE_L, 1)
+    return t
+
+
+def laser_tile():
+    # a laser emitter set into a wall side: grey housing with a red lens
+    p = Img(S, S)
+    p.fill(2, 3, 12, 11, STONE_D)
+    p.fill(2, 3, 12, 1, STONE_L)
+    p.fill(5, 6, 6, 6, hexc("#ff4d4d"))
+    p.fill(6, 7, 4, 4, hexc("#ffb3b3"))
+    p.outline(OUTLINE)
+    return floor_with(p)
+
+
+def switch_tile():
+    # a floor switch: a gold ring on the floor, a crate on it turns the lasers off
+    t = floor_tile(1)
+    t.ring(8, 8, 5, hexc("#e0b43a"))
+    t.circle(8, 8, 2, hexc("#fff1a8"))
+    return t
+
+
 TILES = [
     ("floor0", lambda: floor_tile(0)),
     ("floor1", lambda: floor_tile(1)),
@@ -655,6 +693,10 @@ TILES = [
     ("icon_ladder", icon_ladder),
     ("icon_magnet", icon_magnet),
     ("icon_repulsor", icon_repulsor),
+    ("pit", pit_tile),
+    ("roll_log", roll_log_tile),
+    ("laser", laser_tile),
+    ("switch", switch_tile),
 ]
 
 

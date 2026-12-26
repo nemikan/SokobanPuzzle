@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from crate_solver import COLS, ROWS, DIRS, interior, parse, solve  # noqa: E402
+from crate_solver import COLS, ROWS, DIRS, Layout, interior, parse, replay as replay_moves, solve  # noqa: E402
 from gen_crate_rooms import reachable  # noqa: E402
 from gen_maze_rooms import build as build_maze, ARRIVE  # noqa: E402
 
@@ -38,13 +38,16 @@ def read_candidate(filename, index):
 
 
 # Crate rooms: layouts picked from gen_crate_rooms.py output (seed 7 and seed 11).
+# r0 is a mechanic room (pit, laser and switch) picked from `gen_crate_rooms.py mech` output.
+MECH_CANDIDATES = "candidates_r0_mech.txt"
 CRATE_ROOMS = {
     "r0": {
         "name": "Crate Hall",
         "spawn": (2, 4),
-        "hint": "Three crates, three plates. Push every crate onto a plate to open the gate to the east.",
+        "hint": "A pit, a laser and a switch. Push a crate into the pit to fill it. A crate on the switch turns the laser off. Push every crate onto a plate to open the gate to the east.",
         "chests": ["C"],
-        "rows": read_candidate("candidates_r0_r1.txt", 0),
+        "rows": None,  # picked by pick_mech_room from candidates_r0_mech.txt
+        "mech": True,
     },
     "r1": {
         "name": "Storeroom",
@@ -73,7 +76,7 @@ MAZE_ROOMS = {
            "hint": "A maze. Solve the crate for a Pyre Crystal. Vines cover the east exit: face them and press 3, or 2 if the Hand Saw is fire-augmented."},
     "r6": {"name": "South Creek", "spawn": (7, 1), "gaps": "NSW", "special": [], "chests": ["C"], "ice": 2,
            "hint": "A maze. Solve the crate for a Pyre Crystal. A fallen log blocks the south exit: face it and press 2 for the Hand Saw."},
-    "r7": {"name": "Gatehouse", "spawn": (7, 3), "gaps": "SWNE", "special": ["B"], "chests": ["C"],
+    "r7": {"name": "Gatehouse", "spawn": (7, 3), "gaps": "SWNE", "special": ["B"], "chests": ["C"], "min_steps": 15,
            "hint": "All three routes meet here. Solve the crate to unlock the bag board (B). Fit your crafted tool into its slot to open the door east."},
 }
 
@@ -151,8 +154,13 @@ def place_objects(rows, spawn, chars, gaps_cells, rng, must_keep_solution=False,
             ch = chars[0]
             rows[y][x] = ch
             flat = ["".join(r) for r in rows]
-            walls, plates, _ = parse({"rows": flat, "spawn": spawn})
-            blocked = walls | plates  # a plate with a crate on it blocks the way once solved
+            lay = Layout({"rows": flat, "spawn": spawn})
+            # a pit or log can be cleared by a crate, so with a solvable room it is checked after solving
+            # (check_crate_room); a plate with a crate on it blocks the way once solved
+            if must_keep_solution:
+                blocked = lay.solid | lay.plates
+            else:
+                blocked = lay.solid | lay.pits | lay.logs | lay.plates
             if not reachable(blocked, spawn, gaps_cells):
                 rows[y][x] = "."
                 continue
@@ -176,12 +184,17 @@ def check_crate_room(rid, room, rows, chests):
     result = solve({"spawn": room["spawn"], "rows": rows})
     if result["steps"] is None:
         raise RuntimeError(f"{rid} is not solvable")
-    walls, plates, _ = parse({"rows": rows, "spawn": room["spawn"]})
-    # after solving, the arrivals of the room's links must stay reachable
+    # after solving, the arrivals of the room's links must stay reachable: solid cells, pits and logs
+    # still in place, and the crates left on the board all block the player
+    lay = Layout({"spawn": room["spawn"], "rows": rows})
+    final, _ = replay_moves(lay, result["path"])
+    chest_cells = {(x, y) for y, r in enumerate(rows) for x, ch in enumerate(r) if ch in "crf"}
+    blocked = lay.solid | set(final[3]) | set(final[2]) | set(final[1]) | chest_cells
     gaps = room.get("gaps_cells", [])
-    chest_cells = {(x, y) for y, r in enumerate(rows) for x, ch in enumerate(r) if ch in "chrf"}
-    if gaps and not reachable(walls | plates | chest_cells, room["spawn"], gaps):
+    if gaps and not reachable(blocked, room["spawn"], gaps):
         raise RuntimeError(f"{rid}: exits blocked after solving")
+    if chests and not neighbours_reachable(rows, room["spawn"], "C", blocked):
+        raise RuntimeError(f"{rid}: chest cannot be reached after solving")
     return result
 
 
@@ -335,19 +348,44 @@ def make_panel(rid):
     return panel
 
 
+def pick_mech_room(rid, room, gap_cells, chests):
+    """Try each stored mechanic layout in turn. Keep the first one whose chest placement still solves
+    the room with the pit filled and the laser passed while a crate holds the switch."""
+    for index in range(10):
+        try:
+            cand = read_candidate(MECH_CANDIDATES, index)
+        except IndexError:
+            break
+        try:
+            rows = place_objects(cand, room["spawn"], chests, gap_cells, random.Random(f"{rid}-{index}"),
+                                 must_keep_solution=True)
+            result = check_crate_room(rid, room, rows, chests)
+        except RuntimeError:
+            continue
+        ev = result["events"]
+        if ev["fill"] and ev["beam_pass"]:
+            print(f"{rid}: mechanic layout {index} from {MECH_CANDIDATES}")
+            return rows, result
+    raise RuntimeError(f"{rid}: no stored mechanic layout keeps its mechanics after placing the chest")
+
+
 def main():
-    rng = random.Random(42)
     out = {}
     for rid, room in CRATE_ROOMS.items():
-        rows = room["rows"]
-        assert len(rows) == ROWS and all(len(r) == COLS for r in rows), rid
         gaps = {"r0": "E", "r1": "WS", "r2": "NES"}[rid]
         gap_cells = arrive_cells(gaps)
         room["gaps_cells"] = gap_cells
         chests = room.get("chests", [])
-        if chests:
-            rows = place_objects(rows, room["spawn"], chests, gap_cells, rng, must_keep_solution=True)
-        result = check_crate_room(rid, room, rows, chests)
+        # each room has its own random stream, so changing one room does not reshuffle the others
+        rng = random.Random(f"crate-{rid}")
+        if room.get("mech"):
+            rows, result = pick_mech_room(rid, room, gap_cells, chests)
+        else:
+            rows = room["rows"]
+            assert len(rows) == ROWS and all(len(r) == COLS for r in rows), rid
+            if chests:
+                rows = place_objects(rows, room["spawn"], chests, gap_cells, rng, must_keep_solution=True)
+            result = check_crate_room(rid, room, rows, chests)
         out[rid] = {
             "name": room["name"],
             "spawn": list(room["spawn"]),
@@ -360,9 +398,11 @@ def main():
         print(f"{rid}: solvable, shortest {result['steps']} moves, {result['pushes']} pushes, solution {result['path']}")
     for rid, spec in MAZE_ROOMS.items():
         mrng = random.Random(MAZE_SEEDS[rid])
+        rng = random.Random(f"maze-{rid}")
         rows = build_maze(mrng, list(spec["gaps"]))
         gap_cells = arrive_cells(spec["gaps"])
-        rows, solution, steps = place_crate_puzzle(rows, spec["spawn"], gap_cells, rng, min_steps=6,
+        rows, solution, steps = place_crate_puzzle(rows, spec["spawn"], gap_cells, rng,
+                                                   min_steps=spec.get("min_steps", 6),
                                                    ice_count=spec.get("ice", 0))
         if rows[spec["spawn"][1]][spec["spawn"][0]] != ".":
             raise RuntimeError(f"{rid}: spawn {spec['spawn']} is not open floor")
@@ -370,7 +410,7 @@ def main():
         if objects:
             rows = place_objects(rows, spec["spawn"], objects, gap_cells, rng, must_keep_solution=True)
         walls, plates, _ = parse({"rows": rows, "spawn": spec["spawn"]})
-        chest_cells = {(x, y) for y, r in enumerate(rows) for x, ch in enumerate(r) if ch in "cdefhrB"}
+        chest_cells = {(x, y) for y, r in enumerate(rows) for x, ch in enumerate(r) if ch in "cdefrB"}
         if not reachable(walls | plates | chest_cells, spec["spawn"], gap_cells):
             raise RuntimeError(f"{rid}: exits not reachable after solving")
         result = solve({"spawn": spec["spawn"], "rows": rows})

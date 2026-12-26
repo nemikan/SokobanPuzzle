@@ -1,120 +1,309 @@
-"""Checks every crate puzzle room in prototype/zone.gd.
+"""Solves the crate puzzle of every room in prototype/rooms.json.
 
-For each room that has crates and plates, searches all push sequences from the room's
-spawn point and reports:
+For each room that has plates, searches all push sequences from the room's spawn point and reports:
   - whether the room can be solved at all,
   - the length of the shortest solution (moves, counting pushes as moves),
-  - how many pushes that solution needs,
-  - how many distinct states were explored.
+  - how many pushes that solution needs, and which mechanics it used,
+  - how many states were expanded by the search.
+
+Tile rules (zone.gd implements the same rules in _move, _floor and _beam_cells):
+  '#' wall, 'b' crate, 'p' plate, 'i' ice (a pushed crate keeps sliding until blocked),
+  'h' pit: a crate pushed onto it fills it (the pit becomes floor, the crate is gone); nobody walks in,
+  'L' rolling log: a crate pushing it east or west rolls it one tile; pushed north or south it stands
+      still and the crate is blocked,
+  'z' laser on a wall side: it fires away from its single wall side. A crate may not enter a beam cell
+      while the laser is on. The laser is on unless a crate sits on a switch,
+  's' switch: a crate on it turns every laser off,
+  any other letter is a solid object (chests, bench, gates, blockers).
 
 Run from the project root:  python prototype/tools/crate_solver.py
 """
-import re
+import heapq
+import json
 import sys
-from collections import deque
+from collections import Counter
 from pathlib import Path
 
-ZONE = Path(__file__).resolve().parents[1] / "zone.gd"
+ROOMS_FILE = Path(__file__).resolve().parents[1] / "rooms.json"
 COLS, ROWS = 16, 9
 DIRS = {"N": (0, -1), "S": (0, 1), "W": (-1, 0), "E": (1, 0)}
-SOLID = set("#WBCcdefhrkxgolv")  # walls, bench, bag board, chests, gates and blockers stay closed while solving
-
-
-def load_rooms(text):
-    rooms = {}
-    # each room: "rN": { ... "spawn": Vector2i(x, y), ... "rows": [ "...", ... ], }
-    for m in re.finditer(r'"(r\d)": \{(.*?)\n\t\},', text, re.S):
-        rid, body = m.group(1), m.group(2)
-        spawn = re.search(r'"spawn": Vector2i\((\d+), (\d+)\)', body)
-        rows = re.findall(r'^\t\t\t"([^"]*)",$', body, re.M)
-        rooms[rid] = {"spawn": (int(spawn.group(1)), int(spawn.group(2))), "rows": rows}
-    return rooms
-
-
-def parse(room):
-    walls, plates, boxes = set(), set(), set()
-    for y, row in enumerate(room["rows"]):
-        for x, ch in enumerate(row):
-            p = (x, y)
-            if ch == "#" or ch in SOLID:
-                walls.add(p)
-            if ch == "p":
-                plates.add(p)
-            if ch == "b":
-                boxes.add(p)
-    return walls, plates, boxes
+OPEN = set(".pibs@")  # static tiles a crate or the player can stand on ('b' and '@' are placeholders)
 
 
 def interior(p):
     return 1 <= p[0] <= COLS - 2 and 1 <= p[1] <= ROWS - 2
 
 
-LETTER = {(0, -1): "N", (0, 1): "S", (-1, 0): "W", (1, 0): "E"}
+def add(p, d):
+    return (p[0] + d[0], p[1] + d[1])
 
 
-def ice_cells(room):
-    return {(x, y) for y, row in enumerate(room["rows"]) for x, ch in enumerate(row) if ch == "i"}
+def bit(p):
+    return 1 << (p[1] * COLS + p[0])
 
 
-def slide_end(beyond, step, walls, boxes, ice):
-    """Where a crate that was pushed onto `beyond` finally stops. Only ice makes it keep moving."""
+def mask_of(cells):
+    m = 0
+    for c in cells:
+        m |= bit(c)
+    return m
+
+
+def cells_of(mask):
+    out = set()
+    i = 0
+    while mask >> i:
+        if (mask >> i) & 1:
+            out.add((i % COLS, i // COLS))
+        i += 1
+    return frozenset(out)
+
+
+OFF = {letter: d[1] * COLS + d[0] for letter, d in DIRS.items()}  # cell index step for each move
+
+
+class Layout:
+    """The static parts of a room (as cell sets and as bitmasks), plus the start positions of the moving parts."""
+
+    def __init__(self, room):
+        self.spawn = tuple(room["spawn"])
+        self.walls = set()     # '#' cells only, used for the laser's wall side
+        self.solid = set()     # everything the player and crates cannot enter (static)
+        self.boxes = set()
+        self.plates = set()
+        self.switches = set()
+        self.ice = set()
+        self.pits = set()
+        self.logs = set()
+        self.emitters = []
+        for y, row in enumerate(room["rows"]):
+            for x, ch in enumerate(row):
+                p = (x, y)
+                if ch == "#":
+                    self.walls.add(p)
+                if ch == "b":
+                    self.boxes.add(p)
+                elif ch == "p":
+                    self.plates.add(p)
+                elif ch == "s":
+                    self.switches.add(p)
+                elif ch == "i":
+                    self.ice.add(p)
+                elif ch == "h":
+                    self.pits.add(p)
+                elif ch == "L":
+                    self.logs.add(p)
+                elif ch == "z":
+                    self.emitters.append(p)
+                    self.solid.add(p)
+                elif ch in OPEN:
+                    pass
+                else:
+                    self.solid.add(p)
+        self.beam = set()
+        for e in self.emitters:
+            d = beam_dir(e, self.walls)
+            c = add(e, d)
+            while interior(c) and c not in self.solid:
+                self.beam.add(c)
+                c = add(c, d)
+        # bitmasks for the search
+        self.m_interior = mask_of(c for c in ((x, y) for y in range(ROWS) for x in range(COLS)) if interior(c))
+        self.m_solid = mask_of(self.solid)
+        self.m_plates = mask_of(self.plates)
+        self.m_switches = mask_of(self.switches)
+        self.m_ice = mask_of(self.ice)
+        self.m_beam = mask_of(self.beam)
+        self.h_cache = {}
+        self.plate_idx = sorted(p[1] * COLS + p[0] for p in self.plates)
+
+
+def beam_dir(e, walls):
+    """A laser fires away from its one wall side. An edge of the room counts as a wall side."""
+    sides = [name for name, d in DIRS.items() if not interior(add(e, d)) or add(e, d) in walls]
+    if len(sides) != 1:
+        raise ValueError(f"laser at {e} needs exactly one wall side, has {sides}")
+    d = DIRS[sides[0]]
+    return (-d[0], -d[1])
+
+
+def start_state(lay):
+    """(player index, crate mask, log mask, pit mask). Masks use bit(cell)."""
+    return (lay.spawn[1] * COLS + lay.spawn[0], mask_of(lay.boxes), mask_of(lay.logs), mask_of(lay.pits))
+
+
+def step(lay, state, letter):
+    """Apply one move. Returns (new_state, events) or None when the move is blocked.
+    Events: 'push' for any push, 'fill' for a crate filling a pit, 'roll' for a rolled log,
+    'beam_pass' for a crate entering a beam cell while a crate holds a switch (the laser is off)."""
+    player, boxes, logs, pits = state
+    off = OFF[letter]
+    dx = DIRS[letter][0]
+    n = player + off
+    nb = 1 << n
+    if not (lay.m_interior & nb) or (lay.m_solid & nb) or (pits & nb) or (logs & nb):
+        return None
+    if not (boxes & nb):
+        return (n, boxes, logs, pits), ()
+    beyond = n + off
+    bb = 1 << beyond
+    if not (lay.m_interior & bb) or (lay.m_solid & bb) or (boxes & bb):
+        return None
+    lit = not (lay.m_switches & boxes)
+    in_beam = bool(lay.m_beam & bb)
+    if lit and in_beam:
+        return None
+    events = ["push"]
+    if not lit and in_beam:
+        events.append("beam_pass")
+    boxes_after = boxes & ~nb
+    if pits & bb:
+        return (n, boxes_after, logs, pits & ~bb), tuple(events + ["fill"])
+    if logs & bb:
+        if dx == 0:
+            return None  # a log pushed across its length stands still
+        far = beyond + off
+        fb = 1 << far
+        if (not (lay.m_interior & fb) or (lay.m_solid & fb) or (pits & fb) or (logs & fb) or (boxes & fb)
+                or (lay.m_plates & fb) or (lay.m_ice & fb) or (lay.m_switches & fb)):
+            return None
+        logs = (logs & ~bb) | fb
+        events.append("roll")
+        landing = beyond
+    else:
+        landing = slide_end(lay, beyond, off, boxes_after, logs, pits)
+    return (n, boxes_after | (1 << landing), logs, pits), tuple(events)
+
+
+def slide_end(lay, beyond, off, boxes, logs, pits):
+    """Where a crate that was pushed onto index `beyond` finally stops. Only ice makes it keep moving."""
     dest = beyond
-    while dest in ice:
-        nxt = (dest[0] + step[0], dest[1] + step[1])
-        if nxt in walls or nxt in boxes or not interior(nxt):
+    while (lay.m_ice >> dest) & 1:
+        nxt = dest + off
+        nb = 1 << nxt
+        if not (lay.m_interior & nb) or (lay.m_solid & nb) or (pits & nb) or (logs & nb) or (boxes & nb):
             break
         dest = nxt
     return dest
 
 
-def solve(room):
-    walls, plates, boxes0 = parse(room)
-    ice = ice_cells(room)
-    start_player = room["spawn"]
-    if not plates:
+def solved(lay, state):
+    return (lay.m_plates & state[1]) == lay.m_plates
+
+
+def state_cells(state):
+    """(player, crates, logs, pits) as cell coordinates, for callers outside the search."""
+    player, boxes, logs, pits = state
+    return ((player % COLS, player // COLS), cells_of(boxes), cells_of(logs), cells_of(pits))
+
+
+def replay(lay, path):
+    """Play a move string from the spawn. Returns (final state in cells, Counter of events)."""
+    state = start_state(lay)
+    events = Counter()
+    for letter in path:
+        res = step(lay, state, letter)
+        assert res is not None, f"move {letter} is blocked"
+        state, ev = res
+        events.update(ev)
+    return state_cells(state), events
+
+
+def heuristic(lay, boxes):
+    if boxes in lay.h_cache:
+        return lay.h_cache[boxes]
+    h = _heuristic(lay, boxes)
+    lay.h_cache[boxes] = h
+    return h
+
+
+def _heuristic(lay, boxes):
+    """Lower bound on the moves still needed: every uncovered plate needs a crate that walks to it,
+    and each push moves a crate one cell. Ice can slide a crate several cells in one move, so the
+    bound is switched off on rooms with ice."""
+    if lay.ice:
+        return 0
+    crates = []
+    m = boxes
+    while m:
+        low = m & -m
+        crates.append(low.bit_length() - 1)
+        m ^= low
+    total = 0
+    for pi in lay.plate_idx:
+        if (boxes >> pi) & 1:
+            continue
+        px, py = pi % COLS, pi // COLS
+        total += min(abs(c % COLS - px) + abs(c // COLS - py) for c in crates)
+    return total
+
+
+def solve(room, max_expanded=None):
+    """A* over the push states. The heuristic never overestimates, so the first solved state is a shortest one.
+    With max_expanded, the search gives up after that many expansions and reports steps None with limit True."""
+    lay = Layout(room)
+    if not lay.plates:
         return None
-    start = (start_player, frozenset(boxes0))
-    q = deque([(start, 0, 0)])
-    seen = {start: 0}
+    start = start_state(lay)
+    best = {start: 0}
     parent = {start: None}
-    while q:
-        state, steps, pushes = q.popleft()
-        player, boxes = state
-        if plates <= boxes:
+    heap = [(heuristic(lay, start[1]), 0, start)]
+    expanded = 0
+    while heap:
+        _, g, state = heapq.heappop(heap)
+        if g > best[state]:
+            continue
+        if solved(lay, state):
             moves = []
             cur = state
             while parent[cur] is not None:
                 prev, letter = parent[cur]
                 moves.append(letter)
                 cur = prev
-            return {"steps": steps, "pushes": pushes, "explored": len(seen), "path": "".join(reversed(moves))}
-        for (dx, dy), letter in LETTER.items():
-            nxt = (player[0] + dx, player[1] + dy)
-            if nxt in walls or not interior(nxt):
+            path = "".join(reversed(moves))
+            final, events = replay(lay, path)
+            return {
+                "steps": len(path),
+                "pushes": events["push"],
+                "explored": expanded,
+                "path": path,
+                "events": events,
+                "final": final,
+            }
+        expanded += 1
+        if max_expanded is not None and expanded > max_expanded:
+            break
+        for letter in DIRS:
+            res = step(lay, state, letter)
+            if res is None:
                 continue
-            if nxt in boxes:
-                beyond = (nxt[0] + dx, nxt[1] + dy)
-                if beyond in walls or beyond in boxes or not interior(beyond):
-                    continue
-                landing = slide_end(beyond, (dx, dy), walls, boxes - {nxt}, ice)
-                nb = frozenset((boxes - {nxt}) | {landing})
-                new_state = (nxt, nb)
-                np = pushes + 1
-            else:
-                new_state = (nxt, boxes)
-                np = pushes
-            if new_state not in seen:
-                seen[new_state] = steps + 1
-                parent[new_state] = (state, letter)
-                q.append((new_state, steps + 1, np))
-    return {"steps": None, "pushes": None, "explored": len(seen), "path": None}
+            new, _ = res
+            ng = g + 1
+            if new not in best or ng < best[new]:
+                best[new] = ng
+                parent[new] = (state, letter)
+                heapq.heappush(heap, (ng + heuristic(lay, new[1]), ng, new))
+    return {"steps": None, "pushes": None, "explored": expanded, "path": None, "events": Counter(), "final": None,
+            "limit": bool(heap)}
+
+
+def parse(room):
+    """(cells the player cannot enter before solving, plates, crate cells)."""
+    lay = Layout(room)
+    return lay.solid | lay.pits | lay.logs, lay.plates, lay.boxes
+
+
+def describe(events):
+    names = ["push", "fill", "roll", "beam_pass"]
+    return ", ".join(f"{n} {events.get(n, 0)}" for n in names)
 
 
 def main():
-    rooms = load_rooms(ZONE.read_text(encoding="utf-8"))
+    data = json.loads(ROOMS_FILE.read_text(encoding="utf-8"))
     failed = False
-    for rid in sorted(rooms):
-        result = solve(rooms[rid])
+    for rid in sorted(data):
+        room = data[rid]
+        result = solve({"spawn": room["spawn"], "rows": room["rows"]})
         if result is None:
             print(f"{rid}: no crate puzzle")
             continue
@@ -122,7 +311,8 @@ def main():
             failed = True
             print(f"{rid}: UNSOLVABLE (explored {result['explored']} states)")
         else:
-            print(f"{rid}: solvable, shortest {result['steps']} moves, {result['pushes']} pushes, explored {result['explored']} states")
+            print(f"{rid}: solvable, shortest {result['steps']} moves, {result['pushes']} pushes, "
+                  f"explored {result['explored']} states, events: {describe(result['events'])}")
     return 1 if failed else 0
 
 

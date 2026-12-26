@@ -25,7 +25,7 @@ const GAP := {"N": Vector2i(7, 0), "S": Vector2i(7, 8), "W": Vector2i(0, 4), "E"
 const ARRIVE := {"N": Vector2i(7, 1), "S": Vector2i(7, 7), "W": Vector2i(1, 4), "E": Vector2i(14, 4)}
 # Second door (layer 5b): a sealed cell in the Gatehouse, opened by the bag arrangement (see _gate2_pattern).
 # It is set in code, not in rooms.json, so the generated layout stays as build_rooms.py writes it.
-const DOOR2_CELL := {"r7": Vector2i(13, 6)}
+const DOOR2_CELL := {"r7": Vector2i(9, 3)}
 
 # Each link: room A, A's side, room B, B's side, and the blocker on A's side of the gap.
 # "g" gate (opens when the room's crates are solved), "o" boulder (Heavy Hammer),
@@ -334,7 +334,36 @@ func _is_interior(p: Vector2i) -> bool:
 
 func _floor(r: Dictionary, p: Vector2i) -> bool:
 	var t: String = r["tiles"].get(p, "#")
-	return t == "." or t == "p" or t == "i"
+	return t == "." or t == "p" or t == "i" or t == "s"
+
+
+func _beam_lit(r: Dictionary) -> bool:
+	# lasers are switched off while a crate sits on a switch
+	for p in r["boxes"]:
+		if r["tiles"].get(p, "#") == "s":
+			return false
+	return true
+
+
+func _beam_cells(r: Dictionary) -> Dictionary:
+	# a laser 'z' sits on one wall side and fires away from it until a solid tile stops the beam
+	var cells := {}
+	for e in r["tiles"]:
+		if r["tiles"][e] != "z":
+			continue
+		var sides := []
+		for d in DIR_VEC:
+			var n: Vector2i = e + DIR_VEC[d]
+			if not _is_interior(n) or r["tiles"].get(n, "#") == "#":
+				sides.append(d)
+		if sides.size() != 1:
+			continue
+		var step: Vector2i = -DIR_VEC[sides[0]]
+		var c: Vector2i = e + step
+		while _is_interior(c) and (_floor(r, c) or r["tiles"].get(c, "#") == "h" or r["tiles"].get(c, "#") == "L"):
+			cells[c] = true
+			c += step
+	return cells
 
 
 func _slide_end(r: Dictionary, start: Vector2i, step: Vector2i) -> Vector2i:
@@ -454,17 +483,43 @@ func _move(d: String) -> void:
 		_show("A sealed door. Bind a Wooden Shaft and a Coiled Rope together in the bag to open it.")
 		return
 	if r["boxes"].has(target):
-		var beyond: Vector2i = target + DIR_VEC[d]
-		if _is_interior(beyond) and _floor(r, beyond) and not r["boxes"].has(beyond) and not _has_floor_item(cur, beyond):
+		var step: Vector2i = DIR_VEC[d]
+		var beyond: Vector2i = target + step
+		if not _is_interior(beyond) or r["boxes"].has(beyond) or _has_floor_item(cur, beyond):
+			return
+		# a crate may not enter a laser beam while the lasers are on
+		if _beam_lit(r) and _beam_cells(r).has(beyond):
+			_show("A laser beam stops the crate.")
+			return
+		var there: String = r["tiles"].get(beyond, "#")
+		var sink := there == "h"
+		if sink:
+			# a crate pushed onto a pit fills it: the pit becomes floor and the crate is gone
 			_snapshot()
-			var landing := _slide_end(r, beyond, DIR_VEC[d])
-			r["boxes"].erase(target)
+			r["tiles"][beyond] = "."
+		elif there == "L":
+			# a log rolls along its length (east or west) and stands still when pushed across
+			var far: Vector2i = beyond + step
+			if step.x == 0 or not _is_interior(far) or r["tiles"].get(far, "#") != "." or r["boxes"].has(far):
+				return
+			_snapshot()
+			r["tiles"][beyond] = "."
+			r["tiles"][far] = "L"
+		elif _floor(r, beyond):
+			_snapshot()
+		else:
+			return
+		var landing := beyond if sink else _slide_end(r, beyond, step)
+		r["boxes"].erase(target)
+		if not sink:
 			r["boxes"][landing] = true
-			_start_anim(pos)
-			box_anim = {"from": target, "to": landing}
-			pos = target
-			if _solved(cur):
-				_show("Crates solved.")
+		_start_anim(pos)
+		box_anim = {"from": target, "to": landing}
+		pos = target
+		if sink:
+			_show("The crate fills the pit.")
+		if _solved(cur):
+			_show("Crates solved.")
 		return
 	if _floor(r, target):
 		_snapshot()
@@ -1177,6 +1232,14 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 			_spr("exit", rect, tint)
 		"i":
 			_spr("ice", rect, tint)
+		"h":
+			_spr("pit", rect, tint)
+		"L":
+			_spr("roll_log", rect, tint)
+		"z":
+			_spr("laser", rect, tint)
+		"s":
+			_spr("switch", rect, tint)
 		"C":
 			_spr(floor_name, rect, tint)
 			var opened: bool = collected.has(cur + ":chest")
@@ -1189,6 +1252,9 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 			var deco := _decor_name(p, cur)
 			if deco != "":
 				_spr(deco, rect, tint)
+	# a lit laser beam tints the cells it covers, so the crate rule is visible on the board
+	if t != "#" and _beam_lit(rooms[cur]) and _beam_cells(rooms[cur]).has(p):
+		draw_rect(rect, Color(1.0, 0.2, 0.2, 0.22))
 	# shadow along the top of a floor cell that sits under a wall
 	if tiles.get(p + Vector2i(0, -1), ".") == "#" and t != "#":
 		draw_rect(Rect2(rect.position, Vector2(TILE, 10)), Color(0, 0, 0, 0.26))

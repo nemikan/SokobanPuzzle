@@ -17,7 +17,7 @@ const BAG_H := 3
 const BP_W := 10
 const BP_H := 10
 const BP_SIDE_CELL := 22.0  # square size in the always-on side panel
-const BP_FULL_CELL := 34.0  # square size in the full backpack view (I)
+const BP_FULL_CELL := 54.0  # square size in the full backpack view (I): 10 cells fill the height
 
 const DIR_VEC := {"N": Vector2i(0, -1), "S": Vector2i(0, 1), "W": Vector2i(-1, 0), "E": Vector2i(1, 0)}
 const DIR_ACTION := {"N": "move_up", "S": "move_down", "W": "move_left", "E": "move_right"}
@@ -1080,7 +1080,7 @@ func _bp_item_at(c: Vector2i) -> String:
 
 # Full backpack grid: its top-left corner on screen (matches _draw_backpack).
 func _bp_grid_origin() -> Vector2:
-	return ORIGIN + Vector2(120, 40) + Vector2(40, 60)
+	return BackpackScreen.GRID_ORIGIN
 
 
 func _bp_cell_at(mouse: Vector2) -> Vector2i:
@@ -1221,6 +1221,7 @@ const PuzzlePanels := preload("res://prototype/game/puzzle_panels.gd")
 const Backpack := preload("res://prototype/game/backpack.gd")
 const Tools := preload("res://prototype/game/tools.gd")
 const Describe := preload("res://prototype/game/describe.gd")
+const BackpackScreen := preload("res://prototype/game/backpack_screen.gd")
 const PlayHud := preload("res://prototype/game/play_hud.gd")
 const SEQ_COLORS := [Color(0.9, 0.3, 0.3), Color(0.35, 0.55, 1.0), Color(0.35, 0.85, 0.4), Color(0.95, 0.8, 0.3)]
 # Each colour also has a shape (circle, square, triangle, diamond), so the order works without colour.
@@ -1827,37 +1828,7 @@ func _draw_bag(font: Font) -> void:
 
 
 func _draw_backpack(font: Font) -> void:
-	var panel := Rect2(ORIGIN + Vector2(120, 40), Vector2(528, 580))
-	_panel(panel)
-	draw_string(font, panel.position + Vector2(20, 34), "Backpack", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
-	var bo := panel.position + Vector2(40, 60)
-	_draw_bp_grid(bo, BP_FULL_CELL)
-	_draw_bp_items(bo, BP_FULL_CELL, font, true)
-	_draw_bp_drag(bo, BP_FULL_CELL)
-	draw_rect(Rect2(bo + Vector2(bp_cursor) * BP_FULL_CELL, Vector2(BP_FULL_CELL, BP_FULL_CELL)), Color.WHITE, false, 2.0)
-
-	var py := panel.position.y + 60.0 + BP_H * BP_FULL_CELL + 24.0
-	var text_w := panel.size.x - 40.0
-	var focus := drag_item
-	if focus == "":
-		focus = hover_bp
-	if focus == "":
-		focus = bp_sel
-	if focus == "":
-		focus = _bp_item_at(bp_cursor)
-	if hover_bp != "" and drag_item == "":
-		_draw_tooltip(Describe.entry("items", hover_bp), get_viewport().get_mouse_position() + Vector2(18, 18))
-	if focus != "":
-		draw_string(font, Vector2(panel.position.x + 20, py), _fit_text(font, ITEM_NAMES[focus], 18, text_w), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT_C)
-		draw_multiline_string(font, Vector2(panel.position.x + 20, py + 26), ITEM_DESC[focus], HORIZONTAL_ALIGNMENT_LEFT, text_w, 14, 2, MUTED_C)
-	else:
-		draw_string(font, Vector2(panel.position.x + 20, py), "Empty cell", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED_C)
-	draw_string(font, Vector2(panel.position.x + 20, py + 70), "Items held: %d" % bp_layout.size(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-	var preview := _craft_preview()
-	if preview != "":
-		draw_string(font, Vector2(panel.position.x + 20, py + 92), preview, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOOD_C)
-	draw_string(font, Vector2(panel.position.x + 20, panel.end.y - 38), "Arrows move · E pick up / put down · F rotate · G flip", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
-	draw_string(font, Vector2(panel.position.x + 20, panel.end.y - 20), "X drops on the floor in front of you · I or Esc closes", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
+	BackpackScreen.draw(self, font)
 
 
 # Shortens text with an ellipsis so it never runs past its column (long item names used to overlap).

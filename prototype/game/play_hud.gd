@@ -9,7 +9,7 @@ const Describe := preload("res://prototype/game/describe.gd")
 
 const COL_X := 1024.0
 const BAR_Y := 576.0
-const CELL := 22.0
+const CELL := 24.0  # 10 cells = 240 px, the column's width less 8 px either side
 const SLOT := 56.0
 const SLOT_STEP := 64.0
 const BAR_SLOT_AREA := 508.0  # the slots are centred in the left part of the bar, left of the dialogue box
@@ -18,7 +18,7 @@ const FRAME := 12.0  # on-screen width of a frame's corner: 3 texels at 4x
 const COL_BG := Color(0.12, 0.10, 0.18)
 const BAR_BG := Color(0.11, 0.09, 0.16)
 const TEXT := Color(0.94, 0.92, 0.88)
-const MUTED := Color(0.60, 0.56, 0.68)
+const MUTED := Color(0.78, 0.75, 0.86)  # light enough to read on the dark panels
 const GOLD := Color(0.93, 0.77, 0.38)
 const WARN := Color(1.0, 0.86, 0.45)
 const CHIP_BG := Color(0.16, 0.14, 0.22)
@@ -49,7 +49,8 @@ static func banner(z, font: Font, room_name: String) -> void:
 	if z.banner_time <= 0.0:
 		return
 	var a := clampf(z.banner_time, 0.0, 1.0)
-	var r := Rect2(16, 16, 372, 56)
+	var text_w: float = z._ui_font.get_string_size(room_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var r := Rect2(16, 16, text_w + 44.0, 56)
 	frame(z, r, z.ui_stone, Color(1, 1, 1, a))
 	z.draw_string(font, r.position + Vector2(22, 38), room_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(GOLD.r, GOLD.g, GOLD.b, a))
 
@@ -61,22 +62,22 @@ static func draw(z, font: Font) -> void:
 
 static func _column(z, font: Font) -> void:
 	z.draw_rect(Rect2(COL_X, 0, 256, 720), COL_BG)
-	var gx := COL_X + 18.0
+	var gx := COL_X + 8.0
 	z.draw_string(font, Vector2(gx, 36), "BACKPACK", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT)
 	z._draw_bp_grid(Vector2(gx, 52), CELL)
 	z._draw_bp_items(Vector2(gx, 52), CELL, font, false)
 	# the item card fills the rest of the column: the picture, its name and one line
-	var y := 52.0 + 10.0 * CELL + 18.0
-	var card := Rect2(COL_X + 12, y, 232, 704 - y)
+	var y := 52.0 + 10.0 * CELL + 14.0
+	var card := Rect2(COL_X + 12, y, 232, 300)
 	frame(z, card, z.ui_stone)
 	var focus := _focus(z)
 	if focus == "":
 		z.draw_multiline_string(font, card.position + Vector2(20, 40), "Nothing in the bag yet.", HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 40, 16, 2, MUTED)
 		return
 	var d: Dictionary = Describe.entry("items", focus)
-	z.draw_texture_rect(z.item_tex.get(focus, z.placeholder_tex), Rect2(card.position + Vector2((card.size.x - 128) * 0.5, 24), Vector2(128, 128)), false)
-	z.draw_multiline_string(font, card.position + Vector2(20, 180), d.get("name", focus), HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 40, 16, 2, TEXT)
-	z.draw_multiline_string(font, card.position + Vector2(20, 230), d.get("line", ""), HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 40, 16, 6, MUTED)
+	z.draw_texture_rect(z.item_tex.get(focus, z.placeholder_tex), Rect2(card.position + Vector2((card.size.x - 112) * 0.5, 16), Vector2(112, 112)), false)
+	z.draw_multiline_string(font, card.position + Vector2(20, 156), d.get("name", focus), HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 40, 16, 2, TEXT)
+	z.draw_multiline_string(font, card.position + Vector2(20, 200), d.get("line", ""), HORIZONTAL_ALIGNMENT_LEFT, card.size.x - 40, 16, 4, TEXT)
 
 
 # The item the card shows: the one under the mouse, else the selected one, else the first item in the bag.
@@ -105,7 +106,7 @@ static func _bar(z, font: Font) -> void:
 		if have:
 			z.draw_texture_rect(tex, r.grow(-8), false)
 		else:
-			z.draw_texture_rect(tex, r.grow(-8), false, Color(0.05, 0.05, 0.08, 0.85))
+			z.draw_texture_rect(tex, r.grow(-8), false, Color(0.5, 0.5, 0.56, 0.45))
 		z.draw_string(font, r.position + Vector2(4, SLOT + 16), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD if have else MUTED)
 	# dialogue box: a message when there is one, else the room's hint
 	var dr := Rect2(540, BAR_Y + 16, COL_X - 556, 112)

@@ -1,0 +1,85 @@
+extends RefCounted
+# The open backpack: the grid on the left takes the full height, the item card on the right.
+# Prompts run along the bottom of the card. Everything is drawn by zone.gd's _draw_backpack.
+
+const Describe := preload("res://prototype/game/describe.gd")
+const PlayHud := preload("res://prototype/game/play_hud.gd")
+
+const GRID_ORIGIN := Vector2(72, 90)  # top left of the 10x10 grid
+const CELL := 54.0  # 10 cells = 540 px, the grid's full height
+const LEFT := Rect2(56, 74, 572, 572)
+const RIGHT := Rect2(660, 74, 564, 572)
+
+const TEXT := Color(0.94, 0.92, 0.88)
+const MUTED := Color(0.60, 0.56, 0.68)
+const GOLD := Color(0.93, 0.77, 0.38)
+const GOOD := Color(0.56, 0.94, 0.56)
+const CHIP_BG := Color(0.16, 0.14, 0.22)
+
+# bottom row prompts, in keyboard form (controller prompts come with the controller pass)
+const PROMPTS := [["E", "Pick up / put down"], ["F", "Rotate"], ["G", "Flip"], ["X", "Drop"], ["I", "Close"]]
+
+
+static func draw(z, font: Font) -> void:
+	z.draw_rect(Rect2(0, 0, 1280, 720), Color(0.06, 0.05, 0.09, 0.92))
+	PlayHud.frame(z, LEFT, z.ui_stone)
+	PlayHud.frame(z, RIGHT, z.ui_stone)
+	z._draw_bp_grid(GRID_ORIGIN, CELL)
+	z._draw_bp_items(GRID_ORIGIN, CELL, font, true)
+	z._draw_bp_drag(GRID_ORIGIN, CELL)
+	z.draw_rect(Rect2(GRID_ORIGIN + Vector2(z.bp_cursor) * CELL, Vector2(CELL, CELL)), TEXT, false, 2.0)
+	_card(z, font, _focus(z))
+	_prompts(z, font)
+
+
+static func _focus(z) -> String:
+	if z.drag_item != "":
+		return z.drag_item
+	if z.hover_bp != "":
+		return z.hover_bp
+	if z.bp_sel != "":
+		return z.bp_sel
+	var under: String = z._bp_item_at(z.bp_cursor)
+	if under != "":
+		return under
+	var keys: Array = z.bp_layout.keys()
+	keys.sort()
+	return keys[0] if not keys.is_empty() else ""
+
+
+static func _card(z, font: Font, focus: String) -> void:
+	var x := RIGHT.position.x + 32
+	var w := RIGHT.size.x - 64
+	if focus == "":
+		z.draw_string(font, Vector2(x, 140), "NOTHING IN THE BAG", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED)
+		z.draw_multiline_string(font, Vector2(x, 180), "Pick something up on the left to see it here.", HORIZONTAL_ALIGNMENT_LEFT, w, 16, 3, MUTED)
+		return
+	var d: Dictionary = Describe.entry("items", focus)
+	z.draw_string(font, Vector2(x, 128), str(d.get("name", focus)), HORIZONTAL_ALIGNMENT_LEFT, w, 24, GOLD)
+	z.draw_texture_rect(z.item_tex.get(focus, z.placeholder_tex), Rect2(x + (w - 200) * 0.5, 156, 200, 200), false)
+	z.draw_multiline_string(font, Vector2(x, 400), d.get("line", ""), HORIZONTAL_ALIGNMENT_LEFT, w, 16, 3, TEXT)
+	var y := 470.0
+	for r in z.RECIPES:
+		if r["out"] == focus:
+			z.draw_multiline_string(font, Vector2(x, y), "Craft: " + r["line"], HORIZONTAL_ALIGNMENT_LEFT, w, 16, 3, GOOD)
+			y += 76.0
+			break
+	if z.USE_TOOLS.has(focus):
+		var key: int = z.USE_TOOLS.find(focus) + 1
+		z.draw_multiline_string(font, Vector2(x, y), "Use in the world: press %d while facing the obstacle." % key, HORIZONTAL_ALIGNMENT_LEFT, w, 16, 3, MUTED)
+
+
+static func _prompts(z, font: Font) -> void:
+	var x := RIGHT.position.x + 32
+	var y := RIGHT.end.y - 58
+	for p in PROMPTS:
+		var r := Rect2(x, y, 30, 30)
+		z.draw_rect(r, CHIP_BG)
+		z.draw_rect(r, GOLD, false, 2.0)
+		z.draw_string(font, r.position + Vector2(7, 22), p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+		z.draw_string(font, r.position + Vector2(38, 22), p[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT)
+		y -= 0.0
+		x += 38.0 + 16.0 * (p[1].length()) + 22.0
+		if x > RIGHT.end.x - 60:
+			x = RIGHT.position.x + 32
+			y += 40.0

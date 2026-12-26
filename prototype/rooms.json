@@ -13,13 +13,34 @@
    "#...#.b.......##",
    "#..p.#.........#",
    "#.....b....p...#",
-   "#...p#.......#.#",
+   "#...p#...C...#.#",
    "##..#..........#",
    "################"
   ],
   "solution": "NNNEEEEEESSSWSWWWNWSNNNNEESESSESEEEWWWWWWNWWSSEN",
   "shortest_moves": 48,
-  "pushes": 17
+  "pushes": 17,
+  "chest": {
+   "item": "shaft",
+   "start": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1
+   ],
+   "solution": [
+    1,
+    2,
+    3,
+    6,
+    8
+   ]
+  }
  },
  "r1": {
   "name": "Storeroom",
@@ -33,15 +54,35 @@
    "#p....#.###....#",
    "#.......#.b.##.#",
    "#............#.#",
-   "#..c...........#",
-   "#....#.........#",
+   "#..............#",
+   "#....#C........#",
    "#..#.#p..#.b.#.#",
-   "#.#.#.......f.##",
+   "#.#.#.........##",
    "################"
   ],
-  "solution": "NEEEEEEENESSEEEENNNWWWSSSESWWWWNWSESWSEEEENNNENWWWWWWWWWWSWNN",
+  "solution": "NEEEEEEENESSSSSENENWWWWNEEEEEENNNWWWSSESWWWWWSESWNNWWWWWSWNNN",
   "shortest_moves": 61,
-  "pushes": 25
+  "pushes": 23,
+  "chest": {
+   "item": "pyre",
+   "start": [
+    1,
+    1,
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    0
+   ],
+   "solution": [
+    0,
+    1,
+    2,
+    3
+   ]
+  }
  },
  "r2": {
   "name": "Switch Room",
@@ -53,17 +94,38 @@
   "rows": [
    "################",
    "#.###....#.....#",
-   "#.#..r#.......##",
+   "#.#...#.......##",
    "##...##b...bb..#",
    "#.......p......#",
-   "#p.......h.....#",
+   "#p...C.........#",
    "#........#..#..#",
    "#.p.#.#........#",
    "################"
   ],
-  "solution": "SSSESWNNNEEEEESWWWEEEESWWWWNWNWSSSWWWWEEEEESWWWWWNWS",
+  "solution": "SSESWNNEEEESNESSWWWEEEESWWWWWWNWWWNWSEEESESWWWWENWWS",
   "shortest_moves": 52,
-  "pushes": 26
+  "pushes": 26,
+  "chest": {
+   "item": "head",
+   "start": [
+    0,
+    0,
+    0,
+    1,
+    1,
+    0,
+    1,
+    1,
+    1
+   ],
+   "solution": [
+    2,
+    4,
+    5,
+    7,
+    8
+   ]
+  }
  },
  "r3": {
   "name": "Workshop",
@@ -80,12 +142,32 @@
    "#.#.#b#.#.##...#",
    "#.....#.#...#.##",
    "#.#####.###.#.##",
-   "#.......#..d..##",
+   "#.......#..C..##",
    "################"
   ],
   "solution": "SEEEENNN",
   "shortest_moves": 8,
-  "pushes": 3
+  "pushes": 3,
+  "chest": {
+   "item": "shaft",
+   "start": [
+    1,
+    1,
+    1,
+    0,
+    0,
+    1,
+    1,
+    0,
+    1
+   ],
+   "solution": [
+    2,
+    3,
+    6,
+    7
+   ]
+  }
  },
  "r4": {
   "name": "North Pass",
@@ -100,14 +182,35 @@
    "#.#.###.#####.##",
    "#.#...#.#pb...##",
    "#.###.#.#.##...#",
-   "#f..#.#.....#.##",
+   "#C..#.#.....#.##",
    "###.######....##",
    "#...........#.##",
    "################"
   ],
   "solution": "EEENEEENNNWWW",
   "shortest_moves": 13,
-  "pushes": 1
+  "pushes": 1,
+  "chest": {
+   "item": "rope",
+   "start": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1,
+    1
+   ],
+   "solution": [
+    0,
+    2,
+    3,
+    5,
+    6
+   ]
+  }
  },
  "r5": {
   "name": "East Thicket",
@@ -122,14 +225,35 @@
    "#.#...#.#.###.##",
    "#...#.#...#...##",
    "#.#########....#",
-   "#.........f.#.##",
+   "#.........C.#.##",
    "########.####.##",
    "#..p.....b....##",
    "################"
   ],
   "solution": "NEENEENEESSEENNEEEESSSSSSWWWWWWWWW",
   "shortest_moves": 34,
-  "pushes": 6
+  "pushes": 6,
+  "chest": {
+   "item": "pyre",
+   "start": [
+    1,
+    1,
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    0
+   ],
+   "solution": [
+    3,
+    4,
+    6,
+    7,
+    8
+   ]
+  }
  },
  "r6": {
   "name": "South Creek",
@@ -144,14 +268,35 @@
    "#.###.#######.##",
    "#.#...#.......##",
    "#...###.###.####",
-   "#..f#.....#...##",
+   "#..C#.....#...##",
    "#####.#.#.###.##",
    "#p...b..#.....##",
    "################"
   ],
   "solution": "EEEEEESSWWWWWWSSSSWWWWW",
   "shortest_moves": 23,
-  "pushes": 4
+  "pushes": 4,
+  "chest": {
+   "item": "pyre",
+   "start": [
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "solution": [
+    0,
+    2,
+    3,
+    4,
+    6
+   ]
+  }
  },
  "r7": {
   "name": "Gatehouse",
@@ -162,8 +307,8 @@
   "hint": "All three routes meet here. Solve the crate to unlock the bag board (B). Fit your crafted tool into its slot to open the door east.",
   "rows": [
    "################",
-   "#...#.........##",
-   "#B#.#.#######p##",
+   "#...#...B.....##",
+   "#C#.#.#######p##",
    "#.#.#.........##",
    "#.#.#.######...#",
    "#...#.......#b##",
@@ -173,6 +318,27 @@
   ],
   "solution": "WWSSEEEEESSEEENNNN",
   "shortest_moves": 18,
-  "pushes": 3
+  "pushes": 3,
+  "chest": {
+   "item": "pyre",
+   "start": [
+    1,
+    0,
+    1,
+    1,
+    0,
+    1,
+    0,
+    0,
+    1
+   ],
+   "solution": [
+    0,
+    1,
+    3,
+    6,
+    8
+   ]
+  }
  }
 }

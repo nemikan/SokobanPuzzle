@@ -43,20 +43,21 @@ CRATE_ROOMS = {
         "name": "Crate Hall",
         "spawn": (2, 4),
         "hint": "Three crates, three plates. Push every crate onto a plate to open the gate to the east.",
+        "chests": ["C"],
         "rows": read_candidate("candidates_r0_r1.txt", 0),
     },
     "r1": {
         "name": "Storeroom",
         "spawn": (2, 4),
         "hint": "Crates and plates. Solve the room to unlock both chests.",
-        "chests": ["c", "f"],
+        "chests": ["C"],
         "rows": read_candidate("candidates_r0_r1.txt", 1),
     },
     "r2": {
         "name": "Switch Room",
         "spawn": (7, 1),
         "hint": "Three crates, three plates again. Solving the room unlocks both chests.",
-        "chests": ["h", "r"],
+        "chests": ["C"],
         "rows": read_candidate("candidates_r2.txt", 0),
     },
 }
@@ -64,15 +65,15 @@ CRATE_ROOMS = {
 # Maze rooms: interiors carved by gen_maze_rooms.py. 'gaps' are the sides the room links to.
 # Each maze also holds one crate puzzle. 'chests' reward on solve; 'special' objects are placed after.
 MAZE_ROOMS = {
-    "r3": {"name": "Workshop", "spawn": (1, 4), "gaps": "NESW", "special": ["W"], "chests": ["d"],
+    "r3": {"name": "Workshop", "spawn": (1, 4), "gaps": "NESW", "special": ["W"], "chests": ["C"],
            "hint": "A maze with the workbench in it. Solve the crate here for a Wooden Shaft. Stand next to the bench, face it, and press E to craft."},
-    "r4": {"name": "North Pass", "spawn": (7, 7), "gaps": "NSE", "special": [], "chests": ["f"],
+    "r4": {"name": "North Pass", "spawn": (7, 7), "gaps": "NSE", "special": [], "chests": ["C"],
            "hint": "A maze. Solve the crate for a Pyre Crystal. A boulder blocks the north exit: face it and press 1 for the Heavy Hammer."},
-    "r5": {"name": "East Thicket", "spawn": (1, 4), "gaps": "WEN", "special": [], "chests": ["f"],
+    "r5": {"name": "East Thicket", "spawn": (1, 4), "gaps": "WEN", "special": [], "chests": ["C"],
            "hint": "A maze. Solve the crate for a Pyre Crystal. Vines cover the east exit: face them and press 3, or 2 if the Hand Saw is fire-augmented."},
-    "r6": {"name": "South Creek", "spawn": (7, 1), "gaps": "NSW", "special": [], "chests": ["f"],
+    "r6": {"name": "South Creek", "spawn": (7, 1), "gaps": "NSW", "special": [], "chests": ["C"],
            "hint": "A maze. Solve the crate for a Pyre Crystal. A fallen log blocks the south exit: face it and press 2 for the Hand Saw."},
-    "r7": {"name": "Gatehouse", "spawn": (7, 3), "gaps": "SWNE", "special": ["B"], "chests": [],
+    "r7": {"name": "Gatehouse", "spawn": (7, 3), "gaps": "SWNE", "special": ["B"], "chests": ["C"],
            "hint": "All three routes meet here. Solve the crate to unlock the bag board (B). Fit your crafted tool into its slot to open the door east."},
 }
 
@@ -179,6 +180,42 @@ def check_crate_room(rid, room, rows, chests):
     return result
 
 
+# One chest per screen. Each chest's item, and a 3x3 light panel that opens it.
+# Panel rule: pressing a light flips it and its neighbours. A panel starts from a random set of
+# presses on a dark board, so the stored solution (the same presses) always clears it.
+CHEST_ITEM_BY_ROOM = {
+    "r0": "shaft", "r1": "pyre", "r2": "head", "r3": "shaft",
+    "r4": "rope", "r5": "pyre", "r6": "pyre", "r7": "pyre",
+}
+
+
+def light_press(state, i):
+    r, c = divmod(i, 3)
+    out = list(state)
+    for dr, dc in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+        rr, cc = r + dr, c + dc
+        if 0 <= rr < 3 and 0 <= cc < 3:
+            out[rr * 3 + cc] ^= 1
+    return out
+
+
+def make_panel(rid):
+    rng = random.Random(f"panel-{rid}")
+    while True:
+        presses = sorted(rng.sample(range(9), rng.randint(4, 6)))
+        start = [0] * 9
+        for i in presses:
+            start = light_press(start, i)
+        if any(start):
+            break
+    # check: the stored solution clears the panel
+    cleared = list(start)
+    for i in presses:
+        cleared = light_press(cleared, i)
+    assert not any(cleared), rid
+    return {"item": CHEST_ITEM_BY_ROOM[rid], "start": start, "solution": presses}
+
+
 def main():
     rng = random.Random(42)
     out = {}
@@ -190,7 +227,7 @@ def main():
         room["gaps_cells"] = gap_cells
         chests = room.get("chests", [])
         if chests:
-            rows = place_objects(rows, room["spawn"], chests, gap_cells, rng)
+            rows = place_objects(rows, room["spawn"], chests, gap_cells, rng, must_keep_solution=True)
         result = check_crate_room(rid, room, rows, chests)
         out[rid] = {
             "name": room["name"],
@@ -229,6 +266,8 @@ def main():
             "pushes": result["pushes"],
         }
         print(f"{rid}: maze with crate puzzle, gaps {spec['gaps']}, shortest {result['steps']} moves, {result['pushes']} pushes")
+    for rid in out:
+        out[rid]["chest"] = make_panel(rid)
     OUT.write_text(json.dumps(out, indent=1), encoding="utf-8")
     print(f"wrote {OUT}")
 

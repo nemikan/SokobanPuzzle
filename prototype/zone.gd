@@ -51,8 +51,6 @@ const ITEM_NAMES := {
 	"saw": "Hand Saw",
 	"cutter": "Precision Cutter",
 }
-const CHEST_ITEM := {"c": "shaft", "d": "shaft", "h": "head", "r": "rope", "e": "rope", "f": "pyre"}
-const CHEST_NAME := {"c": "shaft", "d": "shaft", "h": "head", "r": "rope", "e": "rope", "f": "crystal"}
 const TOOLS := ["hammer", "saw", "cutter"]
 const TOOL_FOR := {"o": "hammer", "l": "saw", "v": "cutter"}
 const RECIPES := [
@@ -145,6 +143,10 @@ var pos := Vector2i(2, 4)
 var facing := "E"
 var inv := {}
 var collected := {}
+var panels := {}
+var panel_open := false
+var panel_cursor := 0
+var panel_room := ""
 var aug_saw := false
 var undo_stack: Array = []
 var menu_open := false
@@ -195,6 +197,7 @@ func _load_rooms() -> void:
 			"spawn": Vector2i(int(s[0]), int(s[1])),
 			"hint": d["hint"],
 			"rows": d["rows"],
+			"chest": d["chest"],
 		}
 
 
@@ -322,6 +325,10 @@ func _process(delta: float) -> void:
 		cooldown -= delta
 	if anim_t < 1.0:
 		anim_t = minf(1.0, anim_t + delta / ANIM_TIME)
+	if panel_open:
+		_panel_input()
+		queue_redraw()
+		return
 	if bp_open:
 		_bp_input()
 		queue_redraw()
@@ -421,18 +428,14 @@ func _interact() -> void:
 		bag_open = true
 		_show("Bag board. Pick a tool with 1-3, arrows move, F rotates, E places, X takes back, Esc closes.")
 		return
-	if CHEST_ITEM.has(t):
-		var key := "%s:%d:%d" % [cur, target.x, target.y]
-		if collected.has(key):
+	if t == "C":
+		if collected.has(cur + ":chest"):
 			_show("The chest is empty.")
 			return
-		if not _solved(cur):
-			_show("Locked. Solve this room's crates first.")
-			return
-		var item: String = CHEST_ITEM[t]
-		collected[key] = true
-		inv[item] = int(inv.get(item, 0)) + 1
-		_show("Found the %s." % ITEM_NAMES[item])
+		panel_open = true
+		panel_room = cur
+		panel_cursor = 0
+		_show("A light panel locks the chest. Switch every light off.")
 		return
 	_show("Nothing to use there.")
 
@@ -711,6 +714,98 @@ func _bp_input() -> void:
 			_show("It does not fit turned that way.")
 
 
+# ---------- chest light panels (one per chest, no crate pushing) ----------
+
+func _panel_cells(id: String) -> Array:
+	if not panels.has(id):
+		panels[id] = {"cells": ROOMS[id]["chest"]["start"].duplicate(), "history": []}
+	return panels[id]["cells"]
+
+
+func _panel_toggle(cells: Array, i: int) -> void:
+	# a press flips the light and its orthogonal neighbours; pressing twice cancels, so undo is a second press
+	var r := i / 3
+	var c := i % 3
+	for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+		var rr: int = r + d.y
+		var cc: int = c + d.x
+		if rr >= 0 and rr < 3 and cc >= 0 and cc < 3:
+			cells[rr * 3 + cc] = 1 - int(cells[rr * 3 + cc])
+
+
+func _panel_press(i: int) -> void:
+	var cells := _panel_cells(panel_room)
+	panels[panel_room]["history"].append(i)
+	_panel_toggle(cells, i)
+	if not cells.has(1):
+		_chest_open(panel_room)
+
+
+func _panel_undo() -> void:
+	var hist: Array = panels[panel_room]["history"]
+	if hist.is_empty():
+		_show("Nothing to undo on this panel.")
+		return
+	var i: int = hist.pop_back()
+	_panel_toggle(_panel_cells(panel_room), i)
+
+
+func _panel_reset() -> void:
+	panels[panel_room] = {"cells": ROOMS[panel_room]["chest"]["start"].duplicate(), "history": []}
+	_show("Panel reset.")
+
+
+func _chest_open(id: String) -> void:
+	var item: String = ROOMS[id]["chest"]["item"]
+	collected[id + ":chest"] = true
+	inv[item] = int(inv.get(item, 0)) + 1
+	panel_open = false
+	_show("The chest opens. Found the %s." % ITEM_NAMES[item])
+
+
+func _panel_input() -> void:
+	if Input.is_action_just_pressed("cancel"):
+		panel_open = false
+		return
+	var mv := Vector2i.ZERO
+	if Input.is_action_just_pressed("move_up"):
+		mv = Vector2i(0, -1)
+	elif Input.is_action_just_pressed("move_down"):
+		mv = Vector2i(0, 1)
+	elif Input.is_action_just_pressed("move_left"):
+		mv = Vector2i(-1, 0)
+	elif Input.is_action_just_pressed("move_right"):
+		mv = Vector2i(1, 0)
+	if mv != Vector2i.ZERO:
+		var r := clampi(panel_cursor / 3 + mv.y, 0, 2)
+		var c := clampi(panel_cursor % 3 + mv.x, 0, 2)
+		panel_cursor = r * 3 + c
+	if Input.is_action_just_pressed("interact") and panel_open:
+		_panel_press(panel_cursor)
+	if Input.is_action_just_pressed("undo") and panel_open:
+		_panel_undo()
+	if Input.is_action_just_pressed("reset") and panel_open:
+		_panel_reset()
+
+
+func _draw_panel(font: Font) -> void:
+	var box := Rect2(ORIGIN + Vector2(200, 110), Vector2(368, 300))
+	_panel(box)
+	draw_string(font, box.position + Vector2(20, 32), "Light panel", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
+	var cells := _panel_cells(panel_room)
+	var bo := box.position + Vector2(44, 56)
+	for i in 9:
+		var r := i / 3
+		var c := i % 3
+		var rr := Rect2(bo + Vector2(c * 72, r * 72), Vector2(64, 64))
+		draw_rect(rr, Color(0.9, 0.78, 0.3) if cells[i] == 1 else Color(0.18, 0.15, 0.3))
+		draw_rect(rr, HUD_EDGE, false, 2.0)
+		if i == panel_cursor:
+			draw_rect(rr.grow(3), Color.WHITE, false, 2.0)
+	draw_string(font, box.position + Vector2(20, 268), "A press flips a light and its neighbours.", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
+	draw_string(font, box.position + Vector2(20, 286), "Arrows move · E press · Z undo · R reset · Esc close", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
+
+
 # ---------- undo / reset ----------
 
 func _undo() -> void:
@@ -846,14 +941,13 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 			_spr("bagboard", rect, tint)
 		"x":
 			_spr("exit", rect, tint)
-		"c", "d", "e", "h", "r", "f":
+		"C":
 			_spr(floor_name, rect, tint)
-			var key := "%s:%d:%d" % [cur, p.x, p.y]
-			var opened: bool = collected.has(key)
+			var opened: bool = collected.has(cur + ":chest")
 			_spr("chest_open" if opened else "chest", rect, tint)
 			# the item sits above the chest, so the player can read what it holds
 			var bob := 0.0 if opened else sin(Time.get_ticks_msec() / 400.0 + p.x) * 1.5
-			_draw_icon(CHEST_ITEM[t], Rect2(rect.position + Vector2(13, -2 + bob), Vector2(22, 22)))
+			_draw_icon(ROOMS[cur]["chest"]["item"], Rect2(rect.position + Vector2(13, -2 + bob), Vector2(22, 22)))
 		_:
 			_spr(floor_name, rect, tint)
 			var deco := _decor_name(p, cur)
@@ -967,6 +1061,8 @@ func _draw() -> void:
 
 	if menu_open:
 		_draw_workbench(font)
+	if panel_open:
+		_draw_panel(font)
 	if bp_open:
 		_draw_backpack(font)
 	if bag_open:

@@ -1,0 +1,250 @@
+{
+ "r8": {
+  "name": "Log Gap",
+  "spawn": [
+   7,
+   1
+  ],
+  "hint": "The pits split the room. Something long could bridge them.",
+  "rows": [
+   "################",
+   "#..............#",
+   "#.TT...........#",
+   "#....##....b...#",
+   "#######hh#######",
+   "#..............#",
+   "#......p....C..#",
+   "#..............#",
+   "################"
+  ],
+  "pieces": [
+   [
+    2,
+    2,
+    "H"
+   ]
+  ],
+  "chest": {
+   "type": "toggle_chain",
+   "item": "pyre",
+   "start": [
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0
+   ],
+   "solution": [
+    0,
+    3
+   ]
+  },
+  "solution": "WWWWWWSEEEEENESSNEEEEESWWWWNWSSS"
+ },
+ "r9": {
+  "name": "Metal Cache",
+  "spawn": [
+   14,
+   4
+  ],
+  "hint": "A metal crate, too heavy to push by hand. Something moves it one step at a time.",
+  "rows": [
+   "################",
+   "#..............#",
+   "#..........m...#",
+   "#########.######",
+   "#.C.g..........#",
+   "#..............#",
+   "#........p.....#",
+   "#..............#",
+   "################"
+  ],
+  "pieces": [],
+  "chest": {
+   "type": "sequence",
+   "item": "head",
+   "start": [
+    2,
+    0,
+    3,
+    1
+   ],
+   "solution": [
+    2,
+    0,
+    3,
+    1
+   ]
+  },
+  "solution": "WWWWWNNNEEESWUWUNWWSUSUSUSU",
+  "needs": "repulsor"
+ },
+ "r10": {
+  "name": "Pit Pull",
+  "spawn": [
+   14,
+   4
+  ],
+  "hint": "Something past the pit is out of reach. A plate may open the gate.",
+  "needs": "magnet",
+  "rows": [
+   "################",
+   "################",
+   "################",
+   "################",
+   "#.C...mh.g.#...#",
+   "#########......#",
+   "#########..p.b.#",
+   "#########......#",
+   "################"
+  ],
+  "pieces": [],
+  "chest": {
+   "type": "count_match",
+   "item": "rope",
+   "start": [
+    7,
+    3,
+    4,
+    6
+   ],
+   "solution": [
+    0,
+    1
+   ]
+  },
+  "solution": "SSWWNWWNWWM"
+ },
+ "r11": {
+  "name": "Oil Arch",
+  "spawn": [
+   2,
+   1
+  ],
+  "hint": "A crate is stuck under a low arch. Something slick might carry it past.",
+  "needs": "oil",
+  "rows": [
+   "################",
+   "#..............#",
+   "#.#####........#",
+   "#...a.p#.......#",
+   "#..............#",
+   "################",
+   "################",
+   "################",
+   "################"
+  ],
+  "pieces": [],
+  "chest": {},
+  "solution": null
+ },
+ "r12": {
+  "name": "Glue Gap",
+  "spawn": [
+   13,
+   7
+  ],
+  "hint": "Two crates lie apart. Something sticky could bind them into a bridge.",
+  "rows": [
+   "#############.##",
+   "#.............##",
+   "#.............##",
+   "#############D##",
+   "#############D##",
+   "#.b...........##",
+   "#.......b.....##",
+   "#.............##",
+   "#############.##"
+  ],
+  "pieces": [],
+  "chest": {},
+  "solution": null,
+  "glue": 1
+ },
+ "r13": {
+  "name": "Glue Cellar",
+  "spawn": [
+   14,
+   5
+  ],
+  "hint": "A chest waits past two deep cells. A crate has to be dropped in beside the other one first.",
+  "rows": [
+   "################",
+   "################",
+   "################",
+   "################",
+   "################",
+   "#C....DD.b.....#",
+   "#########.b..###",
+   "#########....###",
+   "################"
+  ],
+  "pieces": [],
+  "chest": {
+   "type": "toggle_chain",
+   "item": "pyre",
+   "start": [
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0
+   ],
+   "solution": [
+    0,
+    3
+   ]
+  },
+  "solution": null,
+  "glue": 1
+ },
+ "r14": {
+  "name": "Gust Island",
+  "spawn": [
+   4,
+   1
+  ],
+  "hint": "A crate sits on an island the deep gaps cut off. A gust from two sides might push it onto the plate.",
+  "rows": [
+   "################",
+   "#.Cg.###########",
+   "####.DDDDD######",
+   "####.D.#pD######",
+   "####.D.b.D######",
+   "####.D...D######",
+   "####.DDDDD######",
+   "####.....#######",
+   "################"
+  ],
+  "pieces": [],
+  "chest": {
+   "type": "toggle_chain",
+   "item": "pyre",
+   "start": [
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0
+   ],
+   "solution": [
+    0,
+    3
+   ]
+  },
+  "solution": null,
+  "gale": 2
+ }
+}

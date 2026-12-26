@@ -1,0 +1,2281 @@
+extends Node2D
+## First playable slice: one zone of 8 screens (crate rooms, maze rooms and a bag gatehouse).
+## Layer 1: crate puzzles. Layer 2: chests unlock items. Layer 3: tools clear obstacles.
+## Layer 4: permanent workbench crafting and one elemental augment (Pyre Crystal on the Hand Saw).
+## Layer 5: a bag board. Fit your crafted tool into its slot to open the final door.
+## Room layouts come from prototype/rooms.json (built and verified by prototype/tools/build_rooms.py).
+
+const TILE := 64  # 4x the 16px art: whole-pixel scale
+const ORIGIN := Vector2(0, 0)
+const COLS := 16
+const ROWS := 9
+const STEP_DELAY := 0.12
+const UNDO_LIMIT := 400
+const BAG_W := 6
+const BAG_H := 3
+# The backpack grid. One setting: change these two numbers to resize the bag.
+const BP_W := 10
+const BP_H := 10
+const BP_SIDE_CELL := 22.0  # square size in the always-on side panel
+const BP_FULL_CELL := 54.0  # square size in the full backpack view (I): 10 cells fill the height
+
+const DIR_VEC := {"N": Vector2i(0, -1), "S": Vector2i(0, 1), "W": Vector2i(-1, 0), "E": Vector2i(1, 0)}
+const DIR_ACTION := {"N": "move_up", "S": "move_down", "W": "move_left", "E": "move_right"}
+const GAP := {"N": Vector2i(7, 0), "S": Vector2i(7, 8), "W": Vector2i(0, 4), "E": Vector2i(15, 4)}
+const ARRIVE := {"N": Vector2i(7, 1), "S": Vector2i(7, 7), "W": Vector2i(1, 4), "E": Vector2i(14, 4)}
+# Second door (layer 5b): a sealed cell in the Gatehouse, opened by the bag arrangement (see _gate2_pattern).
+# It is set in code, not in rooms.json, so the generated layout stays as build_rooms.py writes it.
+const DOOR2_CELL := {"r7": Vector2i(9, 3)}
+
+# Each link: room A, A's side, room B, B's side, and the blocker on A's side of the gap.
+# "g" gate (opens when the room's crates are solved), "o" boulder (Heavy Hammer),
+# "l" log (Hand Saw), "v" vine (Precision Cutter or fire-augmented Hand Saw),
+# "k" bag door (opens when the bag board is solved), "." open.
+var LINKS := [
+	["r0", "E", "r1", "W", "g"],
+	["r1", "S", "r2", "N", "g"],
+	["r2", "E", "r3", "W", "g"],
+	["r3", "N", "r4", "S", "."],
+	["r3", "E", "r5", "W", "."],
+	["r3", "S", "r6", "N", "."],
+	["r4", "N", "r7", "S", "o"],
+	["r4", "E", "r5", "N", "."],
+	["r5", "E", "r7", "W", "v"],
+	["r6", "S", "r7", "N", "l"],
+	["r2", "S", "r6", "W", "."],
+	["r7", "E", "", "", "k"],
+	["r5", "S", "r8", "N", "."],  # side area: the Log Gap (a two-cell log across a pit gap)
+	["r4", "W", "r9", "E", "."],  # side area: the Metal Cache (metal crate on a side plate opens its gate)
+	["r3", "N", "r11", "N", ".", [2, 0], [2, 0]],  # the Oil Arch: a second doorway on the Workshop's north side
+	["r11", "E", "r7", "W", "g", [15, 4], [0, 1]],  # the plate opens the Oil Arch's east door into the Gatehouse
+	["r3", "N", "r12", "S", ".", [13, 0], [13, 8]],  # the Glue Gap: a second north doorway, into the deep-gap chamber
+	["r12", "N", "r7", "N", ".", [13, 0], [13, 0]],  # the Glue Gap leads on to the Gatehouse's north side
+	["r12", "W", "r13", "E", ".", [0, 5], [15, 5]],  # the Glue Cellar: a side chest past two deep cells
+	["r13", "S", "r14", "N", ".", [10, 8], [4, 0]],  # the Gust Island: the Glue Cellar's pocket leads south to a gust puzzle
+	["r0", "W", "r10", "E", "."],  # side area: Pit Pull (the Magnet Glove drops a metal crate into a pit)
+]
+
+var ROOMS := {}
+
+const ITEM_NAMES := {
+	"shaft": "Wooden Shaft",
+	"head": "Hardened Steel Head",
+	"rope": "Coiled Rope",
+	"pyre": "Pyre Crystal",
+	"hammer": "Heavy Hammer",
+	"saw": "Hand Saw",
+	"cutter": "Precision Cutter",
+	"lodestone": "Lodestone",
+	"magnet": "Magnet Glove",
+	"repulsor": "Repulsor Badge",
+	"tether": "Tether Hook",
+	"ladder": "Rope Ladder",
+	"resin": "Resin",
+	"oil": "Oil Dispenser",
+	"glue": "Glue Pot",
+	"gale": "Gale Rune",
+}
+const TOOLS := ["hammer", "saw", "cutter"]
+# Every tool with a use key (1-7), in key order. TOOLS stays the bag board's three slots.
+const USE_TOOLS := ["hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor", "oil", "glue", "gale"]
+# the Oil Dispenser has this many charges in each room; a reset refills them
+const OIL_CHARGES := 2
+const TOOL_FOR := {"o": "hammer", "l": "saw", "v": "cutter"}
+const RECIPES := [
+	{"out": "hammer", "ins": ["shaft", "head"], "desc": "breaks boulders", "line": "Heavy Hammer = Wooden Shaft + Hardened Steel Head"},
+	{"out": "saw", "ins": ["shaft", "rope"], "desc": "cuts logs", "line": "Hand Saw = Wooden Shaft + Coiled Rope"},
+	{"out": "cutter", "ins": ["head", "rope"], "desc": "snips vines", "line": "Precision Cutter = Hardened Steel Head + Coiled Rope"},
+	{"out": "saw", "ins": ["pyre"], "augment": true, "desc": "your saw also burns vines", "line": "Fire-augment Hand Saw = Pyre Crystal"},
+	{"out": "tether", "ins": ["rope"], "desc": "hooks logs and vines over a gap", "line": "Tether Hook = Coiled Rope"},
+	{"out": "ladder", "ins": ["rope"], "desc": "climbs over boulders and logs", "line": "Rope Ladder = Coiled Rope"},
+	{"out": "magnet", "ins": ["lodestone"], "desc": "pulls a crate toward you", "line": "Magnet Glove = Lodestone"},
+	{"out": "repulsor", "ins": ["lodestone"], "desc": "pushes a crate away", "line": "Repulsor Badge = Lodestone"},
+	{"out": "oil", "ins": ["resin"], "desc": "floor in front slides like ice", "line": "Oil Dispenser = Resin"},
+	{"out": "glue", "ins": ["resin"], "desc": "joins a crate to the one behind", "line": "Glue Pot = Resin"},
+	{"out": "gale", "ins": ["shaft", "pyre"], "desc": "gusts a crate or log two cells away", "line": "Gale Rune = Wooden Shaft + Pyre Crystal"},
+]
+
+# Bag board: base shape of each piece, and the slot it must fill (after rotation and placement).
+const BAG_SHAPE := {
+	"hammer": [Vector2i(0, 0), Vector2i(1, 0)],
+	"saw": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
+	"cutter": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)],
+}
+const BAG_TARGET := {
+	"hammer": [Vector2i(0, 0), Vector2i(0, 1)],
+	"saw": [Vector2i(2, 0), Vector2i(3, 0), Vector2i(4, 0)],
+	"cutter": [Vector2i(3, 1), Vector2i(3, 2), Vector2i(4, 2)],
+}
+
+# Backpack: every item you hold gets a spot on a grid. Shapes are the items' footprints.
+const BP_SHAPE := {
+	"shaft": [Vector2i(0, 0), Vector2i(0, 1)],
+	"head": [Vector2i(0, 0)],
+	"rope": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)],
+	"pyre": [Vector2i(0, 0)],
+	"hammer": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)],
+	"saw": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
+	"cutter": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)],
+	"lodestone": [Vector2i(0, 0), Vector2i(1, 0)],
+	"magnet": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)],
+	"repulsor": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2)],
+	"tether": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)],
+	"ladder": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
+	"resin": [Vector2i(0, 0)],
+	"oil": [Vector2i(0, 0), Vector2i(0, 1)],
+	"glue": [Vector2i(0, 0), Vector2i(1, 0)],
+}
+const ITEM_DESC := {
+	"shaft": "Wooden shaft. Used in the Heavy Hammer and Hand Saw.",
+	"head": "Hardened steel head. Used in the Heavy Hammer and Precision Cutter.",
+	"rope": "Coiled rope. Used in the Hand Saw and Precision Cutter.",
+	"pyre": "Pyre Crystal. A fire element. Put it next to the Hand Saw in the bag to fire-power the saw.",
+	"hammer": "Heavy Hammer. Breaks boulders.",
+	"saw": "Hand Saw. Cuts logs.",
+	"cutter": "Precision Cutter. Snips vines.",
+	"lodestone": "Lodestone. A magnetic part. Used in the Magnet Glove or the Repulsor Badge.",
+	"tether": "Tether Hook. Hooks a log or vine clear of a gap.",
+	"ladder": "Rope Ladder. Climbs over a boulder or a log.",
+	"magnet": "Magnet Glove. Pulls a crate toward you.",
+	"repulsor": "Repulsor Badge. Pushes a crate away from you.",
+	"resin": "Resin. A sticky amber part. The workbench makes it into an Oil Dispenser.",
+	"oil": "Oil Dispenser. Oils the floor in front of you: crates slide across it like ice. Two charges per room.",
+}
+# Each item belongs to one kind; the kind sets the colour behind its cells (part, tool or element).
+const ITEM_KIND := {
+	"shaft": "part", "head": "part", "rope": "part", "lodestone": "part",
+	"pyre": "element",
+	"hammer": "tool", "saw": "tool", "cutter": "tool", "tether": "tool", "ladder": "tool", "magnet": "tool", "repulsor": "tool",
+	"oil": "tool", "glue": "tool", "gale": "tool", "resin": "part",
+}
+# backgrounds chosen to contrast with the icons: wood on pale grey-green, steel on dark plum, crystal on teal
+const KIND_COL := {"part": Color(0.46, 0.42, 0.38), "tool": Color(0.24, 0.20, 0.30), "element": Color(0.22, 0.46, 0.50)}
+const ITEM_COL := {
+	"shaft": Color(0.62, 0.42, 0.22),
+	"head": Color(0.66, 0.68, 0.74),
+	"rope": Color(0.84, 0.72, 0.42),
+	"pyre": Color(0.96, 0.46, 0.2),
+	"hammer": Color(0.5, 0.52, 0.58),
+	"saw": Color(0.56, 0.36, 0.18),
+	"cutter": Color(0.3, 0.64, 0.32),
+	"lodestone": Color(0.42, 0.44, 0.52),
+	"tether": Color(0.80, 0.66, 0.36),
+	"ladder": Color(0.70, 0.56, 0.30),
+	"magnet": Color(0.36, 0.40, 0.70),
+	"repulsor": Color(0.62, 0.36, 0.66),
+	"resin": Color(0.84, 0.56, 0.2),
+	"oil": Color(0.2, 0.44, 0.48),
+	"glue": Color(0.7, 0.5, 0.3),
+	"gale": Color(0.5, 0.72, 0.8),
+}
+
+# Palette: warm stone floors, cool blue-grey walls, gold accents (original colours for this game).
+const FLOOR_A := Color(0.80, 0.72, 0.56)
+const FLOOR_B := Color(0.76, 0.67, 0.51)
+const GROUT := Color(0.62, 0.53, 0.40)
+const SPECK := Color(0.68, 0.60, 0.46)
+const WALL_TOP := Color(0.46, 0.50, 0.62)
+const WALL_FACE := Color(0.30, 0.33, 0.42)
+const WALL_SHADE := Color(0.20, 0.22, 0.30)
+const OUTLINE := Color(0.10, 0.08, 0.12)
+const PLATE_C := Color(0.36, 0.62, 0.96)
+const GATE_C := Color(0.42, 0.34, 0.30)
+const BOULDER_C := Color(0.58, 0.58, 0.62)
+const VINE_C := Color(0.22, 0.58, 0.28)
+const VINE_D := Color(0.14, 0.40, 0.20)
+const LOG_C := Color(0.56, 0.36, 0.20)
+const LOG_D := Color(0.38, 0.23, 0.12)
+const BENCH_C := Color(0.52, 0.34, 0.18)
+const CHEST_C := Color(0.90, 0.70, 0.24)
+const CHEST_D := Color(0.56, 0.38, 0.12)
+const EXIT_C := Color(0.98, 0.94, 0.52)
+const BOX_C := Color(0.74, 0.48, 0.24)
+const BOX_D := Color(0.46, 0.28, 0.12)
+const BOARD_C := Color(0.44, 0.34, 0.66)
+const PLAYER_C := Color(0.22, 0.62, 0.36)
+const PLAYER_HAT := Color(0.16, 0.42, 0.24)
+const SKIN_C := Color(0.96, 0.82, 0.66)
+const HUD_BG := Color(0.10, 0.12, 0.30, 1.0)
+const HUD_EDGE := Color(0.92, 0.92, 1.0)
+const TEXT_C := Color(0.97, 0.96, 0.92)
+const MUTED_C := Color(0.66, 0.66, 0.74)
+const GOOD_C := Color(0.56, 0.94, 0.56)
+const WARN_C := Color(1.0, 0.86, 0.45)
+const TOOL_COL := {"hammer": Color(0.5, 0.52, 0.58), "saw": Color(0.56, 0.36, 0.18), "cutter": Color(0.3, 0.64, 0.32)}
+
+var rooms := {}
+var exits := {}
+var extra_doors := {}  # room id -> the doorway cells that are not the middle of a side
+var blockers := {}
+var cur := "r0"
+var pos := Vector2i(2, 4)
+var facing := "E"
+var inv := {}
+var collected := {}
+var panels := {}
+var panel_open := false
+var panel_cursor := 0
+var panel_room := ""
+var aug_saw := false
+var undo_stack: Array = []
+var menu_open := false
+var bag_open := false
+var bag_cursor := Vector2i(0, 0)
+var bag_sel := ""
+var bag_rot := {}
+var bag_placed := {}
+var bp_open := false
+var bp_cursor := Vector2i(0, 0)
+var bp_sel := ""
+# mouse drag in the full backpack: the item held, its origin before the drag, the grabbed cell offset, and the cell under the mouse
+var drag_item := ""
+var drag_from := Vector2i.ZERO
+var drag_grab := Vector2i.ZERO
+var drag_target := Vector2i.ZERO
+var bp_layout := {}
+var floor_items := {}  # room id -> {Vector2i: item id}; dropped items wait here until walked over
+var gate2_open := false  # latched once the bag holds a shaft and a rope touching
+var won := false
+var save_prompt := false  # the start prompt: continue the saved game or start a new one
+var message := ""
+var message_time := 0.0
+var cooldown := 0.0
+var anim_t := 1.0
+var player_from := Vector2i(2, 4)
+var box_anim := {}
+var buffered_dir := ""  # one turn pressed during a step, applied when the step ends
+var tool_sel := 0  # the tool the bumpers have selected; the right trigger uses it
+var menu_cursor := 0  # the workbench row the cursor is on
+var craft_confirm := -1  # a craft that uses up a shared part waits for a second press
+var last_device := "key"  # "key" or "pad": decides whether prompts show keycaps or controller buttons
+var pause_open := false
+var pause_cursor := 0
+var pause_view := false  # the Controls list inside the pause menu
+var banner_time := 0.0  # room name banner: counts down from 3 seconds after you enter a room
+var banner_room := ""
+var hover_cell := Vector2i(-1, -1)  # room cell under the mouse, for the tooltip (-1 when off the room)
+var hover_bp := ""  # item under the mouse in the full backpack
+const ANIM_TIME := 0.12
+
+
+func _ready() -> void:
+	# the game is laid out at 1280x720 and scaled up to the window; keep the 16:9 shape with borders if needed
+	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	get_window().content_scale_size = Vector2i(1280, 720)
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_load_art()
+	_load_rooms()
+	_check_layouts()
+	_setup_actions()
+	_build_links()
+	for id in ROOMS:
+		rooms[id] = _fresh_room(id)
+	pos = ROOMS[cur]["spawn"]
+	save_prompt = SaveGame.start_prompt_needed()
+	queue_redraw()
+
+
+func _load_rooms() -> void:
+	var data = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/rooms.json"))
+	if typeof(data) != TYPE_DICTIONARY:
+		push_error("prototype/rooms.json could not be read")
+		return
+	# side areas (hand-made, not from build_rooms.py) live in side_rooms.json and are linked in LINKS
+	var side = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json"))
+	if typeof(side) == TYPE_DICTIONARY:
+		for id in side:
+			data[id] = side[id]
+	for id in data:
+		var d: Dictionary = data[id]
+		var s: Array = d["spawn"]
+		ROOMS[id] = {
+			"name": d["name"],
+			"spawn": Vector2i(int(s[0]), int(s[1])),
+			"hint": d["hint"],
+			"rows": d["rows"],
+			"chest": d["chest"],
+			"pieces": d.get("pieces", []),
+			"glue": int(d.get("glue", 0)),
+			"gale": int(d.get("gale", 0)),
+		}
+
+
+func _check_layouts() -> void:
+	for id in ROOMS:
+		var rows: Array = ROOMS[id]["rows"]
+		if rows.size() != ROWS:
+			push_error("%s has %d rows, expected %d" % [id, rows.size(), ROWS])
+		for row in rows:
+			if (row as String).length() != COLS:
+				push_error("%s row has length %d, expected %d: %s" % [id, (row as String).length(), COLS, row])
+
+
+func _setup_actions() -> void:
+	var bindings := {
+		"move_up": [KEY_W, KEY_UP],
+		"move_down": [KEY_S, KEY_DOWN],
+		"move_left": [KEY_A, KEY_LEFT],
+		"move_right": [KEY_D, KEY_RIGHT],
+		"interact": [KEY_E],
+		"undo": [KEY_Z],
+		"reset": [KEY_R],
+		"cancel": [KEY_ESCAPE, KEY_Q],
+		"tool_1": [KEY_1],
+		"tool_2": [KEY_2],
+		"tool_3": [KEY_3],
+		"tool_4": [KEY_4],
+		"tool_5": [KEY_5],
+		"tool_6": [KEY_6],
+		"tool_7": [KEY_7],
+		"tool_8": [KEY_8],
+		"tool_9": [KEY_9],
+		"tool_10": [KEY_0],
+		"rotate": [KEY_F],
+		"flip": [KEY_G],
+		"pickup": [KEY_X],
+		"inventory": [KEY_I],
+		"inspect": [KEY_C],
+		"save_game": [KEY_F5],
+		"load_game": [KEY_F9],
+	}
+	for action in bindings:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
+		for key in bindings[action]:
+			var ev := InputEventKey.new()
+			ev.keycode = key
+			InputMap.action_add_event(action, ev)
+	Controls.add_bindings()
+
+
+# A doorway is a cell on a room's edge. The middle of each side is the default one (its key is room + side);
+# any other cell on a side has its own key, room + side + "@x,y", so one side can hold several doorways.
+func _door_key(room: String, side: String, cell: Vector2i) -> String:
+	if cell == GAP[side]:
+		return room + side
+	return "%s%s@%d,%d" % [room, side, cell.x, cell.y]
+
+
+func _build_links() -> void:
+	for link in LINKS:
+		var a: String = link[0]
+		var da: String = link[1]
+		var b: String = link[2]
+		var db: String = link[3]
+		var ca: Vector2i = GAP[da] if link.size() < 6 else Vector2i(int(link[5][0]), int(link[5][1]))
+		var cb: Vector2i = GAP.get(db, Vector2i.ZERO) if link.size() < 7 else Vector2i(int(link[6][0]), int(link[6][1]))
+		var ka := _door_key(a, da, ca)
+		blockers[ka] = link[4]
+		if ca != GAP[da]:
+			extra_doors[a] = extra_doors.get(a, []) + [ca]
+		if b != "":
+			var kb := _door_key(b, db, cb)
+			exits[ka] = {"to": b, "dir": db, "arrive": cb - DIR_VEC[db]}
+			exits[kb] = {"to": a, "dir": da, "arrive": ca - DIR_VEC[da]}
+			blockers[kb] = "."
+			if cb != GAP[db]:
+				extra_doors[b] = extra_doors.get(b, []) + [cb]
+
+
+# true when cell c lies on the edge that faces side d
+func _is_side_cell(c: Vector2i, d: String) -> bool:
+	match d:
+		"N": return c.y == 0
+		"S": return c.y == ROWS - 1
+		"W": return c.x == 0
+		_: return c.x == COLS - 1
+
+
+func _fresh_room(id: String) -> Dictionary:
+	var rows: Array = ROOMS[id]["rows"]
+	var tiles := {}
+	var boxes := {}
+	for y in ROWS:
+		var row: String = rows[y]
+		for x in COLS:
+			var p := Vector2i(x, y)
+			var ch := row.substr(x, 1)
+			if ch == "b":
+				boxes[p] = true
+				ch = "."
+			elif ch == "a":
+				boxes[p] = true  # a low arch with a crate on it: the crate passes under, the player never stands here
+			elif ch == "m":
+				boxes[p] = "metal"
+				ch = "."
+			elif ch == "@":
+				ch = "."
+			tiles[p] = ch
+	for d in DIR_VEC:
+		var g: Vector2i = GAP[d]
+		tiles[g] = blockers.get(_door_key(id, d, g), "#")
+	for cell in extra_doors.get(id, []):
+		var side := ""
+		for d in DIR_VEC:
+			if _is_side_cell(cell, d):
+				side = d
+		tiles[cell] = blockers.get(_door_key(id, side, cell), "#")
+	if DOOR2_CELL.has(id) and not gate2_open:
+		tiles[DOOR2_CELL[id]] = "d"
+	var pieces: Array = []
+	for pc in ROOMS[id]["pieces"]:
+		pieces.append({"a": Vector2i(int(pc[0]), int(pc[1])), "o": pc[2]})
+	return {"tiles": tiles, "boxes": boxes, "pieces": pieces, "oil_left": OIL_CHARGES,
+		"fused": [], "glue_left": int(ROOMS[id].get("glue", 0)), "gale_left": int(ROOMS[id].get("gale", 0))}
+
+
+func _solved(id: String) -> bool:
+	var r: Dictionary = rooms[id]
+	var plates := 0
+	for p in r["tiles"]:
+		if r["tiles"][p] == "p":
+			plates += 1
+			if not r["boxes"].has(p):
+				return false
+	return plates > 0
+
+
+func _is_edge(p: Vector2i) -> bool:
+	return p.x == 0 or p.y == 0 or p.x == COLS - 1 or p.y == ROWS - 1
+
+
+func _is_interior(p: Vector2i) -> bool:
+	return p.x >= 1 and p.x <= COLS - 2 and p.y >= 1 and p.y <= ROWS - 2
+
+
+func _floor(r: Dictionary, p: Vector2i) -> bool:
+	var t: String = r["tiles"].get(p, "#")
+	# an inner gate ('g') is floor once its room is solved
+	return t == "." or t == "p" or t == "i" or t == "s" or (t == "g" and _solved(cur))
+
+
+func _beam_lit(r: Dictionary) -> bool:
+	# lasers are switched off while a crate sits on a switch
+	for p in r["boxes"]:
+		if r["tiles"].get(p, "#") == "s":
+			return false
+	return true
+
+
+func _beam_cells(r: Dictionary) -> Dictionary:
+	# a laser 'z' sits on one wall side and fires away from it until a solid tile stops the beam
+	var cells := {}
+	for e in r["tiles"]:
+		if r["tiles"][e] != "z":
+			continue
+		var sides := []
+		for d in DIR_VEC:
+			var n: Vector2i = e + DIR_VEC[d]
+			if not _is_interior(n) or r["tiles"].get(n, "#") == "#":
+				sides.append(d)
+		if sides.size() != 1:
+			continue
+		var step: Vector2i = -DIR_VEC[sides[0]]
+		var c: Vector2i = e + step
+		while _is_interior(c) and (_floor(r, c) or r["tiles"].get(c, "#") in ["h", "L", "T"]):
+			cells[c] = true
+			c += step
+	return cells
+
+
+func _slide_end(r: Dictionary, start: Vector2i, step: Vector2i) -> Vector2i:
+	# ice keeps a pushed crate moving until the next cell is blocked
+	var dest := start
+	while r["tiles"].get(dest, "#") == "i":
+		var nxt := dest + step
+		if not _is_interior(nxt) or not _floor(r, nxt) or r["boxes"].has(nxt) or _has_floor_item(cur, nxt):
+			break
+		dest = nxt
+	return dest
+
+
+# ---------- two-cell log pieces (mirrors push_piece in tools/crate_solver.py) ----------
+# A piece is a tile 'T' on each of its two cells plus an entry in r["pieces"]: anchor "a" and orientation "o".
+
+
+func _piece_cells(pc: Dictionary) -> Array:
+	var a: Vector2i = pc["a"]
+	return [a, a + (Vector2i(1, 0) if pc["o"] == "H" else Vector2i(0, 1))]
+
+
+func _piece_index(r: Dictionary, cell: Vector2i) -> int:
+	for i in r["pieces"].size():
+		if _piece_cells(r["pieces"][i]).has(cell):
+			return i
+	return -1
+
+
+# A crate on the piece's cell pushes it one step. Returns "roll", "fall", or "" when blocked.
+# With apply false it only checks; with apply true it changes the room (the caller takes the snapshot first).
+func _push_piece(r: Dictionary, cell: Vector2i, step: Vector2i, apply: bool) -> String:
+	var i := _piece_index(r, cell)
+	if i < 0:
+		return ""
+	var pc: Dictionary = r["pieces"][i]
+	var old := _piece_cells(pc)
+	var fresh: Array = []
+	var pits := 0
+	for c in old:
+		var nc: Vector2i = c + step
+		if old.has(nc) or fresh.has(nc):
+			continue  # the piece's own cell
+		fresh.append(nc)
+		if not _is_interior(nc) or r["boxes"].has(nc) or _has_floor_item(cur, nc):
+			return ""
+		var t: String = r["tiles"].get(nc, "#")
+		if t == "h":
+			pits += 1
+		elif t != ".":
+			return ""
+	var fall := pits == 2 and fresh.size() == 2
+	if pits > 0 and not fall:
+		return ""  # one pit is not enough: the piece is blocked by it
+	if not apply:
+		return "fall" if fall else "roll"
+	for c in old:
+		r["tiles"][c] = "."
+	if fall:
+		for c in fresh:
+			r["tiles"][c] = "."
+		r["pieces"].remove_at(i)
+		return "fall"
+	# every cell the piece now covers is a log cell, including the one it still shares with its old place
+	for c in old:
+		r["tiles"][c + step] = "T"
+	pc["a"] = pc["a"] + step
+	return "roll"
+
+
+# ---------- fused crates (Glue Pot): two crates that move as one piece ----------
+# A fused crate is two boxes cells ("fused") plus an entry in r["fused"]: anchor "a" and orientation "o".
+
+
+# The kind of a box: "metal", "fused", or "" for a plain wood crate (wood crates hold true, which is not a String).
+func _box_kind(r: Dictionary, cell: Vector2i) -> String:
+	var v: Variant = r["boxes"].get(cell, false)
+	return v if v is String else ""
+
+
+func _fused_cells(f: Dictionary) -> Array:
+	var a: Vector2i = f["a"]
+	return [a, a + (Vector2i(1, 0) if f["o"] == "H" else Vector2i(0, 1))]
+
+
+func _fused_index(r: Dictionary, cell: Vector2i) -> int:
+	for i in r["fused"].size():
+		if _fused_cells(r["fused"][i]).has(cell):
+			return i
+	return -1
+
+
+# The fused crate under `cell` is pushed one step in `step`. Returns "move", "fill", "bridge" or "" when blocked.
+# It moves as one piece: a cell that cannot move blocks the whole crate. A cell over a pit or a deep gap keeps it
+# up; when both cells would be over pits the crate fills them, and when both are over deep gaps it wedges into a
+# bridge. On ice it keeps sliding as one piece. With apply false it only checks.
+func _push_fused(r: Dictionary, cell: Vector2i, step: Vector2i, apply: bool) -> String:
+	var i := _fused_index(r, cell)
+	if i < 0:
+		return ""
+	var f: Dictionary = r["fused"][i]
+	var old := _fused_cells(f)
+	var moved: Array = []
+	for c in old:
+		moved.append(c + step)
+	if not _fused_free(r, moved, old):
+		return ""
+	while _all_ice(r, moved):
+		var nxt: Array = []
+		for c in moved:
+			nxt.append(c + step)
+		if not _fused_free(r, nxt, old):
+			break
+		moved = nxt
+	var drop := true
+	var deep := false
+	for c in moved:
+		var t: String = r["tiles"].get(c, "#")
+		if t != "h" and t != "D":
+			drop = false
+		if t == "D":
+			deep = true
+	var kind := "move"
+	if drop:
+		kind = "bridge" if deep else "fill"
+	if not apply:
+		return kind
+	for c in old:
+		r["boxes"].erase(c)
+	if drop:
+		for c in moved:
+			if r["tiles"].get(c, "") == "h" or r["tiles"].get(c, "") == "D":
+				r["tiles"][c] = "."
+		r["fused"].remove_at(i)
+	else:
+		for c in moved:
+			r["boxes"][c] = "fused"
+		var lo: Vector2i = moved[0] if (moved[0].y * COLS + moved[0].x) < (moved[1].y * COLS + moved[1].x) else moved[1]
+		f["a"] = lo
+	return kind
+
+
+# Every new cell of a fused crate must be open floor (or a pit or deep gap, which it can cover) and free.
+func _fused_free(r: Dictionary, cells: Array, old: Array) -> bool:
+	for c in cells:
+		if old.has(c):
+			continue
+		if not _is_interior(c) or r["boxes"].has(c) or _has_floor_item(cur, c):
+			return false
+		var t: String = r["tiles"].get(c, "#")
+		if not [".", "p", "i", "s", "h", "D", "a"].has(t):
+			return false
+		if _beam_lit(r) and _beam_cells(r).has(c):
+			return false
+	return true
+
+
+func _all_ice(r: Dictionary, cells: Array) -> bool:
+	for c in cells:
+		if r["tiles"].get(c, "") != "i":
+			return false
+	return true
+
+
+func _snapshot() -> void:
+	undo_stack.append({"cur": cur, "pos": pos, "rooms": rooms.duplicate(true)})
+	if undo_stack.size() > UNDO_LIMIT:
+		undo_stack.pop_front()
+
+
+func _start_anim(from: Vector2i) -> void:
+	player_from = from
+	anim_t = 0.0
+	box_anim = {}
+
+
+# Linear, not smoothstep: a held walk keeps one speed, so steps join without a stop at every cell.
+func _ease() -> float:
+	return anim_t
+
+
+func _show(text: String) -> void:
+	message = text
+	message_time = 4.0
+
+
+func _process(delta: float) -> void:
+	if save_prompt:
+		queue_redraw()
+		return
+	if pause_open:
+		_pause_input()
+		queue_redraw()
+		return
+	_bp_sync()
+	if cur != banner_room:
+		banner_room = cur
+		banner_time = 3.0
+	banner_time = maxf(0.0, banner_time - delta)
+	hover_cell = _room_cell_at(get_viewport().get_mouse_position())
+	if not bp_open:
+		hover_bp = ""
+	_check_gate2()
+	if message_time > 0.0:
+		message_time -= delta
+	if cooldown > 0.0:
+		cooldown -= delta
+	if anim_t < 1.0:
+		anim_t = minf(1.0, anim_t + delta / ANIM_TIME)
+	if panel_open:
+		_panel_input()
+		queue_redraw()
+		return
+	if bp_open:
+		_bp_input()
+		queue_redraw()
+		return
+	if bag_open:
+		_bag_input()
+		queue_redraw()
+		return
+	if menu_open:
+		if Input.is_action_just_pressed("move_down"):
+			menu_cursor = (menu_cursor + 1) % RECIPES.size()
+			craft_confirm = -1
+		if Input.is_action_just_pressed("move_up"):
+			menu_cursor = (menu_cursor + RECIPES.size() - 1) % RECIPES.size()
+			craft_confirm = -1
+		for i in mini(RECIPES.size(), USE_TOOLS.size()):
+			if Input.is_action_just_pressed("tool_%d" % (i + 1)):
+				_try_craft(i)
+		if Input.is_action_just_pressed("interact"):
+			_try_craft(menu_cursor)
+		if Input.is_action_just_pressed("cancel"):
+			menu_open = false
+			craft_confirm = -1
+		queue_redraw()
+		return
+
+	var dir := ""
+	for d in ["N", "S", "W", "E"]:
+		if Input.is_action_just_pressed(DIR_ACTION[d]):
+			buffered_dir = d
+			break
+	if cooldown <= 0.0:
+		if buffered_dir != "":
+			dir = buffered_dir
+		else:
+			for d in ["N", "S", "W", "E"]:
+				if Input.is_action_pressed(DIR_ACTION[d]):
+					dir = d
+					break
+		buffered_dir = ""
+	if dir != "":
+		cooldown = STEP_DELAY
+		_move(dir)
+	if Input.is_action_just_pressed("pause"):
+		pause_open = true
+		pause_cursor = 0
+		pause_view = false
+	if Input.is_action_just_pressed("inventory"):
+		_bp_open()
+	if Input.is_action_just_pressed("inspect"):
+		_inspect()
+	if Input.is_action_just_pressed("undo"):
+		_undo()
+	if Input.is_action_just_pressed("reset"):
+		_reset_room()
+	if Input.is_action_just_pressed("save_game"):
+		SaveGame.manual_save(self)
+	if Input.is_action_just_pressed("load_game"):
+		SaveGame.manual_load(self)
+	if Input.is_action_just_pressed("interact"):
+		_interact()
+	for i in USE_TOOLS.size():
+		if Input.is_action_just_pressed("tool_%d" % (i + 1)):
+			_use_tool(USE_TOOLS[i])
+	if Input.is_action_just_pressed("tool_next"):
+		tool_sel = (tool_sel + 1) % USE_TOOLS.size()
+	if Input.is_action_just_pressed("tool_prev"):
+		tool_sel = (tool_sel + USE_TOOLS.size() - 1) % USE_TOOLS.size()
+	if Input.is_action_just_pressed("tool_use"):
+		_use_tool(USE_TOOLS[tool_sel])
+	queue_redraw()
+
+
+func _move(d: String) -> void:
+	facing = d
+	var target: Vector2i = pos + DIR_VEC[d]
+	var r: Dictionary = rooms[cur]
+	var t: String = r["tiles"].get(target, "#")
+	if _is_edge(target):
+		if t == "x" or (t == "k" and _bag_solved()):
+			_snapshot()
+			pos = target
+			won = true
+			_show("Zone complete. Thanks for trying the first slice.")
+			return
+		if t == "k":
+			_show("The bag door is locked. Fit your crafted tool into its slot on the bag board (B).")
+			return
+		var key: String = _door_key(cur, d, target)
+		if exits.has(key) and (t == "." or (t == "g" and _solved(cur))):
+			_snapshot()
+			var e: Dictionary = exits[key]
+			cur = e["to"]
+			pos = e["arrive"]
+			anim_t = 1.0
+			box_anim = {}
+			SaveGame.autosave(self)
+		return
+	if t == "T":
+		# the player pushes a two-cell log piece one step and takes the cell it leaves
+		var pres := _push_piece(r, target, DIR_VEC[d], false)
+		if pres == "":
+			return
+		_snapshot()
+		_push_piece(r, target, DIR_VEC[d], true)
+		_start_anim(pos)
+		pos = target
+		_show("The log falls into the gap. The gap is floor now." if pres == "fall" else "You push the log.")
+		return
+	if t == "d":
+		_show("A sealed door. Bind a Wooden Shaft and a Coiled Rope together in the bag to open it.")
+		return
+	if r["boxes"].has(target):
+		if _box_kind(r, target) == "fused":
+			var fres := _push_fused(r, target, DIR_VEC[d], false)
+			if fres == "":
+				return
+			_snapshot()
+			_push_fused(r, target, DIR_VEC[d], true)
+			_start_anim(pos)
+			if r["tiles"].get(target, "") != "a":
+				pos = target  # under an arch the fused crate is shoved through and the player stays put
+			_show({"bridge": "The fused crate wedges across the deep gap. It is a bridge now.", "fill": "The fused crate drops into the pits and fills them.", "move": "The fused crates move as one."}[fres])
+			return
+		if _box_kind(r, target) == "metal":  # wood crates hold true; a metal crate holds "metal"
+			_show("The metal crate is too heavy to push. A Magnet Glove or Repulsor Badge can move it.")
+			return
+		var step: Vector2i = DIR_VEC[d]
+		var beyond: Vector2i = target + step
+		if not _is_interior(beyond) or r["boxes"].has(beyond) or _has_floor_item(cur, beyond):
+			return
+		# a crate may not enter a laser beam while the lasers are on
+		if _beam_lit(r) and _beam_cells(r).has(beyond):
+			_show("A laser beam stops the crate.")
+			return
+		var there: String = r["tiles"].get(beyond, "#")
+		if there == "D":
+			# a single crate dropped into a deep gap is lost; the gap stays
+			_snapshot()
+			r["boxes"].erase(target)
+			_start_anim(pos)
+			box_anim = {"from": target, "to": beyond, "sink": true}
+			pos = target
+			_show("The crate falls into the deep gap and is lost.")
+			return
+		var sink := there == "h"
+		if sink:
+			# a crate pushed onto a pit fills it: the pit becomes floor and the crate is gone
+			_snapshot()
+			r["tiles"][beyond] = "."
+		elif there == "T":
+			# a two-cell log piece: it rolls or shoves one step, or falls into a two-cell gap
+			var kind_res := _push_piece(r, beyond, step, false)
+			if kind_res == "":
+				return
+			_snapshot()
+			_push_piece(r, beyond, step, true)
+			if kind_res == "fall":
+				_show("The log falls into the gap. The gap is floor now.")
+			else:
+				_show("The crate moves the log.")
+		elif there == "L":
+			# a log rolls along its length (east or west) and stands still when pushed across
+			var far: Vector2i = beyond + step
+			if step.x == 0 or not _is_interior(far) or r["tiles"].get(far, "#") != "." or r["boxes"].has(far):
+				return
+			_snapshot()
+			r["tiles"][beyond] = "."
+			r["tiles"][far] = "L"
+		elif _floor(r, beyond) or there == "a":
+			_snapshot()
+		else:
+			return
+		var landing := beyond if sink else _slide_end(r, beyond, step)
+		var kind_of_crate: Variant = r["boxes"][target]  # wood (true) or metal
+		r["boxes"].erase(target)
+		if not sink:
+			r["boxes"][landing] = kind_of_crate
+		_start_anim(pos)
+		box_anim = {"from": target, "to": landing, "sink": sink}
+		# under an arch the crate is shoved through and the player stays where they are
+		if r["tiles"].get(target, "") != "a":
+			pos = target
+		if sink:
+			_show("The crate fills the pit.")
+		if _solved(cur):
+			_show("Crates solved.")
+		return
+	if _floor(r, target):
+		_snapshot()
+		_start_anim(pos)
+		pos = target
+		_pick_floor_item(cur, target)
+
+
+func _interact() -> void:
+	var target: Vector2i = pos + DIR_VEC[facing]
+	var t: String = rooms[cur]["tiles"].get(target, "#")
+	if _has_floor_item(cur, target):
+		_pick_floor_item(cur, target)
+		return
+	if t == "W":
+		menu_open = true
+		return
+	if t == "B":
+		if not _solved(cur):
+			_show("The bag board is locked. Solve this room's crate first.")
+			return
+		bag_open = true
+		_show("Bag board. Pick a tool with 1-3, arrows move, F rotates, E places, X takes back, Esc closes.")
+		return
+	if t == "C":
+		if collected.has(cur + ":chest"):
+			_show("The chest is empty.")
+			return
+		if ROOMS[cur]["chest"].get("needs_room", false) and not _solved(cur):
+			_show("The chest is locked. Solve the crate in this room first.")
+			return
+		panel_open = true
+		panel_room = cur
+		panel_cursor = 0
+		_show("A light panel locks the chest. Switch every light off.")
+		return
+	_show("Nothing to use there.")
+
+
+func _tool_works(tool: String, t: String) -> bool:
+	return Tools.works(tool, t, aug_saw or _saw_powered())
+
+
+# Adjacency augment: a Pyre Crystal touching the Hand Saw in the bag powers it while they stay together.
+# The workbench augment (permanent, uses up a crystal) still works on its own.
+func _saw_powered() -> bool:
+	_bp_sync()
+	return bp_layout.has("saw") and bp_layout.has("pyre") and Backpack.touching(_bp_cells("saw"), _bp_cells("pyre"))
+
+
+func _use_tool(tool: String) -> void:
+	if int(inv.get(tool, 0)) < 1:
+		_show("You have not crafted the %s yet." % ITEM_NAMES[tool])
+		return
+	var target: Vector2i = pos + DIR_VEC[facing]
+	var r: Dictionary = rooms[cur]
+	var t: String = r["tiles"].get(target, "#")
+	if tool == "gale":
+		if int(r.get("gale_left", 0)) < 1:
+			_show("The Gale Rune is spent for this room. Reset the room to refill it.")
+			return
+		if not _gust(facing):
+			_show("The gust finds nothing it can move. A crate or log two cells away is needed.")
+			return
+		_show("The gust moves the thing in front of you, away from you.")
+		return
+	if tool == "glue":
+		var c1 := target
+		var c2: Vector2i = target + DIR_VEC[facing]
+		if r["boxes"].get(c1, false) != true or r["boxes"].get(c2, false) != true:
+			_show("Face a crate that has another crate directly behind it.")
+			return
+		if not _is_interior(c1) or not _is_interior(c2):
+			_show("Face a crate that has another crate directly behind it.")
+			return
+		if int(r.get("glue_left", 0)) < 1:
+			_show("The Glue Pot is empty for this room. Reset the room to refill it.")
+			return
+		_snapshot()
+		var positive: bool = facing == "E" or facing == "S"
+		var a: Vector2i = c1 if positive else c2
+		r["boxes"][c1] = "fused"
+		r["boxes"][c2] = "fused"
+		r["fused"].append({"a": a, "o": "H" if DIR_VEC[facing].x != 0 else "V"})
+		r["glue_left"] = int(r.get("glue_left", 0)) - 1
+		_show("The Glue Pot fuses the two crates. They move as one.")
+		return
+	if tool == "oil":
+		if t != "." or not _is_interior(target) or r["boxes"].has(target) or _has_floor_item(cur, target):
+			_show("Oil only works on bare floor in front of you.")
+			return
+		if int(r.get("oil_left", OIL_CHARGES)) < 1:
+			_show("The Oil Dispenser is empty for this room. Reset the room to refill it.")
+			return
+		_snapshot()
+		r["tiles"][target] = "i"
+		r["oil_left"] = int(r.get("oil_left", OIL_CHARGES)) - 1
+		_show("The floor turns slick. Crates slide across it until something stops them.")
+		return
+	if tool in Tools.LODESTONE_TOOLS:
+		# a lodestone can drop a crate into a pit: the crate fills the pit, as a push does
+		# a repulsor can also drive a metal crate into the boulder: both are smashed (the boulder sits on an edge cell)
+		var free := func(p: Vector2i) -> bool:
+			if tool == "repulsor" and r["tiles"].get(p, "#") == "o":
+				return true
+			return _is_interior(p) and (_floor(r, p) or r["tiles"].get(p, "#") == "h") and not r["boxes"].has(p)
+		var mv := Tools.lodestone_move(tool, pos, DIR_VEC[facing], r["boxes"], free)
+		if mv.is_empty():
+			_show("The %s finds no crate it can move there." % ITEM_NAMES[tool])
+			return
+		_snapshot()
+		var kind: Variant = r["boxes"][mv["from"]]
+		r["boxes"].erase(mv["from"])
+		if r["tiles"].get(mv["to"], "#") == "o":
+			r["tiles"][mv["to"]] = "."
+			_show("The metal crate smashes the boulder. Both are gone.")
+		elif r["tiles"].get(mv["to"], "#") == "h":
+			r["tiles"][mv["to"]] = "."
+			_show("The crate drops into the pit and fills it.")
+		else:
+			r["boxes"][mv["to"]] = kind
+			_show("The %s moves the crate." % ITEM_NAMES[tool] + (" Crates solved." if _solved(cur) else ""))
+		return
+	if _tool_works(tool, t):
+		_snapshot()
+		r["tiles"][target] = "."
+		_show("The %s clears the way." % ITEM_NAMES[tool])
+	else:
+		_show("The %s does nothing here." % ITEM_NAMES[tool])
+
+
+# ---------- the Gale Rune's gust (mirrors gust_step in tools/crate_solver.py; test_gale.py has the cases) ----------
+# Looks along the line from the player: the first wooden crate or rolling log two or more cells away moves one cell
+# away from the player. Walls, boulders, metal and fused crates, and anything else solid stop it. The player stays put.
+# Returns true when something moved (only then is a charge spent).
+func _gust(d: String) -> bool:
+	var r: Dictionary = rooms[cur]
+	if int(r.get("gale_left", 0)) < 1:
+		return false
+	var step: Vector2i = DIR_VEC[d]
+	var k := 1
+	var at := Vector2i.ZERO
+	var kind := ""
+	while true:
+		var c: Vector2i = pos + step * k
+		if not _is_interior(c):
+			return false
+		var t: String = r["tiles"].get(c, "#")
+		if r["boxes"].has(c):
+			if k >= 2 and _box_kind(r, c) == "":
+				at = c
+				kind = "crate"
+				break
+			return false
+		if t == "L":
+			if k >= 2:
+				at = c
+				kind = "log"
+				break
+			return false
+		if not (t in [".", "p", "i", "s", "h", "D"]):
+			return false
+		k += 1
+	var dest: Vector2i = at + step
+	var dt: String = r["tiles"].get(dest, "#")
+	if kind == "log":
+		# a rolling log rolls for a crate, not for a player: the gust moves it by hand, onto plain floor only
+		if not _is_interior(dest) or dt != "." or r["boxes"].has(dest) or _has_floor_item(cur, dest):
+			return false
+		_snapshot()
+		r["tiles"][at] = "."
+		r["tiles"][dest] = "L"
+	else:
+		if not _is_interior(dest) or r["boxes"].has(dest) or _has_floor_item(cur, dest) or not (dt in [".", "p", "i", "s", "h", "D"]):
+			return false
+		if _beam_lit(r) and _beam_cells(r).has(dest):
+			return false
+		_snapshot()
+		r["boxes"].erase(at)
+		if dt == "h":
+			r["tiles"][dest] = "."  # a crate fills the pit
+		elif dt == "D":
+			pass  # a single crate dropped into a deep gap is lost; the gap stays
+		else:
+			var landing := _slide_end(r, dest, step) if dt == "i" else dest
+			r["boxes"][landing] = true
+	r["gale_left"] = int(r.get("gale_left", 0)) - 1
+	return true
+
+
+func _craft_preview() -> String:
+	# names the recipe that two touching parts in the bag would make at the workbench
+	for rec in RECIPES:
+		var ins: Array = rec["ins"]
+		if ins.size() != 2 or rec.get("augment", false):
+			continue
+		var a: String = ins[0]
+		var b: String = ins[1]
+		if bp_layout.has(a) and bp_layout.has(b) and Backpack.touching(_bp_cells(a), _bp_cells(b)):
+			return "Craft preview: %s (at the workbench)" % ITEM_NAMES[rec["out"]]
+	return ""
+
+
+func _carried(item: String) -> bool:
+	# a part only counts while it sits in the bag grid; a full bag leaves it out of reach
+	_bp_sync()
+	return bp_layout.has(item)
+
+
+func _craft(i: int) -> void:
+	var rec: Dictionary = RECIPES[i]
+	var out: String = rec["out"]
+	if rec.get("augment", false):
+		if int(inv.get(out, 0)) < 1:
+			_show("You need a Hand Saw before you can augment it.")
+			return
+		if aug_saw:
+			_show("The Hand Saw is already fire-augmented.")
+			return
+		if int(inv.get("pyre", 0)) < 1:
+			_show("You need a Pyre Crystal to augment the Hand Saw.")
+			return
+		inv["pyre"] = int(inv["pyre"]) - 1
+		aug_saw = true
+		menu_open = false
+		_show("Fire-augmented the Hand Saw. It now also burns vines. Augments are permanent too.")
+		SaveGame.autosave(self)
+		return
+	if int(inv.get(out, 0)) > 0:
+		_show("You already crafted the %s." % ITEM_NAMES[out])
+		return
+	for ing in rec["ins"]:
+		if int(inv.get(ing, 0)) < 1:
+			_show("You need a %s for the %s." % [ITEM_NAMES[ing], ITEM_NAMES[out]])
+			return
+	for ing in rec["ins"]:
+		if not _carried(ing):
+			_show("Your bag has no room for the %s. Drop something first." % ITEM_NAMES[ing])
+			return
+	for ing in rec["ins"]:
+		inv[ing] = int(inv[ing]) - 1
+	inv[out] = 1
+	menu_open = false
+	_show("Crafted the %s. Crafting is permanent: its parts are used up." % ITEM_NAMES[out])
+	SaveGame.autosave(self)
+
+
+# Workbench: a two-part recipe also needs its two parts to touch in the bag. The craft rule itself
+# (parts used up, crafting permanent, augment) stays in _craft.
+# A workbench craft: a recipe that is not ready says why; a craft that uses up a shared part asks once more.
+func _try_craft(i: int) -> void:
+	var st: Dictionary = CraftScreens.recipe_state(self, i)
+	if st["state"] != "ready":
+		_show(st["why"])
+		craft_confirm = -1
+		return
+	if CraftScreens.uses_shared_part(self, i) and craft_confirm != i:
+		craft_confirm = i
+		return
+	craft_confirm = -1
+	_craft_from_bench(i)
+
+
+# The pause menu: Resume, Reset room, Controls. Entries live in game/pause_menu.gd.
+func _pause_input() -> void:
+	if pause_view:
+		if Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("interact"):
+			pause_view = false
+		return
+	if Input.is_action_just_pressed("move_down"):
+		pause_cursor = (pause_cursor + 1) % PauseMenu.ENTRIES.size()
+	if Input.is_action_just_pressed("move_up"):
+		pause_cursor = (pause_cursor + PauseMenu.ENTRIES.size() - 1) % PauseMenu.ENTRIES.size()
+	if Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("pause"):
+		pause_open = false
+	if Input.is_action_just_pressed("interact"):
+		var action: String = PauseMenu.ENTRIES[pause_cursor][1]
+		if action == "resume":
+			pause_open = false
+		elif action == "reset":
+			pause_open = false
+			_reset_room()
+		elif action == "save":
+			pause_open = false
+			SaveGame.manual_save(self)
+		elif action == "load":
+			pause_open = false
+			SaveGame.manual_load(self)
+		elif action == "controls":
+			pause_view = true
+
+
+func _craft_from_bench(i: int) -> void:
+	var rec: Dictionary = RECIPES[i]
+	if not rec.get("augment", false) and rec["ins"].size() == 2 and int(inv.get(rec["out"], 0)) < 1:
+		var both_held := true
+		for ing in rec["ins"]:
+			if int(inv.get(ing, 0)) < 1:
+				both_held = false
+		if both_held:
+			_bp_sync()
+			var a: String = rec["ins"][0]
+			var b: String = rec["ins"][1]
+			if not Backpack.touching(_bp_cells(a), _bp_cells(b)):
+				_show("Place the %s and the %s next to each other in the bag to combine them." % [ITEM_NAMES[a], ITEM_NAMES[b]])
+				return
+	_craft(i)
+
+
+# ---------- dropped items (never block progress) ----------
+# A dropped item lies on an open floor cell. Walking onto it or pressing E in front of it picks it up.
+# Crates cannot be pushed onto it, and R (reset room) returns every item dropped in that room to the bag.
+
+func _has_floor_item(room_id: String, p: Vector2i) -> bool:
+	return floor_items.has(room_id) and floor_items[room_id].has(p)
+
+
+func _pick_floor_item(room_id: String, p: Vector2i) -> void:
+	if not _has_floor_item(room_id, p):
+		return
+	var item: String = floor_items[room_id][p]
+	floor_items[room_id].erase(p)
+	inv[item] = int(inv.get(item, 0)) + 1
+	_show("Picked up the %s." % ITEM_NAMES[item])
+
+
+func _drop_held(item: String) -> void:
+	# one unit goes on the open floor cell in front of you
+	if int(inv.get(item, 0)) < 1:
+		return
+	var target: Vector2i = pos + DIR_VEC[facing]
+	var r: Dictionary = rooms[cur]
+	if r["tiles"].get(target, "#") != "." or not _is_interior(target) or r["boxes"].has(target) or _has_floor_item(cur, target):
+		_show("Face an open floor cell to drop the %s." % ITEM_NAMES[item])
+		return
+	inv[item] = int(inv[item]) - 1
+	if not floor_items.has(cur):
+		floor_items[cur] = {}
+	floor_items[cur][target] = item
+	_show("Dropped the %s on the floor. Walk onto it to pick it up again." % ITEM_NAMES[item])
+
+
+func _reconcile_floor_items() -> void:
+	# after an undo, a crate can be back where a dropped item lies: the item returns to the bag
+	for id in floor_items.keys():
+		for p in floor_items[id].keys():
+			if rooms.has(id) and rooms[id]["boxes"].has(p):
+				var item: String = floor_items[id][p]
+				floor_items[id].erase(p)
+				inv[item] = int(inv.get(item, 0)) + 1
+
+
+func _return_room_items(id: String) -> void:
+	if not floor_items.has(id):
+		return
+	for p in floor_items[id].keys():
+		var item: String = floor_items[id][p]
+		inv[item] = int(inv.get(item, 0)) + 1
+	floor_items[id] = {}
+
+
+# ---------- second door (Gatehouse): a shaft and a rope touching in the bag ----------
+
+func _gate2_pattern() -> bool:
+	_bp_sync()
+	return bp_layout.has("shaft") and bp_layout.has("rope") and Backpack.touching(_bp_cells("shaft"), _bp_cells("rope"))
+
+
+func _check_gate2() -> void:
+	# the lodestone is only a cache behind this door: it opens in the Gatehouse, and nowhere else
+	if gate2_open or cur != "r7" or not _gate2_pattern():
+		return
+	gate2_open = true
+	_apply_doors()
+	inv["pyre"] = int(inv.get("pyre", 0)) + 1
+	_show("The second door grinds open. A Pyre Crystal lies in the cache behind it.")
+
+
+func _apply_doors() -> void:
+	# once opened, the door stays open (also after an undo or a room reset rebuilds the tiles)
+	if not gate2_open:
+		return
+	for id in DOOR2_CELL:
+		if rooms.has(id) and rooms[id]["tiles"].get(DOOR2_CELL[id], "") == "d":
+			rooms[id]["tiles"][DOOR2_CELL[id]] = "."
+
+
+# ---------- bag board (layer 5) ----------
+
+func _bag_input() -> void:
+	if Input.is_action_just_pressed("cancel"):
+		bag_open = false
+		return
+	var mv := Vector2i.ZERO
+	if Input.is_action_just_pressed("move_up"):
+		mv = Vector2i(0, -1)
+	elif Input.is_action_just_pressed("move_down"):
+		mv = Vector2i(0, 1)
+	elif Input.is_action_just_pressed("move_left"):
+		mv = Vector2i(-1, 0)
+	elif Input.is_action_just_pressed("move_right"):
+		mv = Vector2i(1, 0)
+	if mv != Vector2i.ZERO:
+		bag_cursor = Vector2i(clampi(bag_cursor.x + mv.x, 0, BAG_W - 1), clampi(bag_cursor.y + mv.y, 0, BAG_H - 1))
+	for i in TOOLS.size():
+		if Input.is_action_just_pressed("tool_%d" % (i + 1)):
+			_bag_select(TOOLS[i])
+	if Input.is_action_just_pressed("rotate"):
+		_bag_rotate()
+	if Input.is_action_just_pressed("interact"):
+		_bag_place()
+	if Input.is_action_just_pressed("pickup"):
+		_bag_pickup()
+
+
+func _bag_select(tool: String) -> void:
+	if int(inv.get(tool, 0)) < 1:
+		_show("You have not crafted the %s yet." % ITEM_NAMES[tool])
+		return
+	bag_sel = tool
+	_show("Selected the %s. F rotates, E places." % ITEM_NAMES[tool])
+
+
+func _bag_rotate() -> void:
+	if bag_sel == "":
+		_show("Pick a tool first (1-3).")
+		return
+	bag_rot[bag_sel] = (int(bag_rot.get(bag_sel, 0)) + 1) % 4
+
+
+func _bag_cells(tool: String, at: Vector2i) -> Array:
+	return _shape_cells(BAG_SHAPE[tool], int(bag_rot.get(tool, 0)), at)
+
+
+func _bag_fits(tool: String, cells: Array) -> bool:
+	for c in cells:
+		if c.x < 0 or c.y < 0 or c.x >= BAG_W or c.y >= BAG_H:
+			return false
+	for other in bag_placed.keys():
+		if other == tool:
+			continue
+		for c in bag_placed[other]:
+			if cells.has(c):
+				return false
+	return true
+
+
+func _bag_place() -> void:
+	if bag_sel == "":
+		_show("Pick a tool first (1-3).")
+		return
+	var cells := _bag_cells(bag_sel, bag_cursor)
+	if not _bag_fits(bag_sel, cells):
+		_show("That spot is off the board or overlaps another piece.")
+		return
+	bag_placed[bag_sel] = cells
+	_show("Placed. The door is %s." % ("open" if _bag_solved() else "still locked"))
+
+
+func _bag_pickup() -> void:
+	if bag_sel != "" and bag_placed.has(bag_sel):
+		bag_placed.erase(bag_sel)
+		_show("Took the %s back." % ITEM_NAMES[bag_sel])
+
+
+func _same_cells(a: Array, b: Array) -> bool:
+	if a.size() != b.size():
+		return false
+	for c in a:
+		if not b.has(c):
+			return false
+	return true
+
+
+func _bag_solved() -> bool:
+	var owned := 0
+	for t in TOOLS:
+		if int(inv.get(t, 0)) > 0:
+			owned += 1
+			if not bag_placed.has(t) or not _same_cells(bag_placed[t], BAG_TARGET[t]):
+				return false
+	return owned > 0
+
+
+# ---------- shared shape helpers ----------
+
+# ---------- backpack ----------
+
+func _shape_cells(shape: Array, rot: int, at: Vector2i) -> Array:
+	return Backpack.shape_cells(shape, rot, at)
+
+
+func _bp_cells(item: String) -> Array:
+	return Backpack.cells_of(bp_layout, item, BP_SHAPE)
+
+
+func _bp_fits(item: String, cells: Array) -> bool:
+	return Backpack.fits(bp_layout, item, cells, BP_SHAPE, BP_W, BP_H)
+
+
+func _bp_cells_for(item: String, origin: Vector2i, rot: int, flip: bool) -> Array:
+	return Backpack.shape_cells(BP_SHAPE[item], rot, origin, flip)
+
+
+func _bp_sync() -> void:
+	Backpack.sync(bp_layout, inv, BP_SHAPE, BP_W, BP_H)
+	if bp_sel != "" and not bp_layout.has(bp_sel):
+		bp_sel = ""
+
+
+func _bp_item_at(c: Vector2i) -> String:
+	return Backpack.item_at(bp_layout, c, BP_SHAPE)
+
+
+# Full backpack grid: its top-left corner on screen (matches _draw_backpack).
+func _bp_grid_origin() -> Vector2:
+	return BackpackScreen.GRID_ORIGIN
+
+
+func _bp_cell_at(mouse: Vector2) -> Vector2i:
+	var local := (mouse - _bp_grid_origin()) / BP_FULL_CELL
+	return Vector2i(floori(local.x), floori(local.y))
+
+
+func _input(event: InputEvent) -> void:
+	if save_prompt:
+		if event is InputEventKey and event.pressed and not event.echo:
+			last_device = "key"
+			SaveGame.prompt_key(self, event.keycode)
+			queue_redraw()
+			return
+		if event is InputEventJoypadButton and event.pressed:
+			last_device = "pad"
+			SaveGame.prompt_button(self, event.button_index)
+			queue_redraw()
+			return
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		last_device = "pad"
+	elif event is InputEventKey and event.pressed:
+		last_device = "key"
+	if event is InputEventMouseMotion and bp_open:
+		hover_bp = _bp_item_at(_bp_cell_at(event.position))
+	if not bp_open or not (event is InputEventMouse):
+		return
+	var cell := _bp_cell_at(event.position)
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+			var hit := _bp_item_at(cell)
+			if hit != "":
+				drag_item = hit
+				drag_from = bp_layout[hit]["origin"]
+				drag_grab = cell - drag_from
+				drag_target = drag_from
+				bp_sel = hit
+				bp_cursor = cell
+				queue_redraw()
+		elif mb.button_index == MOUSE_BUTTON_LEFT and not mb.pressed and drag_item != "":
+			_bp_end_drag(cell)
+		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
+			var turn := _bp_item_at(cell)
+			if turn != "" and drag_item == "":
+				var l: Dictionary = bp_layout[turn]
+				var nr := (int(l["rot"]) + 1) % 4
+				if _bp_fits(turn, _bp_cells_for(turn, l["origin"], nr, bool(l.get("flip", false)))):
+					l["rot"] = nr
+					_show("Turned the %s." % ITEM_NAMES[turn])
+				else:
+					_show("It does not fit turned that way.")
+				queue_redraw()
+	elif event is InputEventMouseMotion and drag_item != "":
+		drag_target = cell - drag_grab
+		queue_redraw()
+
+
+# Lets go of a dragged item: it stays where it fits, or goes back where it was.
+func _bp_end_drag(cell: Vector2i) -> void:
+	var item := drag_item
+	var target := cell - drag_grab
+	drag_item = ""
+	var l: Dictionary = bp_layout[item]
+	var cells := _bp_cells_for(item, target, int(l["rot"]), bool(l.get("flip", false)))
+	if _bp_fits(item, cells):
+		l["origin"] = target
+		bp_cursor = target
+		_show("Placed the %s." % ITEM_NAMES[item])
+	else:
+		l["origin"] = drag_from
+		bp_cursor = drag_from
+		_show("No room for the %s there. It went back." % ITEM_NAMES[item])
+	bp_sel = ""
+	_bp_sync()
+	queue_redraw()
+
+
+func _bp_open() -> void:
+	if menu_open or bag_open:
+		return
+	bp_open = true
+	_bp_sync()
+	_show("Backpack. Arrows move the cursor or a held item. E picks up and drops, F rotates, I or Esc closes.")
+
+
+func _bp_input() -> void:
+	if Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("inventory"):
+		bp_open = false
+		bp_sel = ""
+		return
+	var mv := Vector2i.ZERO
+	if Input.is_action_just_pressed("move_up"):
+		mv = Vector2i(0, -1)
+	elif Input.is_action_just_pressed("move_down"):
+		mv = Vector2i(0, 1)
+	elif Input.is_action_just_pressed("move_left"):
+		mv = Vector2i(-1, 0)
+	elif Input.is_action_just_pressed("move_right"):
+		mv = Vector2i(1, 0)
+	if mv != Vector2i.ZERO:
+		if bp_sel != "":
+			var l: Dictionary = bp_layout[bp_sel]
+			var no: Vector2i = l["origin"] + mv
+			if _bp_fits(bp_sel, _bp_cells_for(bp_sel, no, int(l["rot"]), bool(l.get("flip", false)))):
+				l["origin"] = no
+				bp_cursor = no
+			else:
+				_show("No room that way.")
+		else:
+			bp_cursor = Vector2i(clampi(bp_cursor.x + mv.x, 0, BP_W - 1), clampi(bp_cursor.y + mv.y, 0, BP_H - 1))
+	if Input.is_action_just_pressed("interact"):
+		if bp_sel == "":
+			var hit := _bp_item_at(bp_cursor)
+			if hit == "":
+				_show("Nothing at the cursor.")
+			else:
+				bp_sel = hit
+				bp_cursor = bp_layout[hit]["origin"]
+				_show("Holding the %s. Arrows move it, F rotates, G flips, E drops it in the bag." % ITEM_NAMES[hit])
+		else:
+			_show("Put the %s down." % ITEM_NAMES[bp_sel])
+			bp_sel = ""
+	if Input.is_action_just_pressed("rotate") and bp_sel != "":
+		var l2: Dictionary = bp_layout[bp_sel]
+		var nr := (int(l2["rot"]) + 1) % 4
+		if _bp_fits(bp_sel, _bp_cells_for(bp_sel, l2["origin"], nr, bool(l2.get("flip", false)))):
+			l2["rot"] = nr
+		else:
+			_show("It does not fit turned that way.")
+	if Input.is_action_just_pressed("flip") and bp_sel != "":
+		var l3: Dictionary = bp_layout[bp_sel]
+		var nf := not bool(l3.get("flip", false))
+		if _bp_fits(bp_sel, _bp_cells_for(bp_sel, l3["origin"], int(l3["rot"]), nf)):
+			l3["flip"] = nf
+		else:
+			_show("It does not fit mirrored that way.")
+	if Input.is_action_just_pressed("pickup"):
+		# X drops one unit of the held item (or the item under the cursor) on the floor in front of you
+		var item := bp_sel if bp_sel != "" else _bp_item_at(bp_cursor)
+		if item == "":
+			_show("Nothing to drop here.")
+		else:
+			_drop_held(item)
+			_bp_sync()
+
+
+# ---------- chest puzzles: light panels, colour sequences, pipe rotation ----------
+# Each chest has one panel type. A panel's state is the start state replayed with the press history,
+# so undo is "drop the last press" and reset is "clear the history".
+
+const PuzzlePanels := preload("res://prototype/game/puzzle_panels.gd")
+const Backpack := preload("res://prototype/game/backpack.gd")
+const Tools := preload("res://prototype/game/tools.gd")
+const Describe := preload("res://prototype/game/describe.gd")
+const BackpackScreen := preload("res://prototype/game/backpack_screen.gd")
+const SaveGame := preload("res://prototype/game/save_game.gd")
+const ChestPanel := preload("res://prototype/game/chest_panel.gd")
+const CraftScreens := preload("res://prototype/game/craft_screens.gd")
+const Controls := preload("res://prototype/game/controls.gd")
+const PauseMenu := preload("res://prototype/game/pause_menu.gd")
+const PlayHud := preload("res://prototype/game/play_hud.gd")
+const SEQ_COLORS := [Color(0.9, 0.3, 0.3), Color(0.35, 0.55, 1.0), Color(0.35, 0.85, 0.4), Color(0.95, 0.8, 0.3)]
+# Each colour also has a shape (circle, square, triangle, diamond), so the order works without colour.
+const SEQ_NAMES := ["red circle", "blue square", "green triangle", "gold diamond"]
+
+
+func _panel_history(id: String) -> Array:
+	if not panels.has(id):
+		panels[id] = []
+	return panels[id]
+
+
+func _panel_state(id: String, history: Array) -> Variant:
+	var ch: Dictionary = ROOMS[id]["chest"]
+	return PuzzlePanels.state(ch["type"], ch["start"], history)
+
+
+func _panel_solved(id: String, history: Array) -> bool:
+	var ch: Dictionary = ROOMS[id]["chest"]
+	return PuzzlePanels.solved(ch["type"], ch["start"], history)
+
+
+func _panel_toggle(cells: Array, i: int) -> void:
+	PuzzlePanels.toggle_lights(cells, i)
+
+
+func _panel_press(i: int) -> void:
+	if not panel_open:
+		return
+	var hist := _panel_history(panel_room)
+	hist.append(i)
+	if _panel_solved(panel_room, hist):
+		_chest_open(panel_room)
+
+
+func _panel_undo() -> void:
+	var hist := _panel_history(panel_room)
+	if hist.is_empty():
+		_show("Nothing to undo on this panel.")
+		return
+	hist.pop_back()
+
+
+func _panel_reset() -> void:
+	panels[panel_room] = []
+	_show("Panel reset.")
+
+
+func _chest_open(id: String) -> void:
+	if collected.has(id + ":chest"):
+		return
+	var item: String = ROOMS[id]["chest"]["item"]
+	collected[id + ":chest"] = true
+	inv[item] = int(inv.get(item, 0)) + 1
+	panel_open = false
+	_show("The chest opens. Found the %s." % ITEM_NAMES[item])
+	SaveGame.autosave(self)
+
+
+func _panel_input() -> void:
+	if Input.is_action_just_pressed("cancel"):
+		panel_open = false
+		return
+	var kind: String = ROOMS[panel_room]["chest"]["type"]
+	var mv := Vector2i.ZERO
+	if Input.is_action_just_pressed("move_up"):
+		mv = Vector2i(0, -1)
+	elif Input.is_action_just_pressed("move_down"):
+		mv = Vector2i(0, 1)
+	elif Input.is_action_just_pressed("move_left"):
+		mv = Vector2i(-1, 0)
+	elif Input.is_action_just_pressed("move_right"):
+		mv = Vector2i(1, 0)
+	if mv != Vector2i.ZERO:
+		if kind == "sequence":
+			panel_cursor = clampi(panel_cursor + mv.x, 0, 3)
+		elif kind == "count_match":
+			panel_cursor = clampi(panel_cursor + mv.x, 0, 2)
+		else:
+			var r := clampi(panel_cursor / 3 + mv.y, 0, 2)
+			var c := clampi(panel_cursor % 3 + mv.x, 0, 2)
+			panel_cursor = r * 3 + c
+	if Input.is_action_just_pressed("interact") and panel_open:
+		_panel_press(panel_cursor)
+	if Input.is_action_just_pressed("undo") and panel_open:
+		_panel_undo()
+	if Input.is_action_just_pressed("reset") and panel_open:
+		_panel_reset()
+
+
+# A colour's shape, drawn at centre c with half-size s. Shape k belongs to colour k.
+func _draw_glyph(k: int, c: Vector2, s: float) -> void:
+	var col: Color = SEQ_COLORS[k]
+	match k:
+		0:
+			draw_circle(c, s, col)
+			draw_arc(c, s, 0.0, TAU, 24, Color.BLACK, 1.5)
+		1:
+			draw_rect(Rect2(c - Vector2(s, s), Vector2(2 * s, 2 * s)), col)
+			draw_rect(Rect2(c - Vector2(s, s), Vector2(2 * s, 2 * s)), Color.BLACK, false, 1.5)
+		2:
+			var tri := PackedVector2Array([c + Vector2(0, -s), c + Vector2(s, s), c + Vector2(-s, s)])
+			draw_colored_polygon(tri, col)
+			draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color.BLACK, 1.5)
+		_:
+			var dia := PackedVector2Array([c + Vector2(0, -s), c + Vector2(s, 0), c + Vector2(0, s), c + Vector2(-s, 0)])
+			draw_colored_polygon(dia, col)
+			draw_polyline(PackedVector2Array([dia[0], dia[1], dia[2], dia[3], dia[0]]), Color.BLACK, 1.5)
+
+
+# The lock order, shown in the room's top margin while the colour lock is shut.
+func _draw_sequence_clue(font: Font) -> void:
+	var ch: Dictionary = ROOMS[cur]["chest"]
+	if ch.get("type", "") != "sequence" or collected.has(cur + ":chest"):
+		return
+	draw_string(font, Vector2(420, 52), "Lock order:", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
+	for i in ch["start"].size():
+		var c := Vector2(540 + i * 52, 42)
+		_draw_glyph(int(ch["start"][i]), c, 12.0)
+
+
+func _draw_panel(font: Font) -> void:
+	ChestPanel.draw(self, font)
+func _undo() -> void:
+	if undo_stack.is_empty():
+		_show("Nothing to undo.")
+		return
+	var s: Dictionary = undo_stack.pop_back()
+	cur = s["cur"]
+	pos = s["pos"]
+	anim_t = 1.0
+	box_anim = {}
+	rooms = s["rooms"]
+	won = false
+	_apply_doors()
+	_reconcile_floor_items()
+	_show("Undone. Crafting, augments and collected items stay.")
+
+
+func _reset_room() -> void:
+	_snapshot()
+	rooms[cur] = _fresh_room(cur)
+	_return_room_items(cur)
+	pos = ROOMS[cur]["spawn"]
+	anim_t = 1.0
+	box_anim = {}
+	_show("Room reset. Crafted tools, augments and collected items stay. Items dropped here are back in your bag.")
+
+
+# ---------- drawing: 16-bit style, all shapes are original ----------
+
+# ---------- drawing: pixel art from prototype/art, named in art/assets.json (see art/README.md) ----------
+
+const ART_DIR := "res://prototype/art/"
+const TILE_PX := 16  # the player sheet is cut into 16px frames
+# Overlay tiles: their images are see-through, so the floor is painted under them first.
+const OVERLAY_TILES := ["p", "o", "v", "l", "T", "W", "B", "h", "L", "s"]
+var art_tex := {}  # tile name -> Texture2D
+var item_tex := {}  # item id -> Texture2D
+var player_tex: Texture2D = null
+var placeholder_tex: Texture2D = null
+var ui_stone: Texture2D = null  # nine-patch frame, stone (art/tiles/ui_stone.png)
+var ui_wood: Texture2D = null  # nine-patch frame, wood
+var _ui_font: Font = null  # Press Start 2P (OFL), see fonts/OFL.txt
+
+
+# The pixel font, or the default if it has not loaded yet (so nothing is drawn with a null font).
+func _font() -> Font:
+	return _ui_font if _ui_font != null else ThemeDB.fallback_font
+
+
+func _load_art() -> void:
+	# a missing or unreadable image is drawn as a black and magenta check, so the game still runs
+	placeholder_tex = _placeholder()
+	_ui_font = load("res://prototype/fonts/PressStart2P-Regular.ttf")
+	var assets = JSON.parse_string(FileAccess.get_file_as_string(ART_DIR + "assets.json"))
+	if typeof(assets) != TYPE_DICTIONARY:
+		push_warning("prototype/art/assets.json could not be read: every image is a placeholder")
+		assets = {}
+	for n in assets.get("tiles", {}):
+		art_tex[n] = _load_png(ART_DIR + str(assets["tiles"][n]))
+	ui_stone = art_tex.get("ui_stone", placeholder_tex)
+	ui_wood = art_tex.get("ui_wood", placeholder_tex)
+	for n in assets.get("items", {}):
+		item_tex[n] = _load_png(ART_DIR + str(assets["items"][n]))
+	# the hero is chosen in assets.json ("active_hero" names an entry under "heroes"); each hero is one sheet
+	var heroes: Dictionary = assets.get("heroes", {})
+	var hero_id := str(assets.get("active_hero", ""))
+	var sheet := str(heroes[hero_id]["sheet"]) if heroes.has(hero_id) else str(assets.get("player", "player.png"))
+	player_tex = _load_png(ART_DIR + sheet)
+
+
+func _load_png(path: String) -> Texture2D:
+	var img := Image.load_from_file(path)
+	if img == null:
+		push_warning("missing art file %s: drawn as a placeholder" % path)
+		return placeholder_tex
+	return ImageTexture.create_from_image(img)
+
+
+func _placeholder() -> Texture2D:
+	var img := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	for y in 16:
+		for x in 16:
+			img.set_pixel(x, y, Color(1, 0, 1) if ((x / 4) + (y / 4)) % 2 == 0 else Color(0, 0, 0))
+	return ImageTexture.create_from_image(img)
+
+
+func _spr(name: String, rect: Rect2, tint: Color = Color.WHITE) -> void:
+	draw_texture_rect(art_tex.get(name, placeholder_tex), rect, false, tint)
+
+
+func _spr_item(item: String, rect: Rect2) -> void:
+	draw_texture_rect(item_tex.get(item, placeholder_tex), rect, false)
+
+
+func _hash(p: Vector2i) -> int:
+	return ((p.x * 73856093) ^ (p.y * 19349663)) & 0x7fffffff
+
+
+func _panel(rect: Rect2) -> void:
+	# opaque, so nothing shows through the panel
+	draw_rect(rect, HUD_BG)
+	draw_rect(rect, HUD_EDGE, false, 3.0)
+	draw_rect(rect.grow(-4), Color(0.45, 0.5, 0.8, 1.0), false, 1.0)
+	# notched corners give the panel a pixel-frame look
+	for c in [rect.position, Vector2(rect.end.x - 6, rect.position.y), Vector2(rect.position.x, rect.end.y - 6), rect.end - Vector2(6, 6)]:
+		draw_rect(Rect2(c, Vector2(6, 6)), Color(0, 0, 0, 0))
+
+
+# Wall decoration, drawn in soft colours so it never reads as a puzzle object. Each room gets at most four torches,
+# spaced at least four cells apart; the other wall faces vary with cracks and banners. Chosen by position, so the
+# same room always looks the same.
+var _torch_cache := {}
+
+
+func _torch_cells(room: String, tiles: Dictionary) -> Dictionary:
+	if _torch_cache.has(room):
+		return _torch_cache[room]
+	var picks: Array = []
+	for y in ROWS:
+		for x in COLS:
+			var p := Vector2i(x, y)
+			if picks.size() >= 4:
+				break
+			if tiles.get(p, "#") != "#" or tiles.get(p + Vector2i(0, 1), "#") == "#":
+				continue
+			if _hash(p) % 3 != 0:
+				continue
+			var far := true
+			for q in picks:
+				if absi(q.x - x) + absi(q.y - y) < 4:
+					far = false
+			if far:
+				picks.append(p)
+	var out := {}
+	for q in picks:
+		out[q] = true
+	_torch_cache[room] = out
+	return out
+
+
+func _wall_decor(p: Vector2i, tiles: Dictionary, rect: Rect2) -> void:
+	if tiles.get(p + Vector2i(0, 1), "#") == "#":
+		return
+	var h := _hash(p)
+	if _torch_cells(cur, tiles).has(p):
+		var c := rect.position + Vector2(rect.size.x * 0.5, rect.size.y * 0.42)
+		draw_circle(c, 26.0, Color(1.0, 0.7, 0.3, 0.12))
+		draw_circle(c, 14.0, Color(1.0, 0.7, 0.3, 0.12))
+		draw_rect(Rect2(c + Vector2(-4, 2), Vector2(8, 12)), Color(0.32, 0.26, 0.22))
+		draw_circle(c + Vector2(0, -2), 4.0, Color(1.0, 0.62, 0.2))
+		draw_circle(c + Vector2(0, -4), 2.0, Color(1.0, 0.9, 0.5))
+	elif h % 7 == 3:
+		var a := rect.position + Vector2(rect.size.x * 0.3, rect.size.y * 0.3)
+		draw_line(a, a + Vector2(8, 10), Color(0.12, 0.12, 0.18, 0.7), 2.0)
+		draw_line(a + Vector2(8, 10), a + Vector2(16, 8), Color(0.12, 0.12, 0.18, 0.7), 2.0)
+	elif h % 11 == 5:
+		# a banner: a cloth hanging from a bar, with a gold trim
+		var b := Rect2(rect.position + Vector2(rect.size.x * 0.28, rect.size.y * 0.18), Vector2(rect.size.x * 0.44, rect.size.y * 0.62))
+		draw_rect(Rect2(b.position + Vector2(-3, -2), Vector2(b.size.x + 6, 3)), Color(0.45, 0.4, 0.3))
+		draw_rect(b, Color(0.42, 0.14, 0.18))
+		draw_rect(Rect2(b.position, Vector2(b.size.x, 3)), Color(0.85, 0.66, 0.3))
+		draw_rect(Rect2(b.position + Vector2(0, b.size.y - 3), Vector2(b.size.x, 3)), Color(0.85, 0.66, 0.3))
+
+
+# Floor decoration against a wall: a little moss along the foot of the wall. Low contrast, so the floor stays calm.
+func _floor_decor(p: Vector2i, tiles: Dictionary, rect: Rect2) -> void:
+	if tiles.get(p + Vector2i(0, -1), ".") != "#":
+		return
+	if _hash(p) % 3 != 0:
+		return
+	for k in 4:
+		var x := rect.position.x + 6.0 + k * 13.0 + float(_hash(p + Vector2i(k, 0)) % 4)
+		draw_rect(Rect2(x, rect.position.y + 4.0, 4, 3), Color(0.35, 0.55, 0.3, 0.45))
+
+
+# true when no floor-like cell lies within two cells: the wall is deep inside solid rock
+func _wall_is_far(p: Vector2i, tiles: Dictionary) -> bool:
+	for dy in range(-2, 3):
+		for dx in range(-2, 3):
+			if tiles.get(p + Vector2i(dx, dy), "#") != "#":
+				return false
+	return true
+
+
+func _room_tint(id: String) -> Color:
+	# the side areas each have their own colour: cold for the Glue rooms, rusty for the Metal Cache
+	match id:
+		"r8":
+			return Color(1.0, 0.94, 0.84)
+		"r9":
+			return Color(1.06, 0.9, 0.82)
+		"r10":
+			return Color(1.0, 0.92, 0.94)
+		"r11":
+			return Color(0.94, 0.98, 1.04)
+		"r12":
+			return Color(0.84, 0.94, 1.08)
+		"r13":
+			return Color(0.8, 0.9, 1.12)
+	# each area gets its own floor colour: crate rooms sand, maze rooms greener, gatehouse violet
+	match id:
+		"r3", "r4", "r5", "r6":
+			return Color(0.9, 1.0, 0.88)
+		"r7":
+			return Color(0.96, 0.9, 1.06)
+	return Color(1, 1, 1)
+
+
+func _wall_name(p: Vector2i, tiles: Dictionary) -> String:
+	var below: bool = tiles.get(p + Vector2i(0, 1), "#") != "#"
+	var above: bool = tiles.get(p + Vector2i(0, -1), "#") != "#"
+	var west: bool = tiles.get(p + Vector2i(-1, 0), "#") != "#"
+	var east: bool = tiles.get(p + Vector2i(1, 0), "#") != "#"
+	if below:
+		if west and east:
+			return "wall_face_we"
+		if west:
+			return "wall_face_w"
+		if east:
+			return "wall_face_e"
+		return "wall_face"
+	if above:
+		return "wall_cap"
+	return "wall_block"
+
+
+func _decor_name(p: Vector2i, room_id: String) -> String:
+	# small, walkable decoration on plain floor only; never on edges or objects
+	if _is_edge(p) or _hash(p) % 13 != 0:
+		return ""
+	match room_id:
+		"r3", "r4", "r5", "r6":
+			return "decor_grass" if (_hash(p) >> 4) % 2 == 0 else "decor_flower"
+	return "decor_pebble"
+
+
+func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint: Color) -> void:
+	var floor_name := "floor%d" % (_hash(p) % 6)
+	if OVERLAY_TILES.has(t):
+		_spr(floor_name, rect, tint)  # overlay images are see-through: the floor goes under them
+	match t:
+		"#":
+			# walls far from any floor are darker, so the eye goes to the playable part of the room
+			var wall_tint := tint * (0.7 if _wall_is_far(p, tiles) else 1.0)
+			_spr(_wall_name(p, tiles), rect, Color(wall_tint.r, wall_tint.g, wall_tint.b, 1.0))
+			_wall_decor(p, tiles, rect)
+			return
+		"p":
+			_spr("plate", rect, tint)
+		"g":
+			if _solved(cur):
+				_spr(floor_name, rect, tint)
+			else:
+				_spr("gate", rect, tint)
+		"k":
+			_spr("exit" if _bag_solved() else "bagdoor", rect, tint)
+		"o":
+			_spr("boulder", rect, tint)
+		"v":
+			_spr("vine", rect, tint)
+		"l", "T":
+			_spr("log", rect, tint)
+		"W":
+			_spr("bench", rect, tint)
+		"B":
+			_spr("bagboard", rect, tint)
+		"a":
+			# a low arch: crates pass under it; the player never stands on it. The arch itself is drawn over the crate
+			# (see _draw_arch), so its posts and lintel show even with a crate on it.
+			_spr(floor_name, rect, tint)
+		"D":
+			# a deep gap: a stone lip, then bands that get darker toward the bottom, so it reads as deeper than a pit
+			draw_rect(rect, Color(0.30, 0.28, 0.34), true)
+			draw_rect(Rect2(rect.position + Vector2(3, 3), rect.size - Vector2(6, 6)), Color(0.10, 0.09, 0.14), true)
+			draw_rect(Rect2(rect.position + Vector2(6, 6), rect.size - Vector2(12, 12)), Color(0.05, 0.05, 0.10), true)
+			draw_rect(Rect2(rect.position + Vector2(9, 9), rect.size - Vector2(18, 18)), Color(0.02, 0.02, 0.05), true)
+			draw_rect(Rect2(rect.position + Vector2(3, 3), Vector2(rect.size.x - 6, 3)), Color(0.55, 0.52, 0.60), true)
+			draw_rect(Rect2(rect.position + Vector2(3, 3), Vector2(3, rect.size.y - 6)), Color(0.45, 0.42, 0.50), true)
+		"d":
+			_spr("gate", rect, tint)
+		"x":
+			_spr("exit", rect, tint)
+		"i":
+			_spr("ice", rect, tint)
+		"h":
+			_spr("pit", rect, tint)
+		"L":
+			_spr("roll_log", rect, tint)
+		"z":
+			_spr("laser", rect, tint)
+		"s":
+			_spr("switch", rect, tint)
+		"C":
+			_spr(floor_name, rect, tint)
+			var opened: bool = collected.has(cur + ":chest")
+			_spr("chest_open" if opened else "chest", rect, tint)
+			# the item sits above the chest, so the player can read what it holds
+			var bob := 0.0 if opened else sin(Time.get_ticks_msec() / 400.0 + p.x) * 1.5
+			_draw_icon(ROOMS[cur]["chest"]["item"], Rect2(rect.position + Vector2(13, -2 + bob), Vector2(22, 22)))
+		_:
+			_spr(floor_name, rect, tint)
+			var deco := _decor_name(p, cur)
+			if deco != "":
+				_spr(deco, rect, tint)
+			_floor_decor(p, tiles, rect)
+	# a lit laser beam tints the cells it covers, so the crate rule is visible on the board
+	if t != "#" and _beam_lit(rooms[cur]) and _beam_cells(rooms[cur]).has(p):
+		draw_rect(rect, Color(1.0, 0.2, 0.2, 0.22))
+	# shadow along the top of a floor cell that sits under a wall
+	if tiles.get(p + Vector2i(0, -1), ".") == "#" and t != "#":
+		draw_rect(Rect2(rect.position, Vector2(TILE, 10)), Color(0, 0, 0, 0.26))
+
+
+# A low arch: two stone posts down the sides and a lintel across the top. The middle stays open, so a crate under it shows.
+func _draw_arch(rect: Rect2) -> void:
+	var stone := Color(0.52, 0.49, 0.55)
+	var stone_l := Color(0.70, 0.67, 0.74)
+	var stone_d := Color(0.30, 0.28, 0.34)
+	var w := rect.size.x
+	var h := rect.size.y
+	var post := w * 0.22
+	for x in [rect.position.x, rect.end.x - post]:
+		var pr := Rect2(x, rect.position.y + h * 0.12, post, h * 0.88)
+		draw_rect(pr, stone)
+		draw_rect(Rect2(pr.position, Vector2(post, 4)), stone_l)
+		draw_rect(Rect2(pr.position + Vector2(0, pr.size.y - 4), Vector2(post, 4)), stone_d)
+	var lintel := Rect2(rect.position.x, rect.position.y, w, h * 0.22)
+	draw_rect(lintel, stone)
+	draw_rect(Rect2(lintel.position, Vector2(w, 4)), stone_l)
+	draw_rect(Rect2(lintel.position + Vector2(0, lintel.size.y - 4), Vector2(w, 4)), stone_d)
+	draw_rect(Rect2(rect.position.x + post, rect.position.y + h * 0.22, w - 2 * post, 3), stone_d)
+	draw_rect(rect, Color(0.12, 0.10, 0.14), false, 2.0)
+
+
+func _draw_motes(tint: Color) -> void:
+	# drifting dust motes for ambience; they never cover the floor for long
+	var t := Time.get_ticks_msec() / 1000.0
+	var col := Color(1.0, 0.96, 0.8, 0.35)
+	if tint.g > tint.r:
+		col = Color(0.85, 1.0, 0.8, 0.35)
+	elif tint.b > tint.g:
+		col = Color(0.9, 0.82, 1.0, 0.35)
+	for i in 12:
+		var hx := _hash(Vector2i(i, 7))
+		var speed := 6.0 + float(i % 3) * 3.0
+		var x := ORIGIN.x + float(hx % (COLS * TILE)) + sin(t + i) * 4.0
+		var y := ORIGIN.y + fposmod(float((hx >> 5) % (ROWS * TILE)) - t * speed, float(ROWS * TILE))
+		draw_rect(Rect2(x, y, 2, 2), col)
+
+
+func _draw_icon(item: String, r: Rect2) -> void:
+	# icons stay square and centred, so a two-cell item does not stretch its icon
+	var s := minf(r.size.x, r.size.y)
+	_spr_item(item, Rect2(r.get_center() - Vector2(s, s) * 0.5, Vector2(s, s)))
+
+
+# Horizontal centre of each player frame's drawn pixels (in its 16-pixel cell). Most frames centre at 8; the
+# push frames of the west- and east-facing rows sit 1 and 1 pixel off, which made the body jump when a push began.
+const FRAME_CENTRE := {"1,3": 7.0, "1,4": 7.0, "2,3": 9.0, "2,4": 9.0}
+
+
+func _draw_player(center: Vector2, col: int) -> void:
+	var row: int = {"S": 0, "W": 1, "E": 2, "N": 3}[facing]
+	var centre: float = FRAME_CENTRE.get("%d,%d" % [row, col], 8.0)
+	var shift := (8.0 - centre) * (TILE / float(TILE_PX))
+	var dest := Rect2(center - Vector2(TILE, TILE) * 0.5 + Vector2(shift, 0), Vector2(TILE, TILE))
+	if player_tex != null:
+		draw_texture_rect_region(player_tex, dest, Rect2(col * TILE_PX, row * TILE_PX, TILE_PX, TILE_PX))
+	else:
+		draw_circle(center, 16, Color(0.2, 0.6, 0.35))
+
+
+# A metal crate: grey steel plate with four rivets and a seam. Drawn in code, so no art file is needed.
+func _draw_metal_crate(rect: Rect2) -> void:
+	var body := rect.grow(-2)
+	var steel := Color(0.56, 0.60, 0.66)
+	var edge := Color(0.26, 0.29, 0.34)
+	draw_rect(body, steel)
+	draw_rect(body, edge, false, 2.0)
+	draw_line(body.position + Vector2(0, body.size.y * 0.5), body.position + Vector2(body.size.x, body.size.y * 0.5), edge, 1.0)
+	for c in [Vector2(0.18, 0.18), Vector2(0.82, 0.18), Vector2(0.18, 0.82), Vector2(0.82, 0.82)]:
+		draw_circle(body.position + body.size * c, 2.0, Color(0.86, 0.88, 0.92))
+
+
+func _draw() -> void:
+	var font := _font()
+	draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.07, 0.06, 0.10))
+	if rooms.is_empty():
+		draw_string(font, Vector2(48, 60), "Missing prototype/rooms.json", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, WARN_C)
+		return
+	var r: Dictionary = rooms[cur]
+	var tiles: Dictionary = r["tiles"]
+	# room frame
+	draw_rect(Rect2(ORIGIN - Vector2(8, 8), Vector2(COLS * TILE + 16, ROWS * TILE + 16)), OUTLINE)
+
+	var tint := _room_tint(cur)
+	_draw_sequence_clue(_font())
+	for p in tiles:
+		var rect := Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE))
+		_draw_map_tile(p, tiles[p], rect, tiles, tint)
+	_draw_motes(tint)
+
+	# vignette: darker edges give the room a lit centre
+	for i in 6:
+		draw_rect(Rect2(ORIGIN + Vector2(i, i), Vector2(COLS * TILE - 2 * i, ROWS * TILE - 2 * i)), Color(0, 0, 0, 0.05), false, 1.0)
+
+	# dropped items lie on the floor until you walk over them
+	for p in floor_items.get(cur, {}):
+		_draw_icon(floor_items[cur][p], Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE)).grow(-6))
+
+	for p in r["boxes"]:
+		var draw_at := Vector2(p) * TILE
+		if box_anim.size() > 0 and box_anim["to"] == p:
+			draw_at = Vector2(box_anim["from"]).lerp(Vector2(box_anim["to"]), _ease()) * TILE
+		var box_rect := Rect2(ORIGIN + draw_at, Vector2(TILE, TILE))
+		if _box_kind(r, p) == "metal":  # a metal crate: grey steel with rivets, so it reads apart from wood
+			_draw_metal_crate(box_rect)
+		else:
+			_spr("crate_on" if tiles[p] == "p" else "crate", box_rect)
+
+	# a crate that falls into a pit sinks into it: it fades as it moves onto the pit
+	if box_anim.size() > 0 and box_anim.get("sink", false):
+		var sink_at := Vector2(box_anim["from"]).lerp(Vector2(box_anim["to"]), _ease()) * TILE
+		_spr("crate", Rect2(ORIGIN + sink_at, Vector2(TILE, TILE)), Color(1, 1, 1, 1.0 - _ease()))
+
+	# low arches: stone posts and a lintel drawn over the crate, so the arch reads at a glance
+	for p in tiles:
+		if tiles[p] == "a":
+			_draw_arch(Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE)))
+
+	# player: idle, two walk frames, or two push frames while a crate moves
+	var col := 0
+	if anim_t < 1.0:
+		if box_anim.size() > 0:
+			col = 3 if _ease() < 0.5 else 4
+		else:
+			col = 1 if _ease() < 0.5 else 2
+	# drawn on whole pixels and on the floor line: no hop, no bob
+	var pf := (Vector2(player_from).lerp(Vector2(pos), _ease()) * TILE).round()
+	_draw_player(ORIGIN + pf + Vector2(TILE, TILE) * 0.5, col)
+
+	# play screen: backpack column and bottom bar; the banner fades over the top wall
+	if not bp_open:
+		PlayHud.draw(self, font)
+		PlayHud.prompt(self, font)
+	PlayHud.banner(self, font, "%s" % ROOMS[cur]["name"])
+
+	if not (bp_open or bag_open or panel_open or menu_open or won) and hover_cell != Vector2i(-1, -1):
+		var hinfo := _cell_info(hover_cell)
+		if not hinfo.is_empty():
+			_draw_tooltip(hinfo, get_viewport().get_mouse_position() + Vector2(18, 18))
+	if menu_open:
+		_draw_workbench(font)
+	if pause_open:
+		PauseMenu.draw(self, _font(), pause_cursor, pause_view)
+	if panel_open:
+		_draw_panel(font)
+	if bp_open:
+		_draw_backpack(font)
+	if bag_open:
+		_draw_bag(font)
+	if won:
+		_panel(Rect2(ORIGIN + Vector2(170, 220), Vector2(430, 110)))
+		draw_string(font, ORIGIN + Vector2(200, 290), "ZONE 1 COMPLETE", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, EXIT_C)
+	if save_prompt:
+		SaveGame.draw_prompt(self, font)
+
+
+func _draw_bp_grid(origin: Vector2, cell: float) -> void:
+	for y in BP_H:
+		for x in BP_W:
+			var rr := Rect2(origin + Vector2(x, y) * cell, Vector2(cell, cell))
+			draw_rect(rr, Color(0.16, 0.14, 0.26))
+			draw_rect(rr, Color(0.36, 0.34, 0.56), false, 1.0)
+
+
+func _draw_bp_items(origin: Vector2, cell: float, font: Font, full: bool) -> void:
+	for item in bp_layout.keys():
+		var cells: Array = _bp_cells(item)
+		var lo := Vector2i(999, 999)
+		var hi := Vector2i(-1, -1)
+		for c in cells:
+			lo = Vector2i(mini(lo.x, c.x), mini(lo.y, c.y))
+			hi = Vector2i(maxi(hi.x, c.x), maxi(hi.y, c.y))
+		var mine := {}
+		for c in cells:
+			mine[c] = true
+		var kind_c: Color = KIND_COL[ITEM_KIND[item]]
+		for c in cells:
+			# every cell is filled, and overlaps its neighbours by a pixel so the shape reads as one object
+			var cellrect := Rect2(origin + Vector2(c) * cell, Vector2(cell, cell))
+			draw_rect(cellrect.grow(1.0), kind_c.darkened(0.35))
+			draw_rect(cellrect.grow(-2.0), kind_c)
+			var edge: Color = kind_c.darkened(0.6)
+			if not mine.has(c + Vector2i(0, -1)):
+				draw_line(cellrect.position, cellrect.position + Vector2(cell, 0), edge, 2.0)
+			if not mine.has(c + Vector2i(0, 1)):
+				draw_line(cellrect.position + Vector2(0, cell), cellrect.position + Vector2(cell, cell), edge, 2.0)
+			if not mine.has(c + Vector2i(-1, 0)):
+				draw_line(cellrect.position, cellrect.position + Vector2(0, cell), edge, 2.0)
+			if not mine.has(c + Vector2i(1, 0)):
+				draw_line(cellrect.position + Vector2(cell, 0), cellrect.position + Vector2(cell, cell), edge, 2.0)
+		# the item is drawn once, across all the cells of its shape (a three-cell saw is a long saw)
+		var box := Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-2)
+		draw_texture_rect(item_tex.get(item, placeholder_tex), box, false)
+		var count := int(inv.get(item, 0))
+		if count > 1:
+			draw_string(font, box.position + Vector2(box.size.x - 22, 12), "x%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT_C)
+		if (item == "saw" or item == "pyre") and _saw_powered():
+			# a glow on the saw and the crystal that powers it while they touch
+			for c in cells:
+				draw_rect(Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)).grow(-1), Color(1.0, 0.85, 0.3, 0.9), false, 3.0)
+		if item == bp_sel:
+			draw_rect(Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-1), Color.WHITE, false, 2.0)
+
+
+func _draw_bp_drag(origin: Vector2, cell: float) -> void:
+	if drag_item == "":
+		return
+	var l: Dictionary = bp_layout[drag_item]
+	var cells := _bp_cells_for(drag_item, drag_target, int(l["rot"]), bool(l.get("flip", false)))
+	var ok := _bp_fits(drag_item, cells)
+	var tint := Color(0.3, 1.0, 0.4, 0.45) if ok else Color(1.0, 0.25, 0.25, 0.45)
+	for c in cells:
+		draw_rect(Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)), tint)
+
+
+func _draw_workbench(font: Font) -> void:
+	CraftScreens.workbench(self, font)
+func _draw_bag(font: Font) -> void:
+	CraftScreens.bag(self, font)
+func _draw_backpack(font: Font) -> void:
+	BackpackScreen.draw(self, font)
+
+
+# Shortens text with an ellipsis so it never runs past its column (long item names used to overlap).
+func _fit_text(font: Font, text: String, size: int, max_w: float) -> String:
+	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= max_w:
+		return text
+	var out := text
+	while out.length() > 1 and font.get_string_size(out + "...", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > max_w:
+		out = out.substr(0, out.length() - 1)
+	return out + "..."
+
+
+# ---------- readability: hover tooltips and the inspect key (text lives in game/descriptions.json) ----------
+
+func _room_cell_at(mouse: Vector2) -> Vector2i:
+	var local := (mouse - ORIGIN) / TILE
+	var c := Vector2i(floori(local.x), floori(local.y))
+	if c.x < 0 or c.y < 0 or c.x >= COLS or c.y >= ROWS:
+		return Vector2i(-1, -1)
+	return c
+
+
+# What a cell holds, as a description entry: a dropped item, a crate, or the tile. {} when there is nothing to say.
+func _cell_info(p: Vector2i) -> Dictionary:
+	if floor_items.get(cur, {}).has(p):
+		return Describe.entry("items", floor_items[cur][p])
+	var r: Dictionary = rooms[cur]
+	if r["boxes"].has(p):
+		return Describe.entry("boxes", "metal" if _box_kind(r, p) == "metal" else ("fused" if _box_kind(r, p) == "fused" else "crate"))
+	var t: String = r["tiles"].get(p, ".")
+	if t == ".":
+		return {}
+	return Describe.entry("tiles", t)
+
+
+# Inspect (C): the cell under you, or else the cell you face.
+func _inspect() -> void:
+	var info := _cell_info(pos)
+	if info.is_empty():
+		info = _cell_info(pos + DIR_VEC[facing])
+	if info.is_empty():
+		_show("Nothing to inspect here.")
+		return
+	var text: String = "%s. %s" % [info.get("name", ""), info.get("line", "")]
+	if info.get("nudge", "") != "":
+		text += " " + info["nudge"]
+	_show(text)
+
+
+func _draw_tooltip(info: Dictionary, at: Vector2) -> void:
+	# the same stone frame, text colours and line spacing as the item card
+	if info.is_empty():
+		return
+	var font := _font()
+	var w := 300.0
+	var name_s: String = info.get("name", "")
+	var line_s: String = info.get("line", "")
+	var nudge_s: String = info.get("nudge", "")
+	var lines := PlayHud.wrap_lines(font, line_s, w, 16).size()
+	var nudge_lines := PlayHud.wrap_lines(font, nudge_s, w, 16).size() if nudge_s != "" else 0
+	var h := 40.0 + lines * 16 * PlayHud.LEADING + nudge_lines * 16 * PlayHud.LEADING + (12.0 if nudge_lines > 0 else 0.0) + 14.0
+	var box := Rect2(at, Vector2(w + 24.0, h))
+	box.position.x = clampf(box.position.x, 4.0, 1280.0 - box.size.x - 4.0)
+	box.position.y = clampf(box.position.y, 4.0, 720.0 - box.size.y - 4.0)
+	PlayHud.frame(self, box, ui_stone)
+	PlayHud.paragraph(self, font, box.position + Vector2(14, 30), name_s, w, 16, Color(0.93, 0.77, 0.38), 1)
+	PlayHud.paragraph(self, font, box.position + Vector2(14, 56), line_s, w, 16, Color(0.94, 0.92, 0.88), 4)
+	if nudge_s != "":
+		PlayHud.paragraph(self, font, box.position + Vector2(14, 56 + lines * 16 * PlayHud.LEADING + 12.0), nudge_s, w, 16, Color(0.78, 0.75, 0.86), 3)

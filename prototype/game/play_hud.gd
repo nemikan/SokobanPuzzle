@@ -1,0 +1,203 @@
+extends RefCounted
+# The play screen around the room, at 1280x720:
+#   room 1024x576 at the top left (tiles at 4x), right column x 1024..1280 for the backpack and the selected item,
+#   bottom bar y 576..720: tool slots on the left (centred), the dialogue box on the right (messages, else the room hint).
+# Text uses the pixel font at whole multiples of its 8px design (16 and 24). Frames are nine-patch textures in
+# assets/art (ui_stone, ui_wood). Everything is drawn by zone.gd's _draw.
+
+const Describe := preload("res://prototype/game/describe.gd")
+
+const COL_X := 1024.0
+const BAR_Y := 576.0
+const CELL := 24.0  # 10 cells = 240 px, the column's width less 8 px either side
+const SLOT := 56.0
+const SLOT_STEP := 64.0
+const BAR_SLOT_AREA := 508.0  # the slots are centred in the left part of the bar, left of the dialogue box
+const FRAME := 12.0  # on-screen width of a frame's corner: 3 texels at 4x
+
+const COL_BG := Color(0.12, 0.10, 0.18)
+const BAR_BG := Color(0.11, 0.09, 0.16)
+const TEXT := Color(0.94, 0.92, 0.88)
+const MUTED := Color(0.78, 0.75, 0.86)  # light enough to read on the dark panels
+const GOLD := Color(0.93, 0.77, 0.38)
+const WARN := Color(1.0, 0.86, 0.45)
+const CHIP_BG := Color(0.16, 0.14, 0.22)
+
+
+const LEADING := 1.5  # line spacing: lines sit 1.5 times the font size apart, so they never touch
+
+
+# Splits text into lines that fit the width. Used for the paragraphs on the play screen and by the selftest,
+# which checks every room hint against the dialogue box.
+static func wrap_lines(font: Font, text: String, width: float, size: int) -> Array:
+	var lines: Array = []
+	var line := ""
+	for word in text.split(" ", false):
+		var trial := word if line == "" else line + " " + word
+		if font.get_string_size(trial, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= width:
+			line = trial
+		else:
+			if line != "":
+				lines.append(line)
+			line = word
+	if line != "":
+		lines.append(line)
+	return lines
+
+
+# Draws wrapped text with line spacing; at most max_lines are drawn.
+static func paragraph(z, font: Font, pos: Vector2, text: String, width: float, size: int, color: Color, max_lines: int) -> void:
+	var lines := wrap_lines(font, text, width, size)
+	for i in mini(lines.size(), max_lines):
+		z.draw_string(font, pos + Vector2(0, i * size * LEADING), lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+
+# Draws a nine-patch frame from a 12x12 texture with 3-texel margins.
+static func frame(z, rect: Rect2, tex: Texture2D, tint: Color = Color.WHITE) -> void:
+	var c := FRAME
+	var sx := [0.0, 3.0, 9.0]  # source column starts: left corner, middle, right corner
+	var r := rect
+	var inner := Rect2(r.position + Vector2(c, c), r.size - Vector2(2 * c, 2 * c))
+	# corners
+	z.draw_texture_rect_region(tex, Rect2(r.position, Vector2(c, c)), Rect2(0, 0, 3, 3), tint)
+	z.draw_texture_rect_region(tex, Rect2(Vector2(r.end.x - c, r.position.y), Vector2(c, c)), Rect2(9, 0, 3, 3), tint)
+	z.draw_texture_rect_region(tex, Rect2(Vector2(r.position.x, r.end.y - c), Vector2(c, c)), Rect2(0, 9, 3, 3), tint)
+	z.draw_texture_rect_region(tex, Rect2(Vector2(r.end.x - c, r.end.y - c), Vector2(c, c)), Rect2(9, 9, 3, 3), tint)
+	# edges, stretched between the corners
+	z.draw_texture_rect_region(tex, Rect2(Vector2(inner.position.x, r.position.y), Vector2(inner.size.x, c)), Rect2(3, 0, 6, 3), tint)
+	z.draw_texture_rect_region(tex, Rect2(Vector2(inner.position.x, r.end.y - c), Vector2(inner.size.x, c)), Rect2(3, 9, 6, 3), tint)
+	z.draw_texture_rect_region(tex, Rect2(Vector2(r.position.x, inner.position.y), Vector2(c, inner.size.y)), Rect2(0, 3, 3, 6), tint)
+	z.draw_texture_rect_region(tex, Rect2(Vector2(r.end.x - c, inner.position.y), Vector2(c, inner.size.y)), Rect2(9, 3, 3, 6), tint)
+	# centre
+	z.draw_texture_rect_region(tex, inner, Rect2(3, 3, 6, 6), tint)
+
+
+# Room name on a banner over the top wall; fades out over its last second (z.banner_time counts down from 3).
+static func banner(z, font: Font, room_name: String) -> void:
+	if z.banner_time <= 0.0:
+		return
+	var a := clampf(z.banner_time, 0.0, 1.0)
+	var text_w: float = z._font().get_string_size(room_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var r := Rect2(16, 16, text_w + 44.0, 56)
+	frame(z, r, z.ui_stone, Color(1, 1, 1, a))
+	z.draw_string(font, r.position + Vector2(22, 38), room_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(GOLD.r, GOLD.g, GOLD.b, a))
+
+
+static func draw(z, font: Font) -> void:
+	_column(z, font)
+	_bar(z, font)
+
+
+static func _column(z, font: Font) -> void:
+	z.draw_rect(Rect2(COL_X, 0, 256, 720), COL_BG)
+	var gx := COL_X + 8.0
+	z.draw_string(font, Vector2(gx, 36), "BACKPACK", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT)
+	z._draw_bp_grid(Vector2(gx, 52), CELL)
+	z._draw_bp_items(Vector2(gx, 52), CELL, font, false)
+	# the item card fills the rest of the column: the picture, its name and one line
+	var y := 52.0 + 10.0 * CELL + 14.0
+	var card := Rect2(COL_X + 12, y, 232, 300)
+	frame(z, card, z.ui_stone)
+	var focus := _focus(z)
+	if focus == "":
+		paragraph(z, font, card.position + Vector2(20, 40), "Nothing in the bag yet.", card.size.x - 40, 16, MUTED, 2)
+		return
+	var d: Dictionary = Describe.entry("items", focus)
+	z.draw_texture_rect(z.item_tex.get(focus, z.placeholder_tex), Rect2(card.position + Vector2((card.size.x - 112) * 0.5, 16), Vector2(112, 112)), false)
+	paragraph(z, font, card.position + Vector2(20, 156), d.get("name", focus), card.size.x - 40, 16, TEXT, 2)
+	paragraph(z, font, card.position + Vector2(20, 200), d.get("line", ""), card.size.x - 40, 16, TEXT, 3)
+
+
+# The item the card shows: the one under the mouse, else the selected one, else the first item in the bag.
+static func _focus(z) -> String:
+	if z.hover_bp != "":
+		return z.hover_bp
+	if z.bp_sel != "" and z.bp_layout.has(z.bp_sel):
+		return z.bp_sel
+	var keys: Array = z.bp_layout.keys()
+	keys.sort()
+	return keys[0] if not keys.is_empty() else ""
+
+
+static func _bar(z, font: Font) -> void:
+	z.draw_rect(Rect2(0, BAR_Y, COL_X, 144), BAR_BG)
+	# tool slots, centred in the left part of the bar; the icon when crafted, a dark silhouette when not
+	var n: int = z.USE_TOOLS.size()
+	var step := minf(SLOT_STEP, (BAR_SLOT_AREA - 8.0) / float(maxi(n, 1)))  # shrinks to fit up to ten slots
+	var slot := step - 8.0
+	var total := (n - 1) * step + slot
+	var x0 := 16.0 + (BAR_SLOT_AREA - total) * 0.5
+	for i in n:
+		var tool: String = z.USE_TOOLS[i]
+		var have := int(z.inv.get(tool, 0)) > 0
+		var r := Rect2(x0 + i * step, BAR_Y + 20, slot, slot)
+		frame(z, r, z.ui_wood, Color.WHITE if have else Color(0.6, 0.6, 0.6, 1.0))
+		var tex: Texture2D = z.item_tex.get(tool, z.placeholder_tex)
+		if have:
+			z.draw_texture_rect(tex, r.grow(-8), false)
+		else:
+			z.draw_texture_rect(tex, r.grow(-8), false, Color(0.5, 0.5, 0.56, 0.45))
+		z.draw_string(font, r.position + Vector2(4, slot + 16), str((i + 1) % 10), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD if have else MUTED)
+		if i == z.tool_sel:
+			z.draw_rect(r.grow(4), GOLD, false, 3.0)  # the tool the bumpers picked, used by the right trigger
+	# dialogue box: a message when there is one, else the room's hint; four lines at most
+	var dr := Rect2(540, BAR_Y + 8, COL_X - 556, 128)
+	frame(z, dr, z.ui_stone)
+	var line: String = z.ROOMS[z.cur]["hint"]
+	var col := TEXT
+	if z.message_time > 0.0 and z.message != "":
+		line = z.message
+		col = WARN
+	paragraph(z, font, dr.position + Vector2(20, 34), line, dr.size.x - 40, 16, col, 4)
+
+
+# Key prompts that appear only where they help: the thing the hero faces, if it can be used.
+static func prompt(z, font: Font) -> void:
+	var target: Vector2i = z.pos + z.DIR_VEC[z.facing]
+	var t: String = z.rooms[z.cur]["tiles"].get(target, ".")
+	var label := ""
+	if t in ["W", "B", "C"]:
+		label = "E"
+	elif z.TOOL_FOR.has(t):
+		var idx: int = z.USE_TOOLS.find(z.TOOL_FOR[t])
+		if idx >= 0:
+			label = str(idx + 1)
+	if label == "":
+		return
+	var r := Rect2(Vector2(target) * z.TILE + z.ORIGIN + Vector2(z.TILE - 30, 4), Vector2(26, 26))
+	z.draw_rect(r, CHIP_BG)
+	z.draw_rect(r, GOLD, false, 2.0)
+	z.draw_string(font, r.position + Vector2(6, 19), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+
+
+# Prompts: keycaps when the last input was a keyboard, controller buttons when it was a gamepad.
+const PAD_LABEL := {"E": "A", "Esc": "B", "C": "X", "I": "Y", "Z": "BACK", "R": "START", "F": "RB", "G": "LB", "X": "X", "1-9": "LB RB", "1-3": "LB RB", "Tab": "BACK"}
+const PAD_COLOR := {"A": Color(0.36, 0.72, 0.36), "B": Color(0.84, 0.30, 0.30), "X": Color(0.30, 0.52, 0.90), "Y": Color(0.92, 0.80, 0.30)}
+
+
+static func key_bar(z, font: Font, keys: Array, y: float) -> void:
+	var pad: bool = z.last_device == "pad"
+	var total := 0.0
+	for k in keys:
+		total += _chip_width(font, k[0], pad) + 8.0 + font.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28.0
+	var x := (1280.0 - total + 28.0) * 0.5
+	for k in keys:
+		var label: String = PAD_LABEL.get(k[0], k[0]) if pad else k[0]
+		var cw := _chip_width(font, k[0], pad)
+		if pad and PAD_COLOR.has(label):
+			z.draw_circle(Vector2(x + 15, y + 15), 15.0, PAD_COLOR[label])
+			z.draw_circle(Vector2(x + 15, y + 15), 15.0, Color(0.09, 0.07, 0.10), false, 2.0)
+			z.draw_string(font, Vector2(x + 15 - 8, y + 22), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.08, 0.06, 0.08))
+		else:
+			var r := Rect2(x, y, cw, 30)
+			z.draw_rect(r, CHIP_BG)
+			z.draw_rect(r, GOLD, false, 2.0)
+			z.draw_string(font, r.position + Vector2(7, 22), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+		z.draw_string(font, Vector2(x + cw + 8, y + 22), k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT)
+		x += cw + 8.0 + font.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28.0
+
+
+static func _chip_width(font: Font, key: String, pad: bool) -> float:
+	if pad and PAD_COLOR.has(PAD_LABEL.get(key, key)):
+		return 30.0
+	return 14.0 + font.get_string_size(PAD_LABEL.get(key, key) if pad else key, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x

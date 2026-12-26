@@ -1,0 +1,100 @@
+# Prototype interfaces
+
+Shared contracts for the prototype. Keep changes here small and agree them before code depends on them.
+
+## Layout data (prototype/rooms.json)
+Written by `prototype/tools/build_rooms.py`. Each room is keyed `r0`..`r7`:
+- `name`, `hint`, `spawn` ([x, y], always open floor), `rows` (9 strings of 16 characters)
+- `solution`: move string that clears the room's crate puzzle, or null
+- `chest`: `{ "type", "item", "start", "solution" }`
+  - `type` is one of `lights`, `sequence`, `rotate` (see puzzle_panels.gd)
+  - `item` is an item id (below)
+  - `start` and `solution`: panel data; `solution` is a list of press indices
+
+Tile characters: `#` wall, `.` floor, `p` plate, `b` crate, `g` gate, `k` bag door, `o` boulder,
+`v` vine, `l` log, `W` workbench, `B` bag board, `x` exit, `C` chest, `@` spawn marker (not used).
+
+## Items (item ids)
+`shaft`, `head`, `rope`, `pyre`, `lodestone`, `hammer`, `saw`, `cutter`, `tether`, `ladder`, `magnet`, `repulsor`.
+Tools are crafted, never found. Parts: shaft (2 per run), head (1), rope (1), pyre (plenty), lodestone (1, no chest yet).
+Coiled Rope pair: `tether` (Tether Hook) or `ladder` (Rope Ladder), each from one rope.
+Lodestone pair: `magnet` (Magnet Glove) or `repulsor` (Repulsor Badge), each from one lodestone.
+Use keys 1-7 in the world (`USE_TOOLS` in zone.gd). Names in `zone.gd` (`ITEM_NAMES`).
+Names and descriptions live in `zone.gd` (`ITEM_NAMES`, `ITEM_DESC`) until the item module exists.
+
+## Chest puzzles (prototype/game/puzzle_panels.gd)
+Each kind implements:
+- `state(kind, start, history) -> Variant`
+- `solved(kind, start, history) -> bool`
+- `press_count_limit(kind, start) -> int`
+A press is an int index. Undo drops the last press. Reset empties the history. Adding a kind means
+adding a match arm to each function and a `type` in build_rooms.py that stores `start` and `solution`.
+
+## Backpack (planned: prototype/game/backpack.gd)
+Grid 6x4. Each item has a shape (list of Vector2i cells) and an origin and rotation.
+Rules still to settle: drops must stay retrievable; no item may block the only path to a required item.
+
+## Crate mechanics and tools (planned)
+Each mechanic is a script that can alter the tile grid on push, step or tool use, and reports whether
+it is solvable to the solver. Not yet written.
+
+## Route test (prototype/selftest.gd)
+Replays solutions for every craft set and checks the expected outcome. Any new mechanic adds steps here.
+
+## Two-cell log piece (solver and game)
+Rows mark both cells of a piece with `T`. The room's `pieces` list gives each piece as `[x, y, o]`: the anchor
+cell (x, y), and `o` is `H` (cells x and x+1) or `V` (cells y and y+1). Each `T` cell must belong to a piece.
+Rules, in tools/crate_solver.py (`push_piece`):
+- The player cannot enter a piece cell. A crate can be pushed into one; the crate then takes that cell.
+- Pushed across its length (perpendicular): both cells move one step. Event `roll`.
+- Pushed on its end (along its length): the piece moves one step along itself. Event `roll`.
+- The moved cells must be floor: not solid, not a log, not a crate, not another piece, and not a plate, ice or
+  switch. A moved cell that is a pit blocks the move, unless every moved cell is a pit.
+- If both moved cells are pits, the piece falls in: both pits become floor and the piece is gone. Event `fall`.
+- Pieces ignore lasers (a laser only stops crates).
+Game side (zone.gd `_push_piece`): the piece is the `T` tile on each cell plus an entry in the room's `pieces` list.
+The Log Gap is room r8 in `prototype/side_rooms.json` (linked from r5's south edge). Side areas live in that file, not rooms.json, so build_rooms.py does not overwrite them. The player can push a piece too (`_push_piece` in zone.gd, `push_piece` in the solver).
+Tests: `prototype/tools/test_log_piece.py` (solver) and `log_checks()` in `prototype/selftest.gd` (game, also covers r9).
+
+## Save and load (prototype/game/save_game.gd)
+One file owns saving. zone.gd calls it; a home screen can call it later.
+- Persistent state is the list `FIELDS` in save_game.gd. A new persistent zone variable goes there.
+- File: `user://saves/slot_N.json` (slot 0 is the game's save; slots 0 to 2 exist). The file holds `version`
+  (currently 1), `saved_at`, `room` (its name, for the start prompt) and `state`.
+- Values are tagged so Vector2i and dictionary keys survive JSON: `{"__v2i": [x, y]}` and `{"__dict": [[k, v], ...]}`.
+- Load checks the whole save before it changes anything. Missing, damaged, newer-version or wrong-shape saves are
+  refused and the game is left as it was. Older versions are converted in `_upgrade()`, one version at a time.
+- Calls: `write(z, slot)`, `load_slot(z, slot)`, `slot_info(slot)`, `delete_slot(slot)`; each returns "" on success
+  or a message for the player. `autosave(z)` runs on room entry, chest opened and craft. F5 saves, F9 loads.
+- Start: if slot 0 exists, the zone shows a prompt (C continues, N starts new). `prompt_on_start` turns this off.
+- Tests: the selftest sets `SaveGame.dir` to `user://test_saves`, so the player's own save is never touched.
+
+## Room state a save must keep (Glue Pot)
+Everything that changes during play, kept in plain data per room (zone.gd `_fresh_room` builds it, `rooms[id]`
+holds it, and undo copies it):
+- `tiles`: the tile under each cell. Changes: a pit or deep gap filled to floor, a log or piece moved, oil made
+  ice ("i"), a deep gap bridged to floor, and a gate or door opened by the room being solved.
+- `boxes`: each crate cell. Values: `true` (wood), `"metal"`, or `"fused"` for each of the two cells of a fused crate.
+- `fused`: one entry per fused crate, `{"a": Vector2i, "o": "H" or "V"}`: the first cell and the orientation. Its two
+  cells are `a` and `a` plus one step (east for H, south for V).
+- `pieces`: the two-cell log pieces, `{"a", "o"}`.
+- `oil_left`: oil charges left in the room (starts at OIL_CHARGES).
+- `glue_left`: glue charges left in the room (starts at the room's "glue" value, 0 by default).
+A save should store the rooms' `tiles`, `boxes`, `fused`, `pieces`, `oil_left` and `glue_left`, plus each
+room's collected chests and the player's inventory. A deep gap is "D" in the tiles; a lost crate is simply absent
+from `boxes`. `Vector2i` values must be written as [x, y] and read back.
+
+## Room state a save must keep (Glue Pot)
+Everything that changes during play, kept in plain data per room (zone.gd `_fresh_room` builds it, `rooms[id]`
+holds it, and undo copies it):
+- `tiles`: the tile under each cell. Changes: a pit or deep gap filled to floor, a log or piece moved, oil made
+  ice ("i"), a deep gap bridged to floor, and a gate or door opened by the room being solved.
+- `boxes`: each crate cell. Values: `true` (wood), `"metal"`, or `"fused"` for each of the two cells of a fused crate.
+- `fused`: one entry per fused crate, `{"a": Vector2i, "o": "H" or "V"}`: the first cell and the orientation. Its two
+  cells are `a` and `a` plus one step (east for H, south for V).
+- `pieces`: the two-cell log pieces, `{"a", "o"}`.
+- `oil_left`: oil charges left in the room (starts at OIL_CHARGES).
+- `glue_left`: glue charges left in the room (starts at the room's "glue" value, 0 by default).
+A save should store the rooms' `tiles`, `boxes`, `fused`, `pieces`, `oil_left` and `glue_left`, plus each
+room's collected chests and the player's inventory. A deep gap is "D" in the tiles; a lost crate is simply absent
+from `boxes`. `Vector2i` values must be written as [x, y] and read back.

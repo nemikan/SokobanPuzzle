@@ -1,0 +1,174 @@
+# Zone map (prototype)
+
+The zone is eight screens, r0 to r7. This file describes the map as it is built now, the scarce parts,
+which tool opens which obstacle, and the route to the ending for each choice. It is the plan for the
+branching work; `prototype/game/INTERFACES.md` holds the contracts.
+
+## Rooms and links
+
+| Room | Name | Chest (item, panel) | Links (side: room) |
+|---|---|---|---|
+| r0 | Crate Hall | shaft, lights | E: r1 (gate, opens when r0's crates are on plates) |
+| r1 | Storeroom | pyre, counter | W: r0 (gate), S: r2 (gate, opens when r1 is solved) |
+| r2 | Switch Room | head, pipe rotation | N: r1 (gate), E: r3 (gate, opens when r2 is solved), S: r6 |
+| r3 | Workshop | shaft, lights; workbench | W: r2, N: r4, E: r5, S: r6 |
+| r4 | North Pass | rope, colour sequence | S: r3, E: r5, N: r7 (boulder) |
+| r5 | East Thicket | pyre, switch rows | W: r3, N: r4, E: r7 (vines) |
+| r6 | South Creek | pyre, lights; ice | N: r3, W: r2, S: r7 (log) |
+| r7 | Gatehouse | pyre, colour sequence; bag board | S: r4, W: r5, N: r6, E: exit (bag door); shortcut door at (9,3) |
+
+Gates ("g") open when the room they sit in is solved. Obstacles ("o", "v", "l") open with the right tool.
+The bag door ("k") opens when the bag board is solved.
+
+## Scarce parts (one run)
+
+| Part | Count in the zone | Where |
+|---|---|---|
+| Wooden Shaft | 2 | r0 chest, r3 chest |
+| Hardened Steel Head | 2 | r2 chest, r9 Metal Cache (side area) |
+| Coiled Rope | 2 | r4 chest, r10 Pit Pull (side area) |
+| Pyre Crystal | 4 | r5, r6, r7 chests, r8 Log Gap (side), and the second Gatehouse door (not limited in the design) |
+| Lodestone | 1 | r1 Storeroom chest (early, before the Workshop). |
+
+## What each tool opens
+
+| Tool | Made from | Opens / does |
+|---|---|---|
+| Heavy Hammer | shaft + head | breaks the r4 boulder; a bag-board slot |
+| Hand Saw | shaft + rope | cuts the r6 log; a bag-board slot |
+| Precision Cutter | head + rope | clears the r5 vines; a bag-board slot |
+| Fire-augmented Hand Saw | Hand Saw + pyre | also burns the r5 vines |
+| Tether Hook | rope | clears the r6 log or the r5 vines |
+| Rope Ladder | rope | clears the r4 boulder or the r6 log |
+| Magnet Glove | lodestone | pulls a metal crate |
+| Repulsor Badge | lodestone | pushes a metal crate |
+
+The bag board takes only the three bag-board tools (hammer, saw, cutter). The bag board itself stays locked
+until the Gatehouse crate is solved. The bag door then needs every crafted bag-board tool in its slot, and at
+least one must exist.
+
+## Choices and the route to the ending
+
+Obstacles and the parts that open them:
+- **r4 boulder:** Heavy Hammer (shaft + head) or Rope Ladder (rope).
+- **r5 vines:** Precision Cutter (head + rope), Tether Hook (rope), or fire-augmented Hand Saw (shaft + rope + pyre).
+- **r6 log:** Hand Saw (shaft + rope) or Tether Hook (rope).
+- **r7 bag door:** every bag-board tool crafted must sit in its slot.
+
+Every set of choices, with the route to the ending (E, the bag door):
+
+1. **Hammer + Hand Saw (uses both shafts, the head, the rope):** boulder by hammer (r4), bag board takes hammer and saw. Ending: r4 → r7.
+2. **Hammer + Tether (rope used by tether):** boulder by hammer (r4); tether clears vines (r5) or the log (r6). Bag board takes the hammer. Ending: r4 → r7.
+3. **Hammer alone:** boulder by hammer (r4), bag board takes the hammer. Ending: r4 → r7.
+4. **Hand Saw alone (shaft + rope):** log by saw (r6), bag board takes the saw. Ending: r6 → r7.
+5. **Precision Cutter alone (head + rope):** vines by cutter (r5); the boulder needs a hammer or a ladder, and both are gone (head and rope are spent). So the route is r5 → r7 only, which is still a route. Bag board takes the cutter. Ending: r5 → r7.
+6. **Tether + Ladder:** impossible in the main route, both need the one rope (the Pit Pull rope can make it possible).
+7. **Hand Saw + Cutter:** impossible in the main route, both need the one rope (the Pit Pull rope can make it possible).
+8. **Hammer + Cutter:** impossible in the main route, both need the one head (the Metal Cache head can make it possible).
+
+Checked on paper: no set of choices leaves the ending unreachable. The worst case is choice 5, where the
+boulder route is lost but the vine route stays. The route through the second door (r7 shortcut at (9,3))
+is optional and needs a shaft and a rope touching in the bag. The ending never depends on it.
+
+## Plan: chests and tools matter more
+
+Decided with nemikan: chests and tools should matter more. The plan, built in pieces, lodestone first.
+
+1. Lodestone: in an early chest (r1, before the Workshop), so the Magnet Glove and the Repulsor Badge are
+   available for most of the run. The second Gatehouse door gives a different reward. Built in the first piece;
+   for now it is a Pyre Crystal, and it moves to a new element in the rewards piece.
+2. Rewards: keep one or two Pyre Crystals and replace the rest with things that do something new. Candidates from
+   the design doc: Resin (Oil Dispenser makes crates slide; Glue Pot joins two crates) and a second element
+   (Gale Rune pushes light things from a distance; Hydro Catalyst). Choose the two that make the best puzzles with
+   ice, pits, logs and lasers.
+3. Each new tool gets a safe first use, at least two real uses in rooms, an icon, a tooltip and a place in the
+   assets file.
+4. Metal crates in at least two main-route rooms, so the Magnet Glove and the Repulsor Badge each open a shortcut or
+   a second way through that the other cannot. Not yet built.
+5. Scarcity holds: no run can have everything, and every set of choices reaches the ending. The route harness and
+   the selftest are extended with each piece.
+
+East Thicket shortcut (built): r5 has a pocket passage at (1,6) from the north, and a niche at (5,6). The
+Magnet Glove, used from (5,5) facing south, parks the metal crate at (5,7) in the niche. The west pocket then opens
+onto the south corridor: 8 moves from the west entrance to (6,7), down from 12. Without the magnet the room is as
+before, and its crate solution is unchanged. The edit is kept in build_rooms.py (HAND_PATCHES) so a rebuild keeps it.
+Resin and the Oil Dispenser (built, first use only): the South Creek chest (r6) holds Resin, in place of a Pyre
+Crystal. At the workbench, Resin makes the Oil Dispenser (key 8). Using it on bare floor in front of the player turns
+that cell to ice until the room is reset: crates slide across it and stop at the first cell that isn't oiled. Two
+charges per room. The main-route use is still to do: a place where oiled floor is the way past something.
+
+Oil Arch (built, r11): a fourth way into the Gatehouse. It opens from a second doorway on the Workshop's north side
+(2,0), and its east door (15,4) leads into the Gatehouse's west side at (0,1). A crate sits under a low arch at (4,3);
+the player never stands on the arch, so the first shove leaves the crate on the floor past it. Oiling that floor
+cell (5,3) from the south lets one shove carry the crate onto the plate at (6,3), which opens the door. One charge is
+enough. Without oil the crate is stranded. Solver: unsolvable without oil, solvable with it (6 moves). Harness: oil is a
+way past the Gatehouse entry. Built with per-cell doorways (6a5ed8e) and the arch tile ('a'). The arch's rule:
+the crate moves and the player stays put.
+
+North Pass badge (built): the Repulsor Badge is a third way past the r4 boulder. The metal crate at (8,5) is pushed
+west into the column with the badge (from (9,5)), then climbed north from (7,6), each time the player steps in
+behind it. When the crate reaches the boulder, both are smashed and the north exit opens. The chest moved to the
+corner at (3,1) and opens only once the wooden crate on the plate is solved. The west pocket gets a second way to
+the column (through (4,5) and (6,5)), so the Metal Cache is still reachable after the plate crate is placed.
+Route check: every craft route still gets its parts (the rope comes from the chest, which needs the crate solved).
+
+Step 4 notes (still to build): r5 has a metal crate at (5,7) that only walls off a west pocket (x1 to x4 of row 7),
+which holds no chest and has no link. That pocket is the candidate for a Magnet Glove shortcut once it connects
+elsewhere. r4 has no metal crate; a Repulsor Badge shortcut there would need one placed and its route checked.
+Each change must keep the room finishable without either tool, and the solver and the route harness must agree.
+
+Built so far: step 1 (the lodestone chest, the Pyre reward at the second door). The route harness reports no dead
+ends with the new placement.
+
+## Plan: Glue Pot rooms and the Gale Rune (next thread)
+
+Built so far on claude/glue-pot: the glue rules in the solver and the game (fused crates, the deep gap 'D', glue charges,
+undo and reset), the solver proof of a deep-gap room (unsolvable without glue, solvable in nine moves with one charge),
+and the room state a save keeps (INTERFACES.md). Not built: the glue rooms on the map, the harness, the ninth-slot
+screenshot, and the merge into the main checkout.
+
+Glue use one (next): an entrance on the Workshop side (reachable without oil), a deep gap between two chambers, and an
+exit toward the Gatehouse or beyond. The proof: unsolvable without glue, solvable with one charge. Route check: the
+ending must still be reachable by every other way in.
+
+Glue use two (after): a short bridge on a side route to a chest, so glue shortens a route instead of only blocking one.
+
+Safe first use: a deep gap in a room where a reset restores everything, so a mistake costs nothing.
+
+Gale Rune (after glue is merged): the second element. It pushes a light crate or a log from a distance, one step, in the
+direction the player faces, along an open line. It stays distinct from the Repulsor Badge, which moves heavy metal up
+close. Safe first use: a log on a pit. Two real uses: a log across a gap, and a crate onto a plate past a wall.
+
+## Status
+
+Done: the rolling log (player and crate push it), the Log Gap (r8), the Metal Cache (r9, Repulsor Badge), the
+Pit Pull (r10, Magnet Glove), each side chest with its own puzzle, the metal crate rule and look, the colour
+lock with shapes, the crafting-state route check (`tools/route_harness.py`), backpack drag and item art, shorter
+hints, and the smooth walk.
+
+Still to do: a scripted replay of the lodestone crafting orders in the real game, and the Metal Cache and Pit Pull
+depth pass (the Log Gap got one; the other two are still simpler puzzles).
+
+Route check: `tools/route_harness.py` explores every order of collecting, crafting and augmenting, and checks that
+every reachable state can still reach the ending (no drop action, since a dropped part is picked up again).
+
+## Side areas (optional, not needed for the ending)
+
+Hand-made rooms live in `side_rooms.json` and are linked in `LINKS` in zone.gd. The main route above never
+enters them. Each side area has its own chest puzzle, and each reward is a part no other chest gives.
+
+| Room | Name | Entered from | What it needs | Chest puzzle | Reward |
+|---|---|---|---|---|---|
+| r8 | Log Gap | r5 south edge | The log drops into a two-cell pit gap (pushed by the player or a crate), then one crate goes onto the plate. | toggle chain | Pyre Crystal |
+| r9 | Metal Cache | r4 west edge | The Repulsor Badge pushes the metal crate onto the side plate, which opens the inner gate. | sequence (2, 0, 3, 1) | Hardened Steel Head |
+| r10 | Pit Pull | r0 west edge | The crate on the south plate opens the gate. Then the Magnet Glove pulls the metal crate into the one-cell pit, which fills it. | count match | Coiled Rope |
+
+So a run with the Repulsor Badge gets the Metal Cache head, and a run with the Magnet Glove gets the Pit Pull rope. The
+lodestone is one part, so a run gets one of the two. The Hammer and the Cutter both need a head, so a run that opens
+the Metal Cache can have both. The side areas are not checked against the main route yet; that is the route check.
+
+Route check: `prototype/tools/route_harness.py` explores every order of collecting, crafting and augmenting, and
+checks that every reachable state can still reach the ending (no drop action, since a dropped part is picked up
+again). It currently reports no dead ends.
+
+Metal crates cannot be pushed by hand, by the player or a crate. Only the Magnet Glove and the Repulsor Badge move them (zone.gd `_move`, crate_solver.py treats 'm' as a solid cell).

@@ -1228,6 +1228,7 @@ const Backpack := preload("res://prototype/game/backpack.gd")
 const Tools := preload("res://prototype/game/tools.gd")
 const Describe := preload("res://prototype/game/describe.gd")
 const BackpackScreen := preload("res://prototype/game/backpack_screen.gd")
+const ChestPanel := preload("res://prototype/game/chest_panel.gd")
 const PlayHud := preload("res://prototype/game/play_hud.gd")
 const SEQ_COLORS := [Color(0.9, 0.3, 0.3), Color(0.35, 0.55, 1.0), Color(0.35, 0.85, 0.4), Color(0.95, 0.8, 0.3)]
 # Each colour also has a shape (circle, square, triangle, diamond), so the order works without colour.
@@ -1349,64 +1350,7 @@ func _draw_sequence_clue(font: Font) -> void:
 
 
 func _draw_panel(font: Font) -> void:
-	var kind: String = ROOMS[panel_room]["chest"]["type"]
-	var hist := _panel_history(panel_room)
-	var st = _panel_state(panel_room, hist)
-	var box := Rect2(ORIGIN + Vector2(200, 100), Vector2(368, 340))
-	PlayHud.frame(self, box, ui_stone)
-	var titles := {"lights": "Light panel", "rotate": "Pipe panel", "sequence": "Colour panel", "toggle_chain": "Switch panel", "count_match": "Counter panel"}
-	draw_string(font, box.position + Vector2(20, 40), titles[kind], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.93, 0.77, 0.38))
-	var bo := box.position + Vector2(44, 56)
-	if kind == "count_match":
-		# the display shows the running total; each button adds its step (mod 10)
-		draw_rect(Rect2(bo + Vector2(60, 0), Vector2(160, 56)), Color(0.05, 0.05, 0.1))
-		draw_rect(Rect2(bo + Vector2(60, 0), Vector2(160, 56)), HUD_EDGE, false, 2.0)
-		draw_string(font, bo + Vector2(60, 40), str(int(st)), HORIZONTAL_ALIGNMENT_CENTER, 160, 36, EXIT_C)
-		var target: int = int(ROOMS[panel_room]["chest"]["start"][0])
-		draw_string(font, bo + Vector2(60, 80), "target %d" % target, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, MUTED_C)
-		for k in 3:
-			var br := Rect2(bo + Vector2(k * 96, 110), Vector2(80, 64))
-			draw_rect(br, Color(0.3, 0.27, 0.5))
-			draw_rect(br, HUD_EDGE, false, 2.0)
-			if k == panel_cursor:
-				draw_rect(br.grow(3), Color.WHITE, false, 2.0)
-			draw_string(font, br.position + Vector2(0, 40), "+%d" % int(ROOMS[panel_room]["chest"]["start"][1 + k]), HORIZONTAL_ALIGNMENT_CENTER, 80, 22, TEXT_C)
-		PlayHud.paragraph(self, font, box.position + Vector2(20, 290), "Each button adds its step. Make it show the target.", box.size.x - 40, 16, MUTED_C, 2)
-	elif kind == "sequence":
-		for k in 4:
-			var rr := Rect2(bo + Vector2(k * 76, 60), Vector2(64, 64))
-			draw_rect(rr, SEQ_COLORS[k])
-			_draw_glyph(k, rr.get_center(), 18.0)
-			draw_rect(rr, HUD_EDGE, false, 2.0)
-			if k == panel_cursor:
-				draw_rect(rr.grow(3), Color.WHITE, false, 2.0)
-		for k in int(st):
-			_draw_glyph(int(ROOMS[panel_room]["chest"]["start"][k]), bo + Vector2(k * 76 + 32, 160), 9.0)
-		PlayHud.paragraph(self, font, box.position + Vector2(20, 240), "Press the colours in the order the room gives.", box.size.x - 40, 16, MUTED_C, 2)
-	else:
-		for i in 9:
-			var r := i / 3
-			var c := i % 3
-			var rr := Rect2(bo + Vector2(c * 72, r * 72), Vector2(64, 64))
-			if kind == "lights" or kind == "toggle_chain":
-				draw_rect(rr, Color(0.9, 0.78, 0.3) if st[i] == 1 else Color(0.18, 0.15, 0.3))
-			else:
-				draw_rect(rr, Color(0.2, 0.18, 0.3))
-				var centre := rr.get_center()
-				var dirs := [Vector2(0, -1), Vector2(1, 0)]
-				for dv in dirs:
-					var v: Vector2 = dv.rotated(int(st[i]) * PI / 2.0)
-					draw_line(centre, centre + v * 26.0, Color(0.95, 0.8, 0.3), 6.0)
-			draw_rect(rr, HUD_EDGE, false, 2.0)
-			if i == panel_cursor:
-				draw_rect(rr.grow(3), Color.WHITE, false, 2.0)
-		var hints := {"lights": "A press flips a light and its neighbours.", "rotate": "A press turns a pipe a quarter turn. Connect the light.", "toggle_chain": "A press flips its row and the row below it."}
-		var hint: String = hints.get(kind, "")
-		draw_string(font, box.position + Vector2(20, 306), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
-
-
-# ---------- undo / reset ----------
-
+	ChestPanel.draw(self, font)
 func _undo() -> void:
 	if undo_stack.is_empty():
 		_show("Nothing to undo.")

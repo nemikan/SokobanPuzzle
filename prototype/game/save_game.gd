@@ -10,6 +10,8 @@ extends RefCounted
 ## Usage from zone.gd: SaveGame.autosave(self), SaveGame.manual_save(self), SaveGame.manual_load(self),
 ## SaveGame.start_prompt_needed(), SaveGame.draw_prompt(self, font), SaveGame.prompt_key(self, keycode).
 
+const PlayHud := preload("res://prototype/game/play_hud.gd")
+
 const VERSION := 1  # bump when the layout changes, and add a step to _upgrade() that reads the old layout
 const SLOTS := 3
 
@@ -24,6 +26,7 @@ static var dir := "user://saves"
 # The selftest turns this off, so test zones never open the start prompt.
 static var prompt_on_start := true
 
+static var _new_armed := false  # the first N or Y press asks to confirm the new game
 static var _bad := false  # set by _dec when a value does not have the shape the encoder writes
 
 
@@ -154,32 +157,80 @@ static func manual_load(z) -> void:
 
 
 static func start_prompt_needed() -> bool:
+	_new_armed = false
 	return prompt_on_start and has_save(0)
 
 
+# Keyboard and controller share one path. C or Enter (A) continues. N (Y) asks once, and a second press starts
+# a new game, so one slip cannot replace the save.
 static func prompt_key(z, keycode: int) -> void:
 	if keycode == KEY_C or keycode == KEY_ENTER or keycode == KEY_KP_ENTER:
-		var err := load_slot(z, 0)
-		if err != "":
-			z.save_prompt = false
-			z._show(err + " Starting a new game.")
-		else:
-			z._show("Continued your saved game.")
+		_choose_continue(z)
 	elif keycode == KEY_N:
+		_choose_new(z)
+	elif keycode == KEY_ESCAPE:
+		_new_armed = false
+
+
+static func prompt_button(z, button: int) -> void:
+	if button == JOY_BUTTON_A:
+		_choose_continue(z)
+	elif button == JOY_BUTTON_Y:
+		_choose_new(z)
+	elif button == JOY_BUTTON_B:
+		_new_armed = false
+
+
+static func _choose_continue(z) -> void:
+	var err := load_slot(z, 0)
+	if err != "":
 		z.save_prompt = false
-		z._show("New game. The save is replaced the next time you save.")
+		z._show(err + " Starting a new game.")
+	else:
+		z._show("Continued your saved game.")
+
+
+static func _choose_new(z) -> void:
+	if not _new_armed:
+		_new_armed = true
+		return
+	_new_armed = false
+	z.save_prompt = false
+	z._show("New game. The save is replaced the next time you save.")
 
 
 static func draw_prompt(z, font: Font) -> void:
 	z.draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.0, 0.0, 0.0, 0.6))
-	var box := Rect2(Vector2(340, 250), Vector2(600, 220))
+	var box := Rect2(Vector2(340, 230), Vector2(600, 260))
 	z._panel(box)
+	var o := box.position
 	var info := slot_info(0)
-	z.draw_string(font, box.position + Vector2(30, 52), "A saved game was found", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, z.TEXT_C)
-	z.draw_string(font, box.position + Vector2(30, 92), "Last saved in: %s" % info["room"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, z.MUTED_C)
-	z.draw_string(font, box.position + Vector2(30, 140), "C   Continue", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, z.TEXT_C)
-	z.draw_string(font, box.position + Vector2(30, 180), "N   New game", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, z.TEXT_C)
-	z.draw_string(font, box.position + Vector2(30, 206), "A new game replaces the save when you next save.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, z.MUTED_C)
+	z.draw_string(font, o + Vector2(30, 52), "A saved game was found", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, z.TEXT_C)
+	z.draw_string(font, o + Vector2(30, 92), "Last saved in: %s" % info["room"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, z.MUTED_C)
+	_choice(z, font, o + Vector2(30, 140), "A", "Enter", "Continue")
+	_choice(z, font, o + Vector2(30, 190), "Y", "N", "New game")
+	if _new_armed:
+		z.draw_string(font, o + Vector2(30, 232), "Press N or Y again to start a new game.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, z.WARN_C)
+	else:
+		z.draw_string(font, o + Vector2(30, 232), "A new game replaces the save when you next save.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, z.MUTED_C)
+
+
+# One choice line: a controller button (its coloured disc) or a keycap, then the words.
+static func _choice(z, font: Font, at: Vector2, pad_label: String, keycap: String, text: String) -> void:
+	if z.last_device == "pad":
+		var c := at + Vector2(15, -6)
+		var col: Color = PlayHud.PAD_COLOR.get(pad_label, Color(0.8, 0.8, 0.8))
+		z.draw_circle(c, 15.0, col)
+		z.draw_circle(c, 15.0, Color(0.09, 0.07, 0.10), false, 2.0)
+		z.draw_string(font, c + Vector2(-8, 7), pad_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.08, 0.06, 0.08))
+		z.draw_string(font, at + Vector2(42, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, z.TEXT_C)
+	else:
+		var w := 26.0 + 12.0 * keycap.length()
+		var r := Rect2(at + Vector2(0, -22), Vector2(w, 30))
+		z.draw_rect(r, Color(0.16, 0.14, 0.22))
+		z.draw_rect(r, Color(0.93, 0.77, 0.38), false, 2.0)
+		z.draw_string(font, r.position + Vector2(8, 22), keycap, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.93, 0.77, 0.38))
+		z.draw_string(font, at + Vector2(w + 14, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, z.TEXT_C)
 
 
 # ---------- reading and checking ----------
@@ -247,6 +298,16 @@ static func _check(z, s: Dictionary) -> String:
 		for p in r["boxes"]:
 			if not _in_zone(z, p):
 				return "damaged"
+		# tool charges are any "<name>_left" count in the room, so a new tool needs no change here
+		for key in r:
+			if str(key).ends_with("_left") and typeof(r[key]) != TYPE_INT:
+				return "damaged"
+		if r.has("fused"):
+			if typeof(r["fused"]) != TYPE_ARRAY:
+				return "damaged"
+			for f in r["fused"]:
+				if typeof(f) != TYPE_DICTIONARY or not _in_zone(z, f.get("a")) or not ["H", "V"].has(f.get("o")):
+					return "damaged"
 	return ""
 
 

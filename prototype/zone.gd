@@ -1328,10 +1328,17 @@ func _bp_cell_at(mouse: Vector2) -> Vector2i:
 
 
 func _input(event: InputEvent) -> void:
-	if save_prompt and event is InputEventKey and event.pressed and not event.echo:
-		SaveGame.prompt_key(self, event.keycode)
-		queue_redraw()
-		return
+	if save_prompt:
+		if event is InputEventKey and event.pressed and not event.echo:
+			last_device = "key"
+			SaveGame.prompt_key(self, event.keycode)
+			queue_redraw()
+			return
+		if event is InputEventJoypadButton and event.pressed:
+			last_device = "pad"
+			SaveGame.prompt_button(self, event.button_index)
+			queue_redraw()
+			return
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		last_device = "pad"
 	elif event is InputEventKey and event.pressed:

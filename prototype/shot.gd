@@ -13,6 +13,8 @@ func _process(_delta: float) -> bool:
 	if frames == 1:
 		zone = ZONE.new()
 		root.add_child(zone)
+		zone.inv = {"shaft": 1, "head": 1, "rope": 1, "pyre": 1}
+		zone._bp_open()
 	if frames == 10:
 		var out := "user://shot.png"
 		for arg in OS.get_cmdline_user_args():

@@ -199,6 +199,37 @@ const BAG_TARGET := {
 	"cutter": [Vector2i(3, 1), Vector2i(3, 2), Vector2i(4, 2)],
 }
 
+# Backpack: every item you hold gets a spot on a grid. Shapes are the items' footprints.
+const BP_W := 6
+const BP_H := 4
+const BP_SHAPE := {
+	"shaft": [Vector2i(0, 0), Vector2i(0, 1)],
+	"head": [Vector2i(0, 0)],
+	"rope": [Vector2i(0, 0), Vector2i(1, 0)],
+	"pyre": [Vector2i(0, 0)],
+	"hammer": [Vector2i(0, 0), Vector2i(1, 0)],
+	"saw": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
+	"cutter": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)],
+}
+const ITEM_DESC := {
+	"shaft": "Wooden shaft. Used in the Heavy Hammer and Hand Saw.",
+	"head": "Hardened steel head. Used in the Heavy Hammer and Precision Cutter.",
+	"rope": "Coiled rope. Used in the Hand Saw and Precision Cutter.",
+	"pyre": "Pyre Crystal. A fire element; it augments the Hand Saw.",
+	"hammer": "Heavy Hammer. Breaks boulders.",
+	"saw": "Hand Saw. Cuts logs.",
+	"cutter": "Precision Cutter. Snips vines.",
+}
+const ITEM_COL := {
+	"shaft": Color(0.6, 0.4, 0.2),
+	"head": Color(0.6, 0.62, 0.66),
+	"rope": Color(0.8, 0.7, 0.4),
+	"pyre": Color(0.95, 0.45, 0.2),
+	"hammer": Color(0.55, 0.56, 0.6),
+	"saw": Color(0.55, 0.36, 0.18),
+	"cutter": Color(0.25, 0.62, 0.3),
+}
+
 const FLOOR_C := Color(0.87, 0.83, 0.74)
 const WALL_C := Color(0.27, 0.24, 0.26)
 const PLATE_C := Color(0.35, 0.55, 0.9)
@@ -233,6 +264,10 @@ var bag_cursor := Vector2i(0, 0)
 var bag_sel := ""
 var bag_rot := {}
 var bag_placed := {}
+var bp_open := false
+var bp_cursor := Vector2i(0, 0)
+var bp_sel := ""
+var bp_layout := {}
 var won := false
 var message := ""
 var message_time := 0.0
@@ -277,6 +312,7 @@ func _setup_actions() -> void:
 		"tool_4": [KEY_4],
 		"rotate": [KEY_F],
 		"pickup": [KEY_X],
+		"inventory": [KEY_I],
 	}
 	for action in bindings:
 		if not InputMap.has_action(action):
@@ -361,6 +397,10 @@ func _process(delta: float) -> void:
 		message_time -= delta
 	if cooldown > 0.0:
 		cooldown -= delta
+	if bp_open:
+		_bp_input()
+		queue_redraw()
+		return
 	if bag_open:
 		_bag_input()
 		queue_redraw()
@@ -387,6 +427,8 @@ func _process(delta: float) -> void:
 	if dir != "":
 		cooldown = STEP_DELAY
 		_move(dir)
+	if Input.is_action_just_pressed("inventory"):
+		_bp_open()
 	if Input.is_action_just_pressed("undo"):
 		_undo()
 	if Input.is_action_just_pressed("reset"):
@@ -628,6 +670,128 @@ func _bag_solved() -> bool:
 	return owned > 0
 
 
+# ---------- backpack ----------
+
+func _shape_cells(shape: Array, rot: int, at: Vector2i) -> Array:
+	var pts: Array = []
+	for c in shape:
+		pts.append(c)
+	for i in rot:
+		var np: Array = []
+		for v in pts:
+			np.append(Vector2i(-v.y, v.x))
+		pts = np
+	var mx := 999
+	var my := 999
+	for v in pts:
+		mx = mini(mx, v.x)
+		my = mini(my, v.y)
+	var out: Array = []
+	for v in pts:
+		out.append(Vector2i(v.x - mx, v.y - my) + at)
+	return out
+
+
+func _bp_cells(item: String) -> Array:
+	var l: Dictionary = bp_layout[item]
+	return _shape_cells(BP_SHAPE[item], int(l["rot"]), l["origin"])
+
+
+func _bp_fits(item: String, cells: Array) -> bool:
+	for c in cells:
+		if c.x < 0 or c.y < 0 or c.x >= BP_W or c.y >= BP_H:
+			return false
+	for other in bp_layout.keys():
+		if other == item:
+			continue
+		var oc := _bp_cells(other)
+		for c in cells:
+			if oc.has(c):
+				return false
+	return true
+
+
+func _bp_sync() -> void:
+	# Drop items you no longer have (crafted away), then give every new item the first free spot.
+	for item in bp_layout.keys():
+		if int(inv.get(item, 0)) < 1:
+			bp_layout.erase(item)
+	for item in BP_SHAPE.keys():
+		if int(inv.get(item, 0)) < 1 or bp_layout.has(item):
+			continue
+		var placed := false
+		for y in BP_H:
+			for x in BP_W:
+				var o := Vector2i(x, y)
+				if _bp_fits(item, _shape_cells(BP_SHAPE[item], 0, o)):
+					bp_layout[item] = {"origin": o, "rot": 0}
+					placed = true
+					break
+			if placed:
+				break
+
+
+func _bp_item_at(c: Vector2i) -> String:
+	for item in bp_layout.keys():
+		if _bp_cells(item).has(c):
+			return item
+	return ""
+
+
+func _bp_open() -> void:
+	if menu_open or bag_open:
+		return
+	bp_open = true
+	_bp_sync()
+	_show("Backpack. Arrows move the cursor or a held item. E picks up and drops, F rotates, I or Esc closes.")
+
+
+func _bp_input() -> void:
+	if Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("inventory"):
+		bp_open = false
+		bp_sel = ""
+		return
+	var mv := Vector2i.ZERO
+	if Input.is_action_just_pressed("move_up"):
+		mv = Vector2i(0, -1)
+	elif Input.is_action_just_pressed("move_down"):
+		mv = Vector2i(0, 1)
+	elif Input.is_action_just_pressed("move_left"):
+		mv = Vector2i(-1, 0)
+	elif Input.is_action_just_pressed("move_right"):
+		mv = Vector2i(1, 0)
+	if mv != Vector2i.ZERO:
+		if bp_sel != "":
+			var l: Dictionary = bp_layout[bp_sel]
+			var no: Vector2i = l["origin"] + mv
+			if _bp_fits(bp_sel, _shape_cells(BP_SHAPE[bp_sel], int(l["rot"]), no)):
+				l["origin"] = no
+				bp_cursor = no
+			else:
+				_show("No room that way.")
+		else:
+			bp_cursor = Vector2i(clampi(bp_cursor.x + mv.x, 0, BP_W - 1), clampi(bp_cursor.y + mv.y, 0, BP_H - 1))
+	if Input.is_action_just_pressed("interact"):
+		if bp_sel == "":
+			var hit := _bp_item_at(bp_cursor)
+			if hit == "":
+				_show("Nothing at the cursor.")
+			else:
+				bp_sel = hit
+				bp_cursor = bp_layout[hit]["origin"]
+				_show("Holding the %s. Arrows move it, F rotates, E drops it." % ITEM_NAMES[hit])
+		else:
+			_show("Dropped the %s." % ITEM_NAMES[bp_sel])
+			bp_sel = ""
+	if Input.is_action_just_pressed("rotate") and bp_sel != "":
+		var l2: Dictionary = bp_layout[bp_sel]
+		var nr := (int(l2["rot"]) + 1) % 4
+		if _bp_fits(bp_sel, _shape_cells(BP_SHAPE[bp_sel], nr, l2["origin"])):
+			l2["rot"] = nr
+		else:
+			_show("It does not fit turned that way.")
+
+
 # ---------- undo / reset ----------
 
 func _undo() -> void:
@@ -741,7 +905,7 @@ func _draw() -> void:
 	if _solved(cur):
 		draw_string(font, Vector2(hx, y), "Crates solved", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C)
 	draw_string(font, Vector2(hx, 640), "Move: arrows / WASD", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-	draw_string(font, Vector2(hx, 662), "E use · 1-3 tools · Z undo · R reset room", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+	draw_string(font, Vector2(hx, 662), "I backpack · E use · 1-3 tools · Z undo · R reset", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 
 	draw_multiline_string(font, Vector2(48, 560), ROOMS[cur]["hint"], HORIZONTAL_ALIGNMENT_LEFT, 760.0, 18, -1, TEXT_C)
 	if message_time > 0.0:
@@ -760,6 +924,9 @@ func _draw() -> void:
 			draw_string(font, Vector2(box.position.x + 44, my + 20), rec["desc"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 		draw_string(font, Vector2(box.position.x + 24, box.end.y - 42), "Crafting is permanent. Every path still reaches the exit.", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 		draw_string(font, Vector2(box.position.x + 24, box.end.y - 20), "E or Esc to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+
+	if bp_open:
+		_draw_backpack(font)
 
 	if bag_open:
 		_draw_bag(font)
@@ -799,3 +966,38 @@ func _draw_bag(font: Font) -> void:
 	draw_string(font, panel.position + Vector2(20, 300), status, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
 	draw_string(font, panel.position + Vector2(20, 324), "Door: %s" % ("open" if _bag_solved() else "locked"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C if _bag_solved() else MUTED_C)
 	draw_string(font, panel.position + Vector2(20, 348), "Arrows move · 1-3 pick · F rotate · E place · X take back · Esc close", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
+
+
+func _draw_backpack(font: Font) -> void:
+	var panel := Rect2(ORIGIN + Vector2(120, 40), Vector2(528, 470))
+	draw_rect(panel, Color(0.1, 0.09, 0.12, 0.97))
+	draw_rect(panel, Color(0.6, 0.55, 0.4), false, 2.0)
+	draw_string(font, panel.position + Vector2(20, 34), "Backpack", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
+	var bo := panel.position + Vector2(40, 60)
+	for y in BP_H:
+		for x in BP_W:
+			var rr := Rect2(bo + Vector2(x, y) * 56.0, Vector2(56, 56))
+			draw_rect(rr, Color(0.22, 0.2, 0.24))
+			draw_rect(rr, Color(0.35, 0.32, 0.36), false, 1.0)
+	for item in bp_layout.keys():
+		var col: Color = ITEM_COL[item]
+		for c in _bp_cells(item):
+			var rr := Rect2(bo + Vector2(c) * 56.0, Vector2(56, 56)).grow(-5)
+			draw_rect(rr, col)
+			if item == bp_sel:
+				draw_rect(rr, Color.WHITE, false, 2.0)
+		var f: Vector2i = bp_layout[item]["origin"]
+		draw_string(font, bo + Vector2(f) * 56.0 + Vector2(6, 14), ITEM_NAMES[item], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, TEXT_C)
+	draw_rect(Rect2(bo + Vector2(bp_cursor) * 56.0, Vector2(56, 56)), Color.WHITE, false, 2.0)
+
+	var py := panel.position.y + 60.0 + BP_H * 56.0 + 24.0
+	var focus := bp_sel
+	if focus == "":
+		focus = _bp_item_at(bp_cursor)
+	if focus != "":
+		draw_string(font, Vector2(panel.position.x + 20, py), ITEM_NAMES[focus], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT_C)
+		draw_string(font, Vector2(panel.position.x + 20, py + 26), ITEM_DESC[focus], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+	else:
+		draw_string(font, Vector2(panel.position.x + 20, py), "Empty cell", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED_C)
+	draw_string(font, Vector2(panel.position.x + 20, py + 70), "Items held: %d" % bp_layout.size(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+	draw_string(font, Vector2(panel.position.x + 20, panel.end.y - 20), "Arrows move · E pick up / drop · F rotate · I or Esc close", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)

@@ -20,6 +20,9 @@ const DIR_VEC := {"N": Vector2i(0, -1), "S": Vector2i(0, 1), "W": Vector2i(-1, 0
 const DIR_ACTION := {"N": "move_up", "S": "move_down", "W": "move_left", "E": "move_right"}
 const GAP := {"N": Vector2i(7, 0), "S": Vector2i(7, 8), "W": Vector2i(0, 4), "E": Vector2i(15, 4)}
 const ARRIVE := {"N": Vector2i(7, 1), "S": Vector2i(7, 7), "W": Vector2i(1, 4), "E": Vector2i(14, 4)}
+# Second door (layer 5b): a sealed cell in the Gatehouse, opened by the bag arrangement (see _gate2_pattern).
+# It is set in code, not in rooms.json, so the generated layout stays as build_rooms.py writes it.
+const DOOR2_CELL := {"r7": Vector2i(13, 6)}
 
 # Each link: room A, A's side, room B, B's side, and the blocker on A's side of the gap.
 # "g" gate (opens when the room's crates are solved), "o" boulder (Heavy Hammer),
@@ -97,7 +100,7 @@ const ITEM_DESC := {
 	"shaft": "Wooden shaft. Used in the Heavy Hammer and Hand Saw.",
 	"head": "Hardened steel head. Used in the Heavy Hammer and Precision Cutter.",
 	"rope": "Coiled rope. Used in the Hand Saw and Precision Cutter.",
-	"pyre": "Pyre Crystal. A fire element; it augments the Hand Saw.",
+	"pyre": "Pyre Crystal. A fire element. Put it next to the Hand Saw in the bag to fire-power the saw.",
 	"hammer": "Heavy Hammer. Breaks boulders.",
 	"saw": "Hand Saw. Cuts logs.",
 	"cutter": "Precision Cutter. Snips vines.",
@@ -180,6 +183,8 @@ var bp_open := false
 var bp_cursor := Vector2i(0, 0)
 var bp_sel := ""
 var bp_layout := {}
+var floor_items := {}  # room id -> {Vector2i: item id}; dropped items wait here until walked over
+var gate2_open := false  # latched once the bag holds a shaft and a rope touching
 var won := false
 var message := ""
 var message_time := 0.0
@@ -251,6 +256,7 @@ func _setup_actions() -> void:
 		"tool_7": [KEY_7],
 		"tool_8": [KEY_8],
 		"rotate": [KEY_F],
+		"flip": [KEY_G],
 		"pickup": [KEY_X],
 		"inventory": [KEY_I],
 	}
@@ -294,6 +300,8 @@ func _fresh_room(id: String) -> Dictionary:
 	for d in DIR_VEC:
 		var g: Vector2i = GAP[d]
 		tiles[g] = blockers.get(id + d, "#")
+	if DOOR2_CELL.has(id) and not gate2_open:
+		tiles[DOOR2_CELL[id]] = "d"
 	return {"tiles": tiles, "boxes": boxes}
 
 
@@ -326,7 +334,7 @@ func _slide_end(r: Dictionary, start: Vector2i, step: Vector2i) -> Vector2i:
 	var dest := start
 	while r["tiles"].get(dest, "#") == "i":
 		var nxt := dest + step
-		if not _is_interior(nxt) or not _floor(r, nxt) or r["boxes"].has(nxt):
+		if not _is_interior(nxt) or not _floor(r, nxt) or r["boxes"].has(nxt) or _has_floor_item(cur, nxt):
 			break
 		dest = nxt
 	return dest
@@ -355,6 +363,7 @@ func _show(text: String) -> void:
 
 func _process(delta: float) -> void:
 	_bp_sync()
+	_check_gate2()
 	if message_time > 0.0:
 		message_time -= delta
 	if cooldown > 0.0:
@@ -376,7 +385,7 @@ func _process(delta: float) -> void:
 	if menu_open:
 		for i in RECIPES.size():
 			if Input.is_action_just_pressed("tool_%d" % (i + 1)):
-				_craft(i)
+				_craft_from_bench(i)
 		if Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("cancel"):
 			menu_open = false
 		queue_redraw()
@@ -433,9 +442,12 @@ func _move(d: String) -> void:
 			anim_t = 1.0
 			box_anim = {}
 		return
+	if t == "d":
+		_show("A sealed door. Bind a Wooden Shaft and a Coiled Rope together in the bag to open it.")
+		return
 	if r["boxes"].has(target):
 		var beyond: Vector2i = target + DIR_VEC[d]
-		if _is_interior(beyond) and _floor(r, beyond) and not r["boxes"].has(beyond):
+		if _is_interior(beyond) and _floor(r, beyond) and not r["boxes"].has(beyond) and not _has_floor_item(cur, beyond):
 			_snapshot()
 			var landing := _slide_end(r, beyond, DIR_VEC[d])
 			r["boxes"].erase(target)
@@ -450,11 +462,15 @@ func _move(d: String) -> void:
 		_snapshot()
 		_start_anim(pos)
 		pos = target
+		_pick_floor_item(cur, target)
 
 
 func _interact() -> void:
 	var target: Vector2i = pos + DIR_VEC[facing]
 	var t: String = rooms[cur]["tiles"].get(target, "#")
+	if _has_floor_item(cur, target):
+		_pick_floor_item(cur, target)
+		return
 	if t == "W":
 		menu_open = true
 		return
@@ -478,7 +494,14 @@ func _interact() -> void:
 
 
 func _tool_works(tool: String, t: String) -> bool:
-	return Tools.works(tool, t, aug_saw)
+	return Tools.works(tool, t, aug_saw or _saw_powered())
+
+
+# Adjacency augment: a Pyre Crystal touching the Hand Saw in the bag powers it while they stay together.
+# The workbench augment (permanent, uses up a crystal) still works on its own.
+func _saw_powered() -> bool:
+	_bp_sync()
+	return bp_layout.has("saw") and bp_layout.has("pyre") and Backpack.touching(_bp_cells("saw"), _bp_cells("pyre"))
 
 
 func _use_tool(tool: String) -> void:
@@ -537,6 +560,101 @@ func _craft(i: int) -> void:
 	inv[out] = 1
 	menu_open = false
 	_show("Crafted the %s. Crafting is permanent: its parts are used up." % ITEM_NAMES[out])
+
+
+# Workbench: a two-part recipe also needs its two parts to touch in the bag. The craft rule itself
+# (parts used up, crafting permanent, augment) stays in _craft.
+func _craft_from_bench(i: int) -> void:
+	var rec: Dictionary = RECIPES[i]
+	if not rec.get("augment", false) and rec["ins"].size() == 2 and int(inv.get(rec["out"], 0)) < 1:
+		var both_held := true
+		for ing in rec["ins"]:
+			if int(inv.get(ing, 0)) < 1:
+				both_held = false
+		if both_held:
+			_bp_sync()
+			var a: String = rec["ins"][0]
+			var b: String = rec["ins"][1]
+			if not Backpack.touching(_bp_cells(a), _bp_cells(b)):
+				_show("Place the %s and the %s next to each other in the bag to combine them." % [ITEM_NAMES[a], ITEM_NAMES[b]])
+				return
+	_craft(i)
+
+
+# ---------- dropped items (never block progress) ----------
+# A dropped item lies on an open floor cell. Walking onto it or pressing E in front of it picks it up.
+# Crates cannot be pushed onto it, and R (reset room) returns every item dropped in that room to the bag.
+
+func _has_floor_item(room_id: String, p: Vector2i) -> bool:
+	return floor_items.has(room_id) and floor_items[room_id].has(p)
+
+
+func _pick_floor_item(room_id: String, p: Vector2i) -> void:
+	if not _has_floor_item(room_id, p):
+		return
+	var item: String = floor_items[room_id][p]
+	floor_items[room_id].erase(p)
+	inv[item] = int(inv.get(item, 0)) + 1
+	_show("Picked up the %s." % ITEM_NAMES[item])
+
+
+func _drop_held(item: String) -> void:
+	# one unit goes on the open floor cell in front of you
+	if int(inv.get(item, 0)) < 1:
+		return
+	var target: Vector2i = pos + DIR_VEC[facing]
+	var r: Dictionary = rooms[cur]
+	if r["tiles"].get(target, "#") != "." or not _is_interior(target) or r["boxes"].has(target) or _has_floor_item(cur, target):
+		_show("Face an open floor cell to drop the %s." % ITEM_NAMES[item])
+		return
+	inv[item] = int(inv[item]) - 1
+	if not floor_items.has(cur):
+		floor_items[cur] = {}
+	floor_items[cur][target] = item
+	_show("Dropped the %s on the floor. Walk onto it to pick it up again." % ITEM_NAMES[item])
+
+
+func _reconcile_floor_items() -> void:
+	# after an undo, a crate can be back where a dropped item lies: the item returns to the bag
+	for id in floor_items.keys():
+		for p in floor_items[id].keys():
+			if rooms.has(id) and rooms[id]["boxes"].has(p):
+				var item: String = floor_items[id][p]
+				floor_items[id].erase(p)
+				inv[item] = int(inv.get(item, 0)) + 1
+
+
+func _return_room_items(id: String) -> void:
+	if not floor_items.has(id):
+		return
+	for p in floor_items[id].keys():
+		var item: String = floor_items[id][p]
+		inv[item] = int(inv.get(item, 0)) + 1
+	floor_items[id] = {}
+
+
+# ---------- second door (Gatehouse): a shaft and a rope touching in the bag ----------
+
+func _gate2_pattern() -> bool:
+	_bp_sync()
+	return bp_layout.has("shaft") and bp_layout.has("rope") and Backpack.touching(_bp_cells("shaft"), _bp_cells("rope"))
+
+
+func _check_gate2() -> void:
+	if gate2_open or not _gate2_pattern():
+		return
+	gate2_open = true
+	_apply_doors()
+	_show("The second door grinds open. The shaft and rope bound together in the bag did it.")
+
+
+func _apply_doors() -> void:
+	# once opened, the door stays open (also after an undo or a room reset rebuilds the tiles)
+	if not gate2_open:
+		return
+	for id in DOOR2_CELL:
+		if rooms.has(id) and rooms[id]["tiles"].get(DOOR2_CELL[id], "") == "d":
+			rooms[id]["tiles"][DOOR2_CELL[id]] = "."
 
 
 # ---------- bag board (layer 5) ----------
@@ -652,8 +770,14 @@ func _bp_fits(item: String, cells: Array) -> bool:
 	return Backpack.fits(bp_layout, item, cells, BP_SHAPE, BP_W, BP_H)
 
 
+func _bp_cells_for(item: String, origin: Vector2i, rot: int, flip: bool) -> Array:
+	return Backpack.shape_cells(BP_SHAPE[item], rot, origin, flip)
+
+
 func _bp_sync() -> void:
 	Backpack.sync(bp_layout, inv, BP_SHAPE, BP_W, BP_H)
+	if bp_sel != "" and not bp_layout.has(bp_sel):
+		bp_sel = ""
 
 
 func _bp_item_at(c: Vector2i) -> String:
@@ -686,7 +810,7 @@ func _bp_input() -> void:
 		if bp_sel != "":
 			var l: Dictionary = bp_layout[bp_sel]
 			var no: Vector2i = l["origin"] + mv
-			if _bp_fits(bp_sel, _shape_cells(BP_SHAPE[bp_sel], int(l["rot"]), no)):
+			if _bp_fits(bp_sel, _bp_cells_for(bp_sel, no, int(l["rot"]), bool(l.get("flip", false)))):
 				l["origin"] = no
 				bp_cursor = no
 			else:
@@ -701,17 +825,32 @@ func _bp_input() -> void:
 			else:
 				bp_sel = hit
 				bp_cursor = bp_layout[hit]["origin"]
-				_show("Holding the %s. Arrows move it, F rotates, E drops it." % ITEM_NAMES[hit])
+				_show("Holding the %s. Arrows move it, F rotates, G flips, E drops it in the bag." % ITEM_NAMES[hit])
 		else:
-			_show("Dropped the %s." % ITEM_NAMES[bp_sel])
+			_show("Put the %s down." % ITEM_NAMES[bp_sel])
 			bp_sel = ""
 	if Input.is_action_just_pressed("rotate") and bp_sel != "":
 		var l2: Dictionary = bp_layout[bp_sel]
 		var nr := (int(l2["rot"]) + 1) % 4
-		if _bp_fits(bp_sel, _shape_cells(BP_SHAPE[bp_sel], nr, l2["origin"])):
+		if _bp_fits(bp_sel, _bp_cells_for(bp_sel, l2["origin"], nr, bool(l2.get("flip", false)))):
 			l2["rot"] = nr
 		else:
 			_show("It does not fit turned that way.")
+	if Input.is_action_just_pressed("flip") and bp_sel != "":
+		var l3: Dictionary = bp_layout[bp_sel]
+		var nf := not bool(l3.get("flip", false))
+		if _bp_fits(bp_sel, _bp_cells_for(bp_sel, l3["origin"], int(l3["rot"]), nf)):
+			l3["flip"] = nf
+		else:
+			_show("It does not fit mirrored that way.")
+	if Input.is_action_just_pressed("pickup"):
+		# X drops one unit of the held item (or the item under the cursor) on the floor in front of you
+		var item := bp_sel if bp_sel != "" else _bp_item_at(bp_cursor)
+		if item == "":
+			_show("Nothing to drop here.")
+		else:
+			_drop_held(item)
+			_bp_sync()
 
 
 # ---------- chest puzzles: light panels, colour sequences, pipe rotation ----------
@@ -875,16 +1014,19 @@ func _undo() -> void:
 	pos = s["pos"]
 	rooms = s["rooms"]
 	won = false
+	_apply_doors()
+	_reconcile_floor_items()
 	_show("Undone. Crafting, augments and collected items stay.")
 
 
 func _reset_room() -> void:
 	_snapshot()
 	rooms[cur] = _fresh_room(cur)
+	_return_room_items(cur)
 	pos = ROOMS[cur]["spawn"]
 	anim_t = 1.0
 	box_anim = {}
-	_show("Room reset. Crafted tools, augments and collected items stay.")
+	_show("Room reset. Crafted tools, augments and collected items stay. Items dropped here are back in your bag.")
 
 
 # ---------- drawing: 16-bit style, all shapes are original ----------
@@ -997,6 +1139,8 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 			_spr("bench", rect, tint)
 		"B":
 			_spr("bagboard", rect, tint)
+		"d":
+			_spr("gate", rect, tint)
 		"x":
 			_spr("exit", rect, tint)
 		"i":
@@ -1070,6 +1214,10 @@ func _draw() -> void:
 	for i in 6:
 		draw_rect(Rect2(ORIGIN + Vector2(i, i), Vector2(COLS * TILE - 2 * i, ROWS * TILE - 2 * i)), Color(0, 0, 0, 0.05), false, 1.0)
 
+	# dropped items lie on the floor until you walk over them
+	for p in floor_items.get(cur, {}):
+		_draw_icon(floor_items[cur][p], Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE)).grow(-6))
+
 	for p in r["boxes"]:
 		var draw_at := Vector2(p) * TILE
 		if box_anim.size() > 0 and box_anim["to"] == p:
@@ -1106,6 +1254,8 @@ func _draw() -> void:
 			y += 24.0
 		if aug_saw:
 			draw_string(font, Vector2(hx, y), "Hand Saw is fire-augmented (also burns vines)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOOD_C)
+		elif _saw_powered():
+			draw_string(font, Vector2(hx, y), "Hand Saw is fire-powered by a Pyre Crystal beside it", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOOD_C)
 		if _solved(cur):
 			draw_string(font, Vector2(hx, 446), "Crates solved", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C)
 		_panel(Rect2(hx - 16, 600, 400, 92))
@@ -1161,7 +1311,7 @@ func _draw_bp_items(origin: Vector2, cell: float, font: Font, full: bool) -> voi
 
 
 func _draw_workbench(font: Font) -> void:
-	var box := Rect2(ORIGIN + Vector2(120, 96), Vector2(528, 330))
+	var box := Rect2(ORIGIN + Vector2(120, 96), Vector2(528, 368))
 	_panel(box)
 	var my := box.position.y + 36.0
 	draw_string(font, Vector2(box.position.x + 24, my), "Workbench: pick a recipe", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
@@ -1170,6 +1320,7 @@ func _draw_workbench(font: Font) -> void:
 		var rec: Dictionary = RECIPES[i]
 		draw_string(font, Vector2(box.position.x + 24, my), "%d  %s" % [i + 1, rec["line"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
 		draw_string(font, Vector2(box.position.x + 44, my + 20), rec["desc"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+	draw_string(font, Vector2(box.position.x + 24, box.end.y - 64), "Two-part recipes: put both parts next to each other in the bag.", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 	draw_string(font, Vector2(box.position.x + 24, box.end.y - 42), "Crafting is permanent. Every path still reaches the exit.", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 	draw_string(font, Vector2(box.position.x + 24, box.end.y - 20), "E or Esc to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 
@@ -1213,13 +1364,25 @@ func _draw_backpack(font: Font) -> void:
 	draw_rect(Rect2(bo + Vector2(bp_cursor) * 56.0, Vector2(56, 56)), Color.WHITE, false, 2.0)
 
 	var py := panel.position.y + 60.0 + BP_H * 56.0 + 24.0
+	var text_w := panel.size.x - 40.0
 	var focus := bp_sel
 	if focus == "":
 		focus = _bp_item_at(bp_cursor)
 	if focus != "":
-		draw_string(font, Vector2(panel.position.x + 20, py), ITEM_NAMES[focus], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT_C)
-		draw_string(font, Vector2(panel.position.x + 20, py + 26), ITEM_DESC[focus], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+		draw_string(font, Vector2(panel.position.x + 20, py), _fit_text(font, ITEM_NAMES[focus], 18, text_w), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT_C)
+		draw_multiline_string(font, Vector2(panel.position.x + 20, py + 26), ITEM_DESC[focus], HORIZONTAL_ALIGNMENT_LEFT, text_w, 14, 2, MUTED_C)
 	else:
 		draw_string(font, Vector2(panel.position.x + 20, py), "Empty cell", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED_C)
 	draw_string(font, Vector2(panel.position.x + 20, py + 70), "Items held: %d" % bp_layout.size(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-	draw_string(font, Vector2(panel.position.x + 20, panel.end.y - 20), "Arrows move · E pick up / drop · F rotate · I or Esc close", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
+	draw_string(font, Vector2(panel.position.x + 20, panel.end.y - 38), "Arrows move · E pick up / put down · F rotate · G flip", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
+	draw_string(font, Vector2(panel.position.x + 20, panel.end.y - 20), "X drops on the floor in front of you · I or Esc closes", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
+
+
+# Shortens text with an ellipsis so it never runs past its column (long item names used to overlap).
+func _fit_text(font: Font, text: String, size: int, max_w: float) -> String:
+	if font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x <= max_w:
+		return text
+	var out := text
+	while out.length() > 1 and font.get_string_size(out + "...", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > max_w:
+		out = out.substr(0, out.length() - 1)
+	return out + "..."

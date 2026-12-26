@@ -358,8 +358,8 @@ func backpack_checks() -> void:
 	z.bp_layout = {"shaft": {"origin": Vector2i(0, 0), "rot": 0, "flip": false}, "rope": {"origin": Vector2i(3, 3), "rot": 0, "flip": false}}
 	z._check_gate2()
 	_check("apart shaft and rope keep the door shut", not z.gate2_open and z.rooms["r7"]["tiles"][door] == "d")
-	z.bp_layout["rope"]["origin"] = Vector2i(0, 2)
-	z.bp_layout["rope"]["rot"] = 1
+	z.bp_layout["rope"]["origin"] = Vector2i(1, 0)
+	z.bp_layout["rope"]["rot"] = 0
 	z._check_gate2()
 	_check("touching shaft and rope open the door", z.gate2_open and z.rooms["r7"]["tiles"][door] == ".")
 	z.queue_free()

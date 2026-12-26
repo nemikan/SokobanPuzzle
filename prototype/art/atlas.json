@@ -142,5 +142,25 @@
  "ice": [
   3,
   4
+ ],
+ "icon_lodestone": [
+  4,
+  4
+ ],
+ "icon_tether": [
+  5,
+  4
+ ],
+ "icon_ladder": [
+  6,
+  4
+ ],
+ "icon_magnet": [
+  7,
+  4
+ ],
+ "icon_repulsor": [
+  0,
+  5
  ]
 }

@@ -549,6 +549,54 @@ def player_frame(direction, step, pushing):
     return p
 
 
+def icon_lodestone():
+    t = Img(S, S)
+    t.circle(8, 8, 6, hexc("#4a4e5c"))
+    t.circle(6, 6, 2, hexc("#9aa0b4"))
+    t.set(10, 10, hexc("#2b2e3a"))
+    t.outline(OUTLINE)
+    return t
+
+
+def icon_tether():
+    t = Img(S, S)
+    t.line(3, 3, 3, 12, LOG_R, 2)
+    t.line(3, 12, 12, 12, LOG_R, 2)
+    t.line(12, 12, 12, 9, STEEL, 2)
+    t.outline(OUTLINE)
+    return t
+
+
+def icon_ladder():
+    t = Img(S, S)
+    t.line(4, 2, 4, 14, LOG_R, 2)
+    t.line(11, 2, 11, 14, LOG_R, 2)
+    for y in (5, 8, 11):
+        t.line(4, y, 11, y, LOG, 1)
+    t.outline(OUTLINE)
+    return t
+
+
+def icon_magnet():
+    t = Img(S, S)
+    t.ring(8, 8, 5, hexc("#c94a4a"))
+    t.fill(3, 8, 3, 6, hexc("#c94a4a"))
+    t.fill(10, 8, 3, 6, hexc("#4a6ac9"))
+    t.fill(3, 12, 3, 2, STEEL)
+    t.fill(10, 12, 3, 2, STEEL)
+    t.outline(OUTLINE)
+    return t
+
+
+def icon_repulsor():
+    t = Img(S, S)
+    t.circle(8, 8, 6, hexc("#9a5ab0"))
+    t.line(5, 8, 11, 8, STEEL, 2)
+    t.poly([(11, 5), (14, 8), (11, 11)], STEEL)
+    t.outline(OUTLINE)
+    return t
+
+
 def build_player():
     sheet = Img(S * 5, S * 4)
     dirs = ["S", "W", "E", "N"]
@@ -602,6 +650,11 @@ TILES = [
     ("icon_saw", icon_saw),
     ("icon_cutter", icon_cutter),
     ("ice", ice_tile),
+    ("icon_lodestone", icon_lodestone),
+    ("icon_tether", icon_tether),
+    ("icon_ladder", icon_ladder),
+    ("icon_magnet", icon_magnet),
+    ("icon_repulsor", icon_repulsor),
 ]
 
 

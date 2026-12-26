@@ -13,8 +13,8 @@ const STEP_DELAY := 0.12
 const UNDO_LIMIT := 400
 const BAG_W := 6
 const BAG_H := 3
-const BP_W := 6
-const BP_H := 4
+const BP_W := 5
+const BP_H := 3
 
 const DIR_VEC := {"N": Vector2i(0, -1), "S": Vector2i(0, 1), "W": Vector2i(-1, 0), "E": Vector2i(1, 0)}
 const DIR_ACTION := {"N": "move_up", "S": "move_down", "W": "move_left", "E": "move_right"}
@@ -90,11 +90,16 @@ const BAG_TARGET := {
 const BP_SHAPE := {
 	"shaft": [Vector2i(0, 0), Vector2i(0, 1)],
 	"head": [Vector2i(0, 0)],
-	"rope": [Vector2i(0, 0), Vector2i(1, 0)],
+	"rope": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)],
 	"pyre": [Vector2i(0, 0)],
-	"hammer": [Vector2i(0, 0), Vector2i(1, 0)],
+	"hammer": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)],
 	"saw": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
 	"cutter": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)],
+	"lodestone": [Vector2i(0, 0), Vector2i(1, 0)],
+	"magnet": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)],
+	"repulsor": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2)],
+	"tether": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)],
+	"ladder": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
 }
 const ITEM_DESC := {
 	"shaft": "Wooden shaft. Used in the Heavy Hammer and Hand Saw.",
@@ -530,6 +535,25 @@ func _use_tool(tool: String) -> void:
 		_show("The %s does nothing here." % ITEM_NAMES[tool])
 
 
+func _craft_preview() -> String:
+	# names the recipe that two touching parts in the bag would make at the workbench
+	for rec in RECIPES:
+		var ins: Array = rec["ins"]
+		if ins.size() != 2 or rec.get("augment", false):
+			continue
+		var a: String = ins[0]
+		var b: String = ins[1]
+		if bp_layout.has(a) and bp_layout.has(b) and Backpack.touching(_bp_cells(a), _bp_cells(b)):
+			return "Craft preview: %s (at the workbench)" % ITEM_NAMES[rec["out"]]
+	return ""
+
+
+func _carried(item: String) -> bool:
+	# a part only counts while it sits in the bag grid; a full bag leaves it out of reach
+	_bp_sync()
+	return bp_layout.has(item)
+
+
 func _craft(i: int) -> void:
 	var rec: Dictionary = RECIPES[i]
 	var out: String = rec["out"]
@@ -554,6 +578,10 @@ func _craft(i: int) -> void:
 	for ing in rec["ins"]:
 		if int(inv.get(ing, 0)) < 1:
 			_show("You need a %s for the %s." % [ITEM_NAMES[ing], ITEM_NAMES[out]])
+			return
+	for ing in rec["ins"]:
+		if not _carried(ing):
+			_show("Your bag has no room for the %s. Drop something first." % ITEM_NAMES[ing])
 			return
 	for ing in rec["ins"]:
 		inv[ing] = int(inv[ing]) - 1
@@ -645,7 +673,8 @@ func _check_gate2() -> void:
 		return
 	gate2_open = true
 	_apply_doors()
-	_show("The second door grinds open. The shaft and rope bound together in the bag did it.")
+	inv["lodestone"] = int(inv.get("lodestone", 0)) + 1
+	_show("The second door grinds open. A lodestone lies in the cache behind it.")
 
 
 func _apply_doors() -> void:
@@ -1246,18 +1275,20 @@ func _draw() -> void:
 		var y := 306.0
 		draw_string(font, Vector2(hx, y), "Tools (face the obstacle, press key)", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TEXT_C)
 		y += 26.0
-		for i in TOOLS.size():
-			var tool: String = TOOLS[i]
+		for i in USE_TOOLS.size():
+			var tool: String = USE_TOOLS[i]
 			var have := int(inv.get(tool, 0)) > 0
 			var col2: Color = TEXT_C if have else MUTED_C
-			draw_string(font, Vector2(hx, y), "%d  %s  %s" % [i + 1, ITEM_NAMES[tool], "ready" if have else "not crafted"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, col2)
-			y += 24.0
+			draw_string(font, Vector2(hx, y), "%d  %s  %s" % [i + 1, ITEM_NAMES[tool], "ready" if have else "not crafted"], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col2)
+			y += 17.0
 		if aug_saw:
 			draw_string(font, Vector2(hx, y), "Hand Saw is fire-augmented (also burns vines)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOOD_C)
 		elif _saw_powered():
 			draw_string(font, Vector2(hx, y), "Hand Saw is fire-powered by a Pyre Crystal beside it", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOOD_C)
+		if DOOR2_CELL.has(cur) and not gate2_open:
+			draw_string(font, Vector2(hx, 478), "Second door: a Wooden Shaft touching a Coiled Rope in the bag opens it.", HORIZONTAL_ALIGNMENT_LEFT, 380, 13, MUTED_C)
 		if _solved(cur):
-			draw_string(font, Vector2(hx, 446), "Crates solved", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C)
+			draw_string(font, Vector2(hx, 462), "Crates solved", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C)
 		_panel(Rect2(hx - 16, 600, 400, 92))
 		draw_string(font, Vector2(hx, 628), "Move: arrows / WASD", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 		draw_string(font, Vector2(hx, 650), "I backpack · E use · 1-3 tools", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
@@ -1306,17 +1337,21 @@ func _draw_bp_items(origin: Vector2, cell: float, font: Font, full: bool) -> voi
 		var count := int(inv.get(item, 0))
 		if count > 1:
 			draw_string(font, box.position + Vector2(box.size.x - 22, 12), "x%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT_C)
+		if (item == "saw" or item == "pyre") and _saw_powered():
+			# a glow on the saw and the crystal that powers it while they touch
+			for c in cells:
+				draw_rect(Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)).grow(-1), Color(1.0, 0.85, 0.3, 0.9), false, 3.0)
 		if item == bp_sel:
 			draw_rect(Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-1), Color.WHITE, false, 2.0)
 
 
 func _draw_workbench(font: Font) -> void:
-	var box := Rect2(ORIGIN + Vector2(120, 96), Vector2(528, 368))
+	var box := Rect2(ORIGIN + Vector2(120, 96), Vector2(528, 440))
 	_panel(box)
 	var my := box.position.y + 36.0
 	draw_string(font, Vector2(box.position.x + 24, my), "Workbench: pick a recipe", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
 	for i in RECIPES.size():
-		my += 52.0
+		my += 40.0
 		var rec: Dictionary = RECIPES[i]
 		draw_string(font, Vector2(box.position.x + 24, my), "%d  %s" % [i + 1, rec["line"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
 		draw_string(font, Vector2(box.position.x + 44, my + 20), rec["desc"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
@@ -1374,6 +1409,9 @@ func _draw_backpack(font: Font) -> void:
 	else:
 		draw_string(font, Vector2(panel.position.x + 20, py), "Empty cell", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED_C)
 	draw_string(font, Vector2(panel.position.x + 20, py + 70), "Items held: %d" % bp_layout.size(), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+	var preview := _craft_preview()
+	if preview != "":
+		draw_string(font, Vector2(panel.position.x + 20, py + 92), preview, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOOD_C)
 	draw_string(font, Vector2(panel.position.x + 20, panel.end.y - 38), "Arrows move · E pick up / put down · F rotate · G flip", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
 	draw_string(font, Vector2(panel.position.x + 20, panel.end.y - 20), "X drops on the floor in front of you · I or Esc closes", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
 

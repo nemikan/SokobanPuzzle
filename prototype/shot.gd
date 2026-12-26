@@ -24,6 +24,22 @@ func _process(_delta: float) -> bool:
 			zone.bag_open = true
 		if args.has("bp"):
 			zone._bp_open()
+		if args.has("demo"):
+			# a shaft touching a head (craftable), and a saw with a pyre crystal beside it (powered)
+			zone.inv = {"shaft": 1, "head": 1, "saw": 1, "pyre": 1}
+			zone.bp_layout = {
+				"shaft": {"origin": Vector2i(0, 0), "rot": 0, "flip": false},
+				"head": {"origin": Vector2i(1, 1), "rot": 0, "flip": false},
+				"saw": {"origin": Vector2i(2, 0), "rot": 0, "flip": false},
+				"pyre": {"origin": Vector2i(2, 1), "rot": 0, "flip": false},
+			}
+			zone._bp_open()
+			zone.bp_layout = {
+				"shaft": {"origin": Vector2i(0, 0), "rot": 0, "flip": false},
+				"head": {"origin": Vector2i(1, 1), "rot": 0, "flip": false},
+				"saw": {"origin": Vector2i(2, 0), "rot": 0, "flip": false},
+				"pyre": {"origin": Vector2i(2, 1), "rot": 0, "flip": false},
+			}
 		if args.has("panel"):
 			zone.panel_open = true
 			zone.panel_room = zone.cur

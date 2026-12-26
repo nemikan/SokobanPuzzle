@@ -72,10 +72,11 @@ const ITEM_NAMES := {
 	"resin": "Resin",
 	"oil": "Oil Dispenser",
 	"glue": "Glue Pot",
+	"gale": "Gale Rune",
 }
 const TOOLS := ["hammer", "saw", "cutter"]
 # Every tool with a use key (1-7), in key order. TOOLS stays the bag board's three slots.
-const USE_TOOLS := ["hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor", "oil", "glue"]
+const USE_TOOLS := ["hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor", "oil", "glue", "gale"]
 # the Oil Dispenser has this many charges in each room; a reset refills them
 const OIL_CHARGES := 2
 const TOOL_FOR := {"o": "hammer", "l": "saw", "v": "cutter"}
@@ -143,7 +144,7 @@ const ITEM_KIND := {
 	"shaft": "part", "head": "part", "rope": "part", "lodestone": "part",
 	"pyre": "element",
 	"hammer": "tool", "saw": "tool", "cutter": "tool", "tether": "tool", "ladder": "tool", "magnet": "tool", "repulsor": "tool",
-	"oil": "tool", "glue": "tool", "resin": "part",
+	"oil": "tool", "glue": "tool", "gale": "tool", "resin": "part",
 }
 # backgrounds chosen to contrast with the icons: wood on pale grey-green, steel on dark plum, crystal on teal
 const KIND_COL := {"part": Color(0.46, 0.42, 0.38), "tool": Color(0.24, 0.20, 0.30), "element": Color(0.22, 0.46, 0.50)}
@@ -163,6 +164,7 @@ const ITEM_COL := {
 	"resin": Color(0.84, 0.56, 0.2),
 	"oil": Color(0.2, 0.44, 0.48),
 	"glue": Color(0.7, 0.5, 0.3),
+	"gale": Color(0.5, 0.72, 0.8),
 }
 
 # Palette: warm stone floors, cool blue-grey walls, gold accents (original colours for this game).
@@ -325,6 +327,7 @@ func _setup_actions() -> void:
 		"tool_7": [KEY_7],
 		"tool_8": [KEY_8],
 		"tool_9": [KEY_9],
+		"tool_10": [KEY_0],
 		"rotate": [KEY_F],
 		"flip": [KEY_G],
 		"pickup": [KEY_X],
@@ -928,6 +931,15 @@ func _use_tool(tool: String) -> void:
 	var target: Vector2i = pos + DIR_VEC[facing]
 	var r: Dictionary = rooms[cur]
 	var t: String = r["tiles"].get(target, "#")
+	if tool == "gale":
+		if int(r.get("gale_left", 0)) < 1:
+			_show("The Gale Rune is spent for this room. Reset the room to refill it.")
+			return
+		if not _gust(facing):
+			_show("The gust finds nothing it can move. A crate or log two cells away is needed.")
+			return
+		_show("The gust moves the thing in front of you, away from you.")
+		return
 	if tool == "glue":
 		var c1 := target
 		var c2: Vector2i = target + DIR_VEC[facing]

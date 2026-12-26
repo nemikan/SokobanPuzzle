@@ -36,6 +36,7 @@
 		"resin": {"name": "Resin", "line": "A sticky amber resin.", "nudge": "The workbench can turn it into an Oil Dispenser."},
 		"oil": {"name": "Oil Dispenser", "line": "Oils the floor in front of you until the room is reset.", "nudge": "Face bare floor and press its key. Crates slide across oiled floor, like ice. It has two charges per room."},
 		"glue": {"name": "Glue Pot", "line": "Glues two crates into one.", "nudge": "Face a crate with another crate behind it, and press its key. The pair then moves as one. Two charges per room."},
+		"gale": {"name": "Gale Rune", "line": "Gusts a crate or log two cells away one cell further.", "nudge": "Face along a line with a wooden crate or log at least two cells away and press its key. Two charges per room."},
 		"hammer": {"name": "Heavy Hammer", "line": "Breaks boulders.", "nudge": "Face a boulder and press its key."},
 		"saw": {"name": "Hand Saw", "line": "Cuts logs.", "nudge": "Face a log and press its key."},
 		"cutter": {"name": "Precision Cutter", "line": "Snips vines.", "nudge": "Face a vine and press its key."},

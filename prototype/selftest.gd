@@ -941,8 +941,23 @@ func gust_checks() -> void:
 	_check("gust: two charges let the same crate go two cells", two and z.rooms["gust10"]["boxes"].has(Vector2i(5, 4)) and int(z.rooms["gust10"]["gale_left"]) == 0)
 	_check("gust: a third gust is refused with no charges left", not z._gust("E"))
 	z.queue_free()
+	gale_tool_checks()
 	z = _gust_room("gust11", "#...............#", 1)
 	_check("gust: a gust that moves nothing is refused and costs nothing", not z._gust("E") and int(z.rooms["gust11"]["gale_left"]) == 1)
+	z.queue_free()
+
+# The Gale Rune as a tool: its charge is spent by a gust, undo brings the crate and the charge back, and a reset refills.
+func gale_tool_checks() -> void:
+	var z = _gust_room("galetool", "#..b..........#", 1)
+	z.inv["gale"] = 1
+	z.facing = "E"
+	z._use_tool("gale")
+	_check("the Gale Rune tool moves the crate and spends its charge", z.rooms["galetool"]["boxes"].has(Vector2i(4, 4)) and int(z.rooms["galetool"]["gale_left"]) == 0)
+	z._undo()
+	_check("undo brings the crate back and refills the Gale Rune charge", z.rooms["galetool"]["boxes"].has(Vector2i(3, 4)) and int(z.rooms["galetool"]["gale_left"]) == 1)
+	z._use_tool("gale")
+	z._reset_room()
+	_check("a room reset refills the Gale Rune charge", int(z.rooms["galetool"]["gale_left"]) == 1)
 	z.queue_free()
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.

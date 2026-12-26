@@ -51,7 +51,8 @@
   "repulsor": "items/repulsor.png",
   "resin": "items/resin.png",
   "oil": "items/oil.png",
-  "glue": "items/glue.png"
+  "glue": "items/glue.png",
+  "gale": "items/gale.png"
  },
  "player": "player.png",
  "heroes": {

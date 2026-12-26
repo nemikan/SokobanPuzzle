@@ -56,6 +56,30 @@ func _process(_delta: float) -> bool:
 				"hammer": {"origin": Vector2i(0, 3), "rot": 0, "flip": false},
 				"lodestone": {"origin": Vector2i(3, 4), "rot": 0, "flip": false},
 			}
+		if args.has("big"):
+			# a temporary 21 by 12 room, to check that bigger rooms draw, move and read at 3x
+			var rows := []
+			for y in 12:
+				var row := ""
+				for x in 21:
+					var edge := x == 0 or y == 0 or x == 20 or y == 11
+					if edge:
+						row += "#"
+					elif x == 4 and y == 3:
+						row += "b"
+					elif x == 7 and y == 6:
+						row += "p"
+					elif x == 15 and y == 4:
+						row += "C"
+					elif x == 10 and y == 8:
+						row += "o"
+					else:
+						row += "."
+				rows.append(row)
+			zone.ROOMS["big"] = {"w": 21, "h": 12, "name": "Test Hall", "hint": "A larger room, to check the scale.", "spawn": Vector2i(2, 2), "rows": rows, "chest": {"type": "lights", "item": "shaft", "start": [0, 0, 0, 0, 0, 0, 0, 0, 0], "solution": []}, "pieces": []}
+			zone.rooms["big"] = zone._fresh_room("big")
+			zone.cur = "big"
+			zone.pos = Vector2i(2, 2)
 		if args.has("pause"):
 			zone.pause_open = true
 		if args.has("menu"):

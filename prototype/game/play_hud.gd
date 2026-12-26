@@ -7,7 +7,7 @@ extends RefCounted
 
 const Describe := preload("res://prototype/game/describe.gd")
 
-const COL_X := 1024.0
+const COL_X := 1008.0  # the room is 21 tiles wide at 3x: 1008 px, so the column is 272 px
 const BAR_Y := 576.0
 const CELL := 24.0  # 10 cells = 240 px, the column's width less 8 px either side
 const SLOT := 56.0
@@ -89,14 +89,14 @@ static func draw(z, font: Font) -> void:
 
 
 static func _column(z, font: Font) -> void:
-	z.draw_rect(Rect2(COL_X, 0, 256, 720), COL_BG)
+	z.draw_rect(Rect2(COL_X, 0, 272, 720), COL_BG)
 	var gx := COL_X + 8.0
 	z.draw_string(font, Vector2(gx, 36), "BACKPACK", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT)
 	z._draw_bp_grid(Vector2(gx, 52), CELL)
 	z._draw_bp_items(Vector2(gx, 52), CELL, font, false)
 	# the item card fills the rest of the column: the picture, its name and one line
 	var y := 52.0 + 10.0 * CELL + 14.0
-	var card := Rect2(COL_X + 12, y, 232, 300)
+	var card := Rect2(COL_X + 12, y, 248, 300)
 	frame(z, card, z.ui_stone)
 	var focus := _focus(z)
 	if focus == "":

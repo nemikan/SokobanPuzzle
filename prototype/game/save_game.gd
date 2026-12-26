@@ -312,7 +312,7 @@ static func _check(z, s: Dictionary) -> String:
 
 
 static func _in_zone(z, p) -> bool:
-	return typeof(p) == TYPE_VECTOR2I and p.x >= 0 and p.y >= 0 and p.x < z.COLS and p.y < z.ROWS
+	return typeof(p) == TYPE_VECTOR2I and p.x >= 0 and p.y >= 0 and p.x < z._cols() and p.y < z._rows()
 
 
 # ---------- encoding ----------

@@ -5,10 +5,10 @@ extends Node2D
 ## Layer 5: a bag board. Fit your crafted tool into its slot to open the final door.
 ## Room layouts come from prototype/rooms.json (built and verified by prototype/tools/build_rooms.py).
 
-const TILE := 64  # 4x the 16px art: whole-pixel scale
+const TILE := 48  # 3x the 16px art: whole-pixel scale, the same for every room, so the hero keeps its size
 const ORIGIN := Vector2(0, 0)
-const COLS := 16
-const ROWS := 9
+const COLS := 21  # the largest room; each room's own size is in ROOMS[id]["w"] and ["h"]
+const ROWS := 12
 const STEP_DELAY := 0.12
 const UNDO_LIMIT := 400
 const BAG_W := 6
@@ -290,6 +290,8 @@ func _load_rooms() -> void:
 		var d: Dictionary = data[id]
 		var s: Array = d["spawn"]
 		ROOMS[id] = {
+			"w": (d["rows"][0] as String).length(),
+			"h": (d["rows"] as Array).size(),
 			"name": d["name"],
 			"spawn": Vector2i(int(s[0]), int(s[1])),
 			"hint": d["hint"],
@@ -301,14 +303,32 @@ func _load_rooms() -> void:
 		}
 
 
+# A room's size comes from its own rows, so rooms can differ (up to COLS by ROWS).
+# Rooms made by tests may carry only their rows, so the size falls back to the rows themselves.
+func _room_size(id: String) -> Vector2i:
+	var r: Dictionary = ROOMS[id]
+	if r.has("w") and r.has("h"):
+		return Vector2i(int(r["w"]), int(r["h"]))
+	var rows: Array = r["rows"]
+	return Vector2i((rows[0] as String).length(), rows.size())
+
+
+func _cols(id: String = "") -> int:
+	return _room_size(id if id != "" else cur).x
+
+
+func _rows(id: String = "") -> int:
+	return _room_size(id if id != "" else cur).y
+
+
 func _check_layouts() -> void:
 	for id in ROOMS:
 		var rows: Array = ROOMS[id]["rows"]
-		if rows.size() != ROWS:
-			push_error("%s has %d rows, expected %d" % [id, rows.size(), ROWS])
+		if rows.size() > ROWS or rows.size() < 3:
+			push_error("%s has %d rows, expected 3 to %d" % [id, rows.size(), ROWS])
 		for row in rows:
-			if (row as String).length() != COLS:
-				push_error("%s row has length %d, expected %d: %s" % [id, (row as String).length(), COLS, row])
+			if (row as String).length() != int(ROOMS[id]["w"]) or int(ROOMS[id]["w"]) > COLS:
+				push_error("%s has a row of length %d, which does not match its width %d: %s" % [id, (row as String).length(), int(ROOMS[id]["w"]), row])
 
 
 func _setup_actions() -> void:
@@ -382,18 +402,18 @@ func _build_links() -> void:
 func _is_side_cell(c: Vector2i, d: String) -> bool:
 	match d:
 		"N": return c.y == 0
-		"S": return c.y == ROWS - 1
+		"S": return c.y == _rows() - 1
 		"W": return c.x == 0
-		_: return c.x == COLS - 1
+		_: return c.x == _cols() - 1
 
 
 func _fresh_room(id: String) -> Dictionary:
 	var rows: Array = ROOMS[id]["rows"]
 	var tiles := {}
 	var boxes := {}
-	for y in ROWS:
+	for y in _rows(id):
 		var row: String = rows[y]
-		for x in COLS:
+		for x in _cols(id):
 			var p := Vector2i(x, y)
 			var ch := row.substr(x, 1)
 			if ch == "b":
@@ -437,11 +457,11 @@ func _solved(id: String) -> bool:
 
 
 func _is_edge(p: Vector2i) -> bool:
-	return p.x == 0 or p.y == 0 or p.x == COLS - 1 or p.y == ROWS - 1
+	return p.x == 0 or p.y == 0 or p.x == _cols() - 1 or p.y == _rows() - 1
 
 
 func _is_interior(p: Vector2i) -> bool:
-	return p.x >= 1 and p.x <= COLS - 2 and p.y >= 1 and p.y <= ROWS - 2
+	return p.x >= 1 and p.x <= _cols() - 2 and p.y >= 1 and p.y <= _rows() - 2
 
 
 func _floor(r: Dictionary, p: Vector2i) -> bool:
@@ -622,7 +642,7 @@ func _push_fused(r: Dictionary, cell: Vector2i, step: Vector2i, apply: bool) -> 
 	else:
 		for c in moved:
 			r["boxes"][c] = "fused"
-		var lo: Vector2i = moved[0] if (moved[0].y * COLS + moved[0].x) < (moved[1].y * COLS + moved[1].x) else moved[1]
+		var lo: Vector2i = moved[0] if (moved[0].y * _cols() + moved[0].x) < (moved[1].y * _cols() + moved[1].x) else moved[1]
 		f["a"] = lo
 	return kind
 
@@ -1803,8 +1823,9 @@ func _torch_cells(room: String, tiles: Dictionary) -> Dictionary:
 	if _torch_cache.has(room):
 		return _torch_cache[room]
 	var picks: Array = []
-	for y in ROWS:
-		for x in COLS:
+	var size := _room_size(room)
+	for y in size.y:
+		for x in size.x:
 			var p := Vector2i(x, y)
 			if picks.size() >= 4:
 				break
@@ -2035,8 +2056,8 @@ func _draw_motes(tint: Color) -> void:
 	for i in 12:
 		var hx := _hash(Vector2i(i, 7))
 		var speed := 6.0 + float(i % 3) * 3.0
-		var x := ORIGIN.x + float(hx % (COLS * TILE)) + sin(t + i) * 4.0
-		var y := ORIGIN.y + fposmod(float((hx >> 5) % (ROWS * TILE)) - t * speed, float(ROWS * TILE))
+		var x := ORIGIN.x + float(hx % (_cols() * TILE)) + sin(t + i) * 4.0
+		var y := ORIGIN.y + fposmod(float((hx >> 5) % (_rows() * TILE)) - t * speed, float(_rows() * TILE))
 		draw_rect(Rect2(x, y, 2, 2), col)
 
 
@@ -2083,7 +2104,7 @@ func _draw() -> void:
 	var r: Dictionary = rooms[cur]
 	var tiles: Dictionary = r["tiles"]
 	# room frame
-	draw_rect(Rect2(ORIGIN - Vector2(8, 8), Vector2(COLS * TILE + 16, ROWS * TILE + 16)), OUTLINE)
+	draw_rect(Rect2(ORIGIN - Vector2(8, 8), Vector2(_cols() * TILE + 16, _rows() * TILE + 16)), OUTLINE)
 
 	var tint := _room_tint(cur)
 	_draw_sequence_clue(_font())
@@ -2094,7 +2115,7 @@ func _draw() -> void:
 
 	# vignette: darker edges give the room a lit centre
 	for i in 6:
-		draw_rect(Rect2(ORIGIN + Vector2(i, i), Vector2(COLS * TILE - 2 * i, ROWS * TILE - 2 * i)), Color(0, 0, 0, 0.05), false, 1.0)
+		draw_rect(Rect2(ORIGIN + Vector2(i, i), Vector2(_cols() * TILE - 2 * i, _rows() * TILE - 2 * i)), Color(0, 0, 0, 0.05), false, 1.0)
 
 	# dropped items lie on the floor until you walk over them
 	for p in floor_items.get(cur, {}):
@@ -2240,7 +2261,7 @@ func _fit_text(font: Font, text: String, size: int, max_w: float) -> String:
 func _room_cell_at(mouse: Vector2) -> Vector2i:
 	var local := (mouse - ORIGIN) / TILE
 	var c := Vector2i(floori(local.x), floori(local.y))
-	if c.x < 0 or c.y < 0 or c.x >= COLS or c.y >= ROWS:
+	if c.x < 0 or c.y < 0 or c.x >= _cols() or c.y >= _rows():
 		return Vector2i(-1, -1)
 	return c
 

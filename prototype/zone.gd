@@ -80,16 +80,16 @@ const USE_TOOLS := ["hammer", "saw", "cutter", "tether", "ladder", "magnet", "re
 const OIL_CHARGES := 2
 const TOOL_FOR := {"o": "hammer", "l": "saw", "v": "cutter"}
 const RECIPES := [
-	{"out": "hammer", "ins": ["shaft", "head"], "desc": "Breaks boulders", "line": "Heavy Hammer = Wooden Shaft + Hardened Steel Head"},
-	{"out": "saw", "ins": ["shaft", "rope"], "desc": "Cuts logs", "line": "Hand Saw = Wooden Shaft + Coiled Rope"},
-	{"out": "cutter", "ins": ["head", "rope"], "desc": "Snips vines", "line": "Precision Cutter = Hardened Steel Head + Coiled Rope"},
-	{"out": "saw", "ins": ["pyre"], "augment": true, "desc": "Augment: your Hand Saw also burns vines", "line": "Fire-augment Hand Saw = Pyre Crystal"},
-	{"out": "tether", "ins": ["rope"], "desc": "Hooks a log or vine clear of a gap", "line": "Tether Hook = Coiled Rope"},
-	{"out": "ladder", "ins": ["rope"], "desc": "Climbs over a boulder or a log", "line": "Rope Ladder = Coiled Rope"},
-	{"out": "magnet", "ins": ["lodestone"], "desc": "Pulls a crate two cells away one cell toward you", "line": "Magnet Glove = Lodestone"},
-	{"out": "repulsor", "ins": ["lodestone"], "desc": "Pushes the crate in front of you one cell away", "line": "Repulsor Badge = Lodestone"},
-	{"out": "oil", "ins": ["resin"], "desc": "Oils the floor in front of you: crates slide like ice", "line": "Oil Dispenser = Resin"},
-	{"out": "glue", "ins": ["resin"], "desc": "Fuses the crate in front with the crate behind it", "line": "Glue Pot = Resin"},
+	{"out": "hammer", "ins": ["shaft", "head"], "desc": "breaks boulders", "line": "Heavy Hammer = Wooden Shaft + Hardened Steel Head"},
+	{"out": "saw", "ins": ["shaft", "rope"], "desc": "cuts logs", "line": "Hand Saw = Wooden Shaft + Coiled Rope"},
+	{"out": "cutter", "ins": ["head", "rope"], "desc": "snips vines", "line": "Precision Cutter = Hardened Steel Head + Coiled Rope"},
+	{"out": "saw", "ins": ["pyre"], "augment": true, "desc": "your saw also burns vines", "line": "Fire-augment Hand Saw = Pyre Crystal"},
+	{"out": "tether", "ins": ["rope"], "desc": "hooks logs and vines over a gap", "line": "Tether Hook = Coiled Rope"},
+	{"out": "ladder", "ins": ["rope"], "desc": "climbs over boulders and logs", "line": "Rope Ladder = Coiled Rope"},
+	{"out": "magnet", "ins": ["lodestone"], "desc": "pulls a crate toward you", "line": "Magnet Glove = Lodestone"},
+	{"out": "repulsor", "ins": ["lodestone"], "desc": "pushes a crate away", "line": "Repulsor Badge = Lodestone"},
+	{"out": "oil", "ins": ["resin"], "desc": "floor in front slides like ice", "line": "Oil Dispenser = Resin"},
+	{"out": "glue", "ins": ["resin"], "desc": "joins a crate to the one behind", "line": "Glue Pot = Resin"},
 ]
 
 # Bag board: base shape of each piece, and the slot it must fill (after rotation and placement).
@@ -240,6 +240,12 @@ var player_from := Vector2i(2, 4)
 var box_anim := {}
 var buffered_dir := ""  # one turn pressed during a step, applied when the step ends
 var tool_sel := 0  # the tool the bumpers have selected; the right trigger uses it
+var menu_cursor := 0  # the workbench row the cursor is on
+var craft_confirm := -1  # a craft that uses up a shared part waits for a second press
+var last_device := "key"  # "key" or "pad": decides whether prompts show keycaps or controller buttons
+var pause_open := false
+var pause_cursor := 0
+var pause_view := false  # the Controls list inside the pause menu
 var banner_time := 0.0  # room name banner: counts down from 3 seconds after you enter a room
 var banner_room := ""
 var hover_cell := Vector2i(-1, -1)  # room cell under the mouse, for the tooltip (-1 when off the room)
@@ -648,6 +654,10 @@ func _show(text: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if pause_open:
+		_pause_input()
+		queue_redraw()
+		return
 	_bp_sync()
 	if cur != banner_room:
 		banner_room = cur
@@ -676,11 +686,20 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	if menu_open:
-		for i in RECIPES.size():
+		if Input.is_action_just_pressed("move_down"):
+			menu_cursor = (menu_cursor + 1) % RECIPES.size()
+			craft_confirm = -1
+		if Input.is_action_just_pressed("move_up"):
+			menu_cursor = (menu_cursor + RECIPES.size() - 1) % RECIPES.size()
+			craft_confirm = -1
+		for i in mini(RECIPES.size(), USE_TOOLS.size()):
 			if Input.is_action_just_pressed("tool_%d" % (i + 1)):
-				_craft_from_bench(i)
-		if Input.is_action_just_pressed("interact") or Input.is_action_just_pressed("cancel"):
+				_try_craft(i)
+		if Input.is_action_just_pressed("interact"):
+			_try_craft(menu_cursor)
+		if Input.is_action_just_pressed("cancel"):
 			menu_open = false
+			craft_confirm = -1
 		queue_redraw()
 		return
 
@@ -701,6 +720,10 @@ func _process(delta: float) -> void:
 	if dir != "":
 		cooldown = STEP_DELAY
 		_move(dir)
+	if Input.is_action_just_pressed("pause"):
+		pause_open = true
+		pause_cursor = 0
+		pause_view = false
 	if Input.is_action_just_pressed("inventory"):
 		_bp_open()
 	if Input.is_action_just_pressed("inspect"):
@@ -1015,6 +1038,43 @@ func _craft(i: int) -> void:
 
 # Workbench: a two-part recipe also needs its two parts to touch in the bag. The craft rule itself
 # (parts used up, crafting permanent, augment) stays in _craft.
+# A workbench craft: a recipe that is not ready says why; a craft that uses up a shared part asks once more.
+func _try_craft(i: int) -> void:
+	var st: Dictionary = CraftScreens.recipe_state(self, i)
+	if st["state"] != "ready":
+		_show(st["why"])
+		craft_confirm = -1
+		return
+	if CraftScreens.uses_shared_part(self, i) and craft_confirm != i:
+		craft_confirm = i
+		return
+	craft_confirm = -1
+	_craft_from_bench(i)
+
+
+# The pause menu: Resume, Reset room, Controls. Entries live in game/pause_menu.gd.
+func _pause_input() -> void:
+	if pause_view:
+		if Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("interact"):
+			pause_view = false
+		return
+	if Input.is_action_just_pressed("move_down"):
+		pause_cursor = (pause_cursor + 1) % PauseMenu.ENTRIES.size()
+	if Input.is_action_just_pressed("move_up"):
+		pause_cursor = (pause_cursor + PauseMenu.ENTRIES.size() - 1) % PauseMenu.ENTRIES.size()
+	if Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("pause"):
+		pause_open = false
+	if Input.is_action_just_pressed("interact"):
+		var action: String = PauseMenu.ENTRIES[pause_cursor][1]
+		if action == "resume":
+			pause_open = false
+		elif action == "reset":
+			pause_open = false
+			_reset_room()
+		elif action == "controls":
+			pause_view = true
+
+
 func _craft_from_bench(i: int) -> void:
 	var rec: Dictionary = RECIPES[i]
 	if not rec.get("augment", false) and rec["ins"].size() == 2 and int(inv.get(rec["out"], 0)) < 1:
@@ -1248,6 +1308,10 @@ func _bp_cell_at(mouse: Vector2) -> Vector2i:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
+		last_device = "pad"
+	elif event is InputEventKey and event.pressed:
+		last_device = "key"
 	if event is InputEventMouseMotion and bp_open:
 		hover_bp = _bp_item_at(_bp_cell_at(event.position))
 	if not bp_open or not (event is InputEventMouse):
@@ -1384,6 +1448,7 @@ const BackpackScreen := preload("res://prototype/game/backpack_screen.gd")
 const ChestPanel := preload("res://prototype/game/chest_panel.gd")
 const CraftScreens := preload("res://prototype/game/craft_screens.gd")
 const Controls := preload("res://prototype/game/controls.gd")
+const PauseMenu := preload("res://prototype/game/pause_menu.gd")
 const PlayHud := preload("res://prototype/game/play_hud.gd")
 const SEQ_COLORS := [Color(0.9, 0.3, 0.3), Color(0.35, 0.55, 1.0), Color(0.35, 0.85, 0.4), Color(0.95, 0.8, 0.3)]
 # Each colour also has a shape (circle, square, triangle, diamond), so the order works without colour.
@@ -1859,6 +1924,8 @@ func _draw() -> void:
 			_draw_tooltip(hinfo, get_viewport().get_mouse_position() + Vector2(18, 18))
 	if menu_open:
 		_draw_workbench(font)
+	if pause_open:
+		PauseMenu.draw(self, _font(), pause_cursor, pause_view)
 	if panel_open:
 		_draw_panel(font)
 	if bp_open:

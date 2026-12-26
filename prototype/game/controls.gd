@@ -1,6 +1,6 @@
 extends RefCounted
 # Gamepad bindings (Xbox layout), added to the same input actions as the keyboard so both share one path.
-# Left stick and the d-pad move; A uses; B cancels; X inspects; Y opens the backpack; Back undoes; Start resets the room
+# Left stick and the d-pad move; A uses; B cancels; X inspects; Y opens the backpack; Back undoes; Start opens the pause menu
 # (the pause menu comes later); the bumpers pick a tool and the right trigger uses it. Deadzone 0.35 on the stick.
 
 const DEADZONE := 0.35
@@ -11,7 +11,7 @@ const BUTTONS := {
 	"inspect": JOY_BUTTON_X,
 	"inventory": JOY_BUTTON_Y,
 	"undo": JOY_BUTTON_BACK,
-	"reset": JOY_BUTTON_START,
+	"pause": JOY_BUTTON_START,  # the pause menu: Resume, Reset room, Controls
 	"tool_prev": JOY_BUTTON_LEFT_SHOULDER,
 	"tool_next": JOY_BUTTON_RIGHT_SHOULDER,
 	"move_up": JOY_BUTTON_DPAD_UP,

@@ -781,6 +781,7 @@ func _process(delta: float) -> void:
 		_interact()
 	for i in USE_TOOLS.size():
 		if Input.is_action_just_pressed("tool_%d" % (i + 1)):
+			tool_sel = i  # the number key also selects that tool, so the bar's frame follows it
 			_use_tool(USE_TOOLS[i])
 	if Input.is_action_just_pressed("tool_next"):
 		tool_sel = (tool_sel + 1) % USE_TOOLS.size()
@@ -1945,9 +1946,10 @@ func _decor_name(p: Vector2i, room_id: String) -> String:
 func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint: Color) -> void:
 	var floor_name := "floor%d" % (_hash(p) % 6)
 	if t == "j":
-		# a bridged gap: floor with a plank across it (a placeholder; the art thread draws the real one)
+		# a bridged gap: two crates jammed into the gap, one over each half of the cell
 		_spr(floor_name, rect, tint)
-		draw_rect(rect.grow(-6), Color(0.45, 0.30, 0.16))
+		_spr("crate", Rect2(rect.position + Vector2(0, 2), Vector2(rect.size.x, rect.size.y - 4)), tint)
+		draw_rect(Rect2(rect.position + Vector2(rect.size.x * 0.5 - 1, 4), Vector2(2, rect.size.y - 8)), Color(0.12, 0.09, 0.07))
 		return
 	if OVERLAY_TILES.has(t):
 		_spr(floor_name, rect, tint)  # overlay images are see-through: the floor goes under them

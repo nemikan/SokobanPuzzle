@@ -76,11 +76,12 @@ static func frame(z, rect: Rect2, tex: Texture2D, tint: Color = Color.WHITE) -> 
 static func banner(z, font: Font, room_name: String) -> void:
 	if z.banner_time <= 0.0:
 		return
+	# a small panel that fits its name, in the top wall row (the first row of the room is wall, 48 px at 3x)
 	var a := clampf(z.banner_time, 0.0, 1.0)
-	var text_w: float = z._font().get_string_size(room_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-	var r := Rect2(16, 16, text_w + 44.0, 56)
+	var text_w: float = z._font().get_string_size(room_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var r := Rect2(10, 8, text_w + 28.0, 32)
 	frame(z, r, z.ui_stone, Color(1, 1, 1, a))
-	z.draw_string(font, r.position + Vector2(22, 38), room_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(GOLD.r, GOLD.g, GOLD.b, a))
+	z.draw_string(font, r.position + Vector2(14, 22), room_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(GOLD.r, GOLD.g, GOLD.b, a))
 
 
 static func draw(z, font: Font) -> void:

@@ -138,7 +138,7 @@ const ITEM_KIND := {
 	"oil": "tool", "resin": "part",
 }
 # backgrounds chosen to contrast with the icons: wood on pale grey-green, steel on dark plum, crystal on teal
-const KIND_COL := {"part": Color(0.66, 0.74, 0.62), "tool": Color(0.24, 0.20, 0.30), "element": Color(0.22, 0.46, 0.50)}
+const KIND_COL := {"part": Color(0.46, 0.42, 0.38), "tool": Color(0.24, 0.20, 0.30), "element": Color(0.22, 0.46, 0.50)}
 const ITEM_COL := {
 	"shaft": Color(0.62, 0.42, 0.22),
 	"head": Color(0.66, 0.68, 0.74),
@@ -251,7 +251,6 @@ func _ready() -> void:
 	for id in ROOMS:
 		rooms[id] = _fresh_room(id)
 	pos = ROOMS[cur]["spawn"]
-	_show("Arrow keys or WASD to move. E to use things. I opens the backpack. Z undo. R resets the room.")
 	queue_redraw()
 
 
@@ -1440,17 +1439,23 @@ var art_tex := {}  # tile name -> Texture2D
 var item_tex := {}  # item id -> Texture2D
 var player_tex: Texture2D = null
 var placeholder_tex: Texture2D = null
+var ui_stone: Texture2D = null  # nine-patch frame, stone (art/tiles/ui_stone.png)
+var ui_wood: Texture2D = null  # nine-patch frame, wood
+var _ui_font: Font = null  # Press Start 2P (OFL), see fonts/OFL.txt
 
 
 func _load_art() -> void:
 	# a missing or unreadable image is drawn as a black and magenta check, so the game still runs
 	placeholder_tex = _placeholder()
+	_ui_font = load("res://prototype/fonts/PressStart2P-Regular.ttf")
 	var assets = JSON.parse_string(FileAccess.get_file_as_string(ART_DIR + "assets.json"))
 	if typeof(assets) != TYPE_DICTIONARY:
 		push_warning("prototype/art/assets.json could not be read: every image is a placeholder")
 		assets = {}
 	for n in assets.get("tiles", {}):
 		art_tex[n] = _load_png(ART_DIR + str(assets["tiles"][n]))
+	ui_stone = art_tex.get("ui_stone", placeholder_tex)
+	ui_wood = art_tex.get("ui_wood", placeholder_tex)
 	for n in assets.get("items", {}):
 		item_tex[n] = _load_png(ART_DIR + str(assets["items"][n]))
 	player_tex = _load_png(ART_DIR + str(assets.get("player", "player.png")))
@@ -1644,7 +1649,7 @@ func _draw_metal_crate(rect: Rect2) -> void:
 
 
 func _draw() -> void:
-	var font := ThemeDB.fallback_font
+	var font := _ui_font
 	draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.07, 0.06, 0.10))
 	if rooms.is_empty():
 		draw_string(font, Vector2(48, 60), "Missing prototype/rooms.json", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, WARN_C)
@@ -1655,7 +1660,7 @@ func _draw() -> void:
 	draw_rect(Rect2(ORIGIN - Vector2(8, 8), Vector2(COLS * TILE + 16, ROWS * TILE + 16)), OUTLINE)
 
 	var tint := _room_tint(cur)
-	_draw_sequence_clue(ThemeDB.fallback_font)
+	_draw_sequence_clue(_ui_font)
 	for p in tiles:
 		var rect := Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE))
 		_draw_map_tile(p, tiles[p], rect, tiles, tint)
@@ -1698,6 +1703,7 @@ func _draw() -> void:
 	# play screen: backpack column and bottom bar; the banner fades over the top wall
 	if not bp_open:
 		PlayHud.draw(self, font)
+		PlayHud.prompt(self, font)
 	PlayHud.banner(self, font, "%s" % ROOMS[cur]["name"])
 
 	if not (bp_open or bag_open or panel_open or menu_open or won) and hover_cell != Vector2i(-1, -1):
@@ -1904,7 +1910,7 @@ func _inspect() -> void:
 func _draw_tooltip(info: Dictionary, at: Vector2) -> void:
 	if info.is_empty():
 		return
-	var font := ThemeDB.fallback_font
+	var font := _ui_font
 	var w := 300.0
 	var line_s: String = info.get("line", "")
 	var nudge_s: String = info.get("nudge", "")

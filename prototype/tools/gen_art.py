@@ -725,6 +725,34 @@ def icon_repulsor():
     return finish_icon([(m, PURPLE_C), (chev, hexc("#f2e6ff"))])
 
 
+# ---------- UI frames: 12x12 textures cut as nine-patch pieces (3-texel margins), drawn at 4x ----------
+def _frame(fill, light, dark, speck, grain=None):
+    t = Img(12, 12)
+    for y in range(12):
+        for x in range(12):
+            edge = x in (0, 11) or y in (0, 11)
+            if edge:
+                t.set(x, y, ICON_OUT)
+                continue
+            if x == 1 or y == 1:
+                c = light
+            elif x == 10 or y == 10:
+                c = dark
+            else:
+                # plain centre: it is stretched over the whole panel, so any speckle would show as blotches
+                c = grain if (grain and y in (4, 7) and 2 < x < 9) else fill
+            t.set(x, y, c)
+    return t
+
+
+def ui_stone():
+    return _frame(hexc("#3a3346"), hexc("#8a7f9a"), hexc("#25202e"), hexc("#48405a"))
+
+
+def ui_wood():
+    return _frame(hexc("#6b4a2b"), hexc("#a77b4b"), hexc("#3d2814"), hexc("#7d5734"), hexc("#55381f"))
+
+
 TILES = [
     ("floor0", lambda: floor_tile(0)),
     ("floor1", lambda: floor_tile(1)),
@@ -771,6 +799,8 @@ TILES = [
     ("roll_log", roll_log_tile),
     ("laser", laser_tile),
     ("switch", switch_tile),
+    ("ui_stone", ui_stone),
+    ("ui_wood", ui_wood),
 ]
 
 

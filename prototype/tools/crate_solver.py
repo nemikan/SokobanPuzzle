@@ -11,6 +11,10 @@ Tile rules (zone.gd implements the same rules in _move, _floor and _beam_cells):
   'h' pit: a crate pushed onto it fills it (the pit becomes floor, the crate is gone); nobody walks in,
   'L' rolling log: a crate pushing it east or west rolls it one tile; pushed north or south it stands
       still and the crate is blocked,
+  'T' two-cell log piece (rows mark both cells; the room's "pieces" list gives each piece's anchor and
+      orientation 'H' or 'V'). A crate pushing it across its length rolls it one cell (both cells move).
+      A crate pushing its end shoves it one cell along its length. If both moved cells are pits it
+      falls in: both pits become floor and the piece is gone. Only one of its cells over a pit is blocked,
   'z' laser on a wall side: it fires away from its single wall side. A crate may not enter a beam cell
       while the laser is on. The laser is on unless a crate sits on a switch,
   's' switch: a crate on it turns every laser off,
@@ -76,6 +80,7 @@ class Layout:
         self.pits = set()
         self.logs = set()
         self.emitters = []
+        self.pieces = []  # (anchor index, orientation 0 for H, 1 for V) of each two-cell log piece
         for y, row in enumerate(room["rows"]):
             for x, ch in enumerate(row):
                 p = (x, y)
@@ -93,6 +98,8 @@ class Layout:
                     self.pits.add(p)
                 elif ch == "L":
                     self.logs.add(p)
+                elif ch == "T":
+                    pass  # a piece cell; the piece itself is in room["pieces"]
                 elif ch == "z":
                     self.emitters.append(p)
                     self.solid.add(p)
@@ -100,6 +107,15 @@ class Layout:
                     pass
                 else:
                     self.solid.add(p)
+        for x, y, o in room.get("pieces", []):
+            if o not in ("H", "V"):
+                raise ValueError(f"piece at {(x, y)} needs orientation H or V")
+            cells = [(x, y), (x + 1, y)] if o == "H" else [(x, y), (x, y + 1)]
+            for c in cells:
+                if room["rows"][c[1]][c[0]] != "T":
+                    raise ValueError(f"piece cell {c} is not marked T in the rows")
+            self.pieces.append((y * COLS + x, 0 if o == "H" else 1))
+        self.pieces.sort()
         self.beam = set()
         for e in self.emitters:
             d = beam_dir(e, self.walls)
@@ -127,24 +143,40 @@ def beam_dir(e, walls):
     return (-d[0], -d[1])
 
 
+def piece_cells(piece):
+    """The two cell indices of a log piece (anchor, orientation)."""
+    a, o = piece
+    return (a, a + (1 if o == 0 else COLS))
+
+
+def piece_mask(pieces):
+    m = 0
+    for p in pieces:
+        for c in piece_cells(p):
+            m |= 1 << c
+    return m
+
+
 def start_state(lay):
-    """(player index, crate mask, log mask, pit mask). Masks use bit(cell)."""
-    return (lay.spawn[1] * COLS + lay.spawn[0], mask_of(lay.boxes), mask_of(lay.logs), mask_of(lay.pits))
+    """(player index, crate mask, log mask, pit mask, pieces). Masks use bit(cell); pieces is a sorted tuple."""
+    return (lay.spawn[1] * COLS + lay.spawn[0], mask_of(lay.boxes), mask_of(lay.logs), mask_of(lay.pits),
+            tuple(lay.pieces))
 
 
 def step(lay, state, letter):
     """Apply one move. Returns (new_state, events) or None when the move is blocked.
     Events: 'push' for any push, 'fill' for a crate filling a pit, 'roll' for a rolled log,
     'beam_pass' for a crate entering a beam cell while a crate holds a switch (the laser is off)."""
-    player, boxes, logs, pits = state
+    player, boxes, logs, pits, pieces = state
+    pm = piece_mask(pieces)
     off = OFF[letter]
     dx = DIRS[letter][0]
     n = player + off
     nb = 1 << n
-    if not (lay.m_interior & nb) or (lay.m_solid & nb) or (pits & nb) or (logs & nb):
+    if not (lay.m_interior & nb) or (lay.m_solid & nb) or (pits & nb) or (logs & nb) or (pm & nb):
         return None
     if not (boxes & nb):
-        return (n, boxes, logs, pits), ()
+        return (n, boxes, logs, pits, pieces), ()
     beyond = n + off
     bb = 1 << beyond
     if not (lay.m_interior & bb) or (lay.m_solid & bb) or (boxes & bb):
@@ -158,21 +190,54 @@ def step(lay, state, letter):
         events.append("beam_pass")
     boxes_after = boxes & ~nb
     if pits & bb:
-        return (n, boxes_after, logs, pits & ~bb), tuple(events + ["fill"])
+        return (n, boxes_after, logs, pits & ~bb, pieces), tuple(events + ["fill"])
+    if pm & bb:
+        return push_piece(lay, state, n, boxes_after, bb, off, events)
     if logs & bb:
         if dx == 0:
             return None  # a log pushed across its length stands still
         far = beyond + off
         fb = 1 << far
         if (not (lay.m_interior & fb) or (lay.m_solid & fb) or (pits & fb) or (logs & fb) or (boxes & fb)
-                or (lay.m_plates & fb) or (lay.m_ice & fb) or (lay.m_switches & fb)):
+                or (pm & fb) or (lay.m_plates & fb) or (lay.m_ice & fb) or (lay.m_switches & fb)):
             return None
         logs = (logs & ~bb) | fb
         events.append("roll")
         landing = beyond
     else:
-        landing = slide_end(lay, beyond, off, boxes_after, logs, pits)
-    return (n, boxes_after | (1 << landing), logs, pits), tuple(events)
+        landing = slide_end(lay, beyond, off, boxes_after, logs | pm, pits)
+    return (n, boxes_after | (1 << landing), logs, pits, pieces), tuple(events)
+
+
+def push_piece(lay, state, n, boxes_after, bb, off, events):
+    """A crate on cell n pushes the log piece that covers cell bb one step in direction off.
+    The crate takes the cell bb. The piece moves both of its cells one step; if both land on pits it falls in."""
+    player, boxes, logs, pits, pieces = state
+    cell = bb.bit_length() - 1
+    piece = next(p for p in pieces if cell in piece_cells(p))
+    old = set(piece_cells(piece))
+    moved = [c + off for c in old]
+    others = piece_mask(p for p in pieces if p != piece)
+    for c in moved:
+        if c in old:
+            continue  # a cell the piece already covers
+        bit = 1 << c
+        if not lay.m_interior & bit or (lay.m_solid & bit) or (logs & bit) or (boxes_after & bit) or (others & bit):
+            return None
+    moved_mask = sum(1 << c for c in moved)
+    if all((pits >> c) & 1 for c in moved):
+        pits_after = pits & ~moved_mask
+        pieces_after = tuple(p for p in pieces if p != piece)
+        return (n, boxes_after | bb, logs, pits_after, pieces_after), tuple(events + ["fall"])
+    for c in moved:
+        if c in old:
+            continue
+        bit = 1 << c
+        if (pits & bit) or (lay.m_plates & bit) or (lay.m_ice & bit) or (lay.m_switches & bit):
+            return None
+    new_piece = (piece[0] + off, piece[1])
+    pieces_after = tuple(sorted([p for p in pieces if p != piece] + [new_piece]))
+    return (n, boxes_after | bb, logs, pits, pieces_after), tuple(events + ["roll"])
 
 
 def slide_end(lay, beyond, off, boxes, logs, pits):
@@ -193,8 +258,9 @@ def solved(lay, state):
 
 def state_cells(state):
     """(player, crates, logs, pits) as cell coordinates, for callers outside the search."""
-    player, boxes, logs, pits = state
-    return ((player % COLS, player // COLS), cells_of(boxes), cells_of(logs), cells_of(pits))
+    player, boxes, logs, pits, pieces = state
+    return ((player % COLS, player // COLS), cells_of(boxes), cells_of(logs), cells_of(pits),
+            [piece_cells(p) for p in pieces])
 
 
 def replay(lay, path):
@@ -278,6 +344,8 @@ def solve(room, max_expanded=None):
             if res is None:
                 continue
             new, _ = res
+            if bin(new[1]).count("1") < len(lay.plates):
+                continue  # a crate fell into a pit: too few crates left to cover the plates
             ng = g + 1
             if new not in best or ng < best[new]:
                 best[new] = ng
@@ -290,7 +358,8 @@ def solve(room, max_expanded=None):
 def parse(room):
     """(cells the player cannot enter before solving, plates, crate cells)."""
     lay = Layout(room)
-    return lay.solid | lay.pits | lay.logs, lay.plates, lay.boxes
+    pieces = set(c for p in lay.pieces for c in piece_cells(p))
+    return lay.solid | lay.pits | lay.logs | pieces, lay.plates, lay.boxes
 
 
 def describe(events):

@@ -321,6 +321,7 @@ func _process(_delta: float) -> bool:
 	panel_checks()
 	gamepad_checks()
 	hero_sheet_checks()
+	layout_checks()
 	return true
 
 
@@ -1461,3 +1462,87 @@ func hero_sheet_checks() -> void:
 					bad.append("%s frame %d,%d empty" % [hid, col, row])
 	_check("all three heroes are listed, and every sheet has 5 by 4 frames with pixels", missing.is_empty() and bad.is_empty(), "missing %s bad %s" % [str(missing), str(bad)])
 
+
+
+# The screen layout (game/layout.gd) at the three target sizes and some others: nothing overlaps or leaves the
+# window, text fits its box, and the mouse finds the cell it is over.
+func layout_checks() -> void:
+	var Layout := preload("res://prototype/game/layout.gd")
+	var Surface := preload("res://prototype/game/surface.gd")
+	var PlayHud := preload("res://prototype/game/play_hud.gd")
+	var BackpackScreen := preload("res://prototype/game/backpack_screen.gd")
+	var ChestPanel := preload("res://prototype/game/chest_panel.gd")
+	var CraftScreens := preload("res://prototype/game/craft_screens.gd")
+	var PauseMenu := preload("res://prototype/game/pause_menu.gd")
+	var Describe := preload("res://prototype/game/describe.gd")
+	var bad: Array = []
+	var expect := {Vector2i(1280, 720): [3, 272, 144], Vector2i(1920, 1080): [5, 240, 120], Vector2i(2560, 1440): [6, 544, 288]}
+	var view := SubViewport.new()
+	root.add_child(view)
+	var z = ZONE.new()
+	view.add_child(z)
+	for size in expect.keys() + [Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1200), Vector2i(2560, 1080), Vector2i(3840, 2160)]:
+		var l = Layout.of(Vector2(size))
+		var window := Rect2(Vector2.ZERO, Vector2(size))
+		var say := func(what: String) -> void: bad.append("%dx%d: %s" % [size.x, size.y, what])
+		if expect.has(size) and [l.scale, int(l.column.size.x), int(l.bar.size.y)] != expect[size]:
+			say.call("scale, column, bar are %s" % [[l.scale, l.column.size.x, l.bar.size.y]])
+		for pair in [[l.room_area, l.column], [l.room_area, l.bar], [l.column, l.bar]]:
+			if pair[0].intersects(pair[1]):
+				say.call("room, column and bar overlap")
+		for r in [l.room_area, l.column, l.bar]:
+			if not window.encloses(r):
+				say.call("a region leaves the window")
+		# column: the grid sits above the card, both inside the column
+		var at: Dictionary = l.column_metrics()
+		var col := Rect2(0, 0, at["w"], at["h"])
+		var grid := Rect2(at["grid"], Vector2(10, 10) * at["cell"])
+		if not col.encloses(grid) or not col.encloses(at["card"]) or grid.intersects(at["card"]):
+			say.call("backpack column")
+		# bar: the slots and the dialogue box sit inside it and apart
+		var b: Dictionary = l.bar_metrics(z.USE_TOOLS.size())
+		var bar := Rect2(0, 0, b["w"], b["h"])
+		for r in b["slots"]:
+			if not bar.encloses(r) or r.intersects(b["dialogue"]) or r.end.y + 16 > b["h"]:
+				say.call("a tool slot")
+		if not bar.encloses(b["dialogue"]):
+			say.call("dialogue box outside the bar")
+		# every room hint fits the dialogue box, and every item's name and line fit the column card
+		var box: Rect2 = b["dialogue"]
+		for id in z.ROOMS:
+			var n: int = PlayHud.wrap_lines(z._ui_font, z.ROOMS[id]["hint"], box.size.x - 40.0, b["text"]).size()
+			if n > b["lines"] or b["first"] + (n - 1) * b["text"] * b["leading"] > box.size.y - 4.0:
+				say.call("hint of %s does not fit" % id)
+		var card: Rect2 = at["card"]
+		for item in z.ITEM_NAMES:
+			var d: Dictionary = Describe.entry("items", item)
+			var names: int = PlayHud.wrap_lines(z._ui_font, d.get("name", item), card.size.x - 32.0, 16).size()
+			var lines: int = PlayHud.wrap_lines(z._ui_font, d.get("line", ""), card.size.x - 32.0, 16).size()
+			if names > 2 or 16.0 + at["picture"] + 40.0 + (names + lines) * 24.0 > card.size.y:
+				say.call("card text of %s does not fit" % item)
+		# menus and overlays: inside the window, and their key prompts below them
+		var full = Surface.new(z, l.screen_origin(), l.m)
+		var over = Surface.new(z, l.over_room_origin(), l.m)
+		if not window.encloses(full.rect(BackpackScreen.LEFT)) or not window.encloses(full.rect(BackpackScreen.RIGHT)) \
+				or full.rect(BackpackScreen.LEFT).intersects(full.rect(BackpackScreen.RIGHT)):
+			say.call("backpack panels")
+		for menu in [["chest", ChestPanel.BOX, ChestPanel.KEYS_Y], ["workbench", CraftScreens.WORK_BOX, CraftScreens.WORK_KEYS_Y],
+				["bag board", CraftScreens.BAG_BOX, CraftScreens.BAG_KEYS_Y], ["pause", PauseMenu.BOX, PauseMenu.KEYS_Y],
+				["controls", PauseMenu.CONTROLS_BOX, PauseMenu.CONTROLS_KEYS_Y]]:
+			var keys: Rect2 = over.rect(Rect2(504, menu[2] - 8.0, 1, 46))
+			if not window.encloses(over.rect(menu[1])) or not window.encloses(keys) or keys.intersects(over.rect(menu[1])):
+				say.call("%s menu" % menu[0])
+		if PauseMenu.BOX.position.y + 76 + PauseMenu.ENTRIES.size() * 56 > PauseMenu.BOX.end.y:
+			say.call("pause entries leave their box")
+		# the mouse finds the room cell and the backpack cell under it
+		view.size = size
+		var origin: Vector2 = z._room_origin()
+		var cell := Vector2i(2, 3)
+		if z._room_cell_at(origin + (Vector2(cell) + Vector2(0.5, 0.5)) * l.tile) != cell or z._room_cell_at(origin - Vector2(1, 1)) != Vector2i(-1, -1):
+			say.call("room mouse cell")
+		if not l.room_area.encloses(Rect2(origin, Vector2(z._cols(), z._rows()) * l.tile)):
+			say.call("room leaves its area")
+		if z._bp_cell_at(full.pt(BackpackScreen.GRID_ORIGIN + (Vector2(cell) + Vector2(0.5, 0.5)) * BackpackScreen.CELL)) != cell:
+			say.call("backpack mouse cell")
+	view.queue_free()
+	print("layout: %s" % ("ok" if bad.is_empty() else "FAILED " + "; ".join(bad)))

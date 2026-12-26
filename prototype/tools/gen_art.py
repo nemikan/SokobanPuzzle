@@ -753,6 +753,13 @@ def ui_wood():
     return _frame(hexc("#6b4a2b"), hexc("#a77b4b"), hexc("#3d2814"), hexc("#7d5734"), hexc("#55381f"))
 
 
+def icon_gale():
+    # the Gale Rune: a teal stone disc with a wind arrow across it, shaded and outlined like the other icons
+    disc = _mask(); disc.circle(8, 8, 6, MASK)
+    arrow = _mask(); arrow.line(3, 8, 11, 8, MASK, 2); arrow.line(8, 4, 12, 8, MASK, 2); arrow.line(8, 12, 12, 8, MASK, 2)
+    return finish_icon([(disc, hexc("#4fa6b8")), (arrow, hexc("#0c1820"))])
+
+
 TILES = [
     ("floor0", lambda: floor_tile(0)),
     ("floor1", lambda: floor_tile(1)),
@@ -795,6 +802,7 @@ TILES = [
     ("icon_ladder", icon_ladder),
     ("icon_magnet", icon_magnet),
     ("icon_repulsor", icon_repulsor),
+    ("icon_gale", icon_gale),
     ("pit", pit_tile),
     ("roll_log", roll_log_tile),
     ("laser", laser_tile),

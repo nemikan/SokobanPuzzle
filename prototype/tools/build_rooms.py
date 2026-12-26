@@ -1,211 +1,149 @@
-"""Builds prototype/rooms.json: every room's layout, spawn, hint and verified solution.
+"""Checks every layout in room_layouts.py and writes it, with a solution, into rooms.json and side_rooms.json.
 
-Checks, for every room:
-  - rows are 16x9 and the boundary is walls (gap cells are set by the link table in zone.gd),
-  - crate rooms are solvable from their spawn, and the solver's shortest move string is stored,
-  - after solving, every gate arrival is still reachable from the spawn,
-  - every object placed (chests, workbench, bag board) has a reachable neighbour to stand on.
+For every room:
+  - it is 21 by 12 (or smaller), and the edge is wall (the doorways come from LINKS in zone.gd),
+  - the crate puzzle is solved from the spawn, one stage after another, and the whole key string is stored,
+  - every open doorway can be walked to from the spawn, before and after solving,
+  - each proof holds (for example: no solution without the switch).
+The selftest replays the stored solutions through the game. Chest panels of the main rooms are made here; side rooms
+keep the chest stored in side_rooms.json. Rooms with no entry in LAYOUTS are left as they are.
 
-Run from the project root:  python prototype/tools/build_rooms.py
+Run from the project root:  python prototype/tools/build_rooms.py [room id ...]
 """
+import ast
 import json
 import random
+import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from crate_solver import COLS, ROWS, DIRS, Layout, interior, parse, replay as replay_moves, solve  # noqa: E402
-from gen_crate_rooms import reachable  # noqa: E402
-from gen_maze_rooms import build as build_maze, ARRIVE  # noqa: E402
+from room_layouts import LAYOUTS  # noqa: E402
+from rooms_tool import solve_jobs  # noqa: E402
 
-OUT = Path(__file__).resolve().parents[1] / "rooms.json"
-
-CANDIDATES = Path(__file__).resolve().parent
-
-
-def read_candidate(filename, index):
-    """Return the index-th layout block (9 rows) from a gen_crate_rooms.py output file."""
-    blocks = []
-    current = []
-    for line in (CANDIDATES / filename).read_text(encoding="utf-8").splitlines():
-        s = line.strip()
-        if s.startswith('"') and s.endswith('",'):
-            current.append(s[1:-2])
-            if len(current) == ROWS:
-                blocks.append(current)
-                current = []
-    return blocks[index]
+ROOT = Path(__file__).resolve().parents[1]
+# doorways that can only be walked to after the room's own puzzle is solved, on purpose
+BEHIND_PUZZLE = {("r0", "E"), ("r6", "S"), ("r11", "E"), ("r12", "N")}
 
 
-# Crate rooms: layouts picked from gen_crate_rooms.py output (seed 7 and seed 11).
-# r0 is a mechanic room (pit, laser and switch) picked from `gen_crate_rooms.py mech` output.
-MECH_CANDIDATES = "candidates_r0_mech.txt"
-CRATE_ROOMS = {
-    "r0": {
-        "name": "Crate Hall",
-        "spawn": (2, 4),
-        "hint": "The beam stops crates. A pit can be filled.",
-        "chests": ["C"],
-        "rows": None,  # picked by pick_mech_room from candidates_r0_mech.txt
-        "mech": True,
-    },
-    "r1": {
-        "name": "Storeroom",
-        "spawn": (2, 4),
-        "hint": "Crates and plates. Solve the room to pass.",
-        "chests": ["C"],
-        "rows": read_candidate("candidates_r0_r1.txt", 1),
-    },
-    "r2": {
-        "name": "Switch Room",
-        "spawn": (7, 1),
-        "hint": "Three crates on three plates.",
-        "chests": ["C"],
-        "rows": read_candidate("candidates_r2.txt", 0),
-    },
-}
-
-# Maze rooms: interiors carved by gen_maze_rooms.py. 'gaps' are the sides the room links to.
-# Each maze also holds one crate puzzle. 'chests' reward on solve; 'special' objects are placed after.
-MAZE_ROOMS = {
-    "r3": {"name": "Workshop", "spawn": (1, 4), "gaps": "NESW", "special": ["W"], "chests": ["C"],
-           "hint": "A bench here. Something to craft."},
-    "r4": {"name": "North Pass", "spawn": (7, 7), "gaps": "NSE", "special": [], "chests": ["C"],
-           "hint": "A boulder blocks the north. Something can break it."},
-    "r5": {"name": "East Thicket", "spawn": (1, 4), "gaps": "WEN", "special": ["m"], "chests": ["C"],
-           "hint": "Vines block the east. Something can cut them."},
-    "r6": {"name": "South Creek", "spawn": (7, 1), "gaps": "NSW", "special": [], "chests": ["C"], "ice": 2,
-           "hint": "A fallen log blocks the south."},
-    "r7": {"name": "Gatehouse", "spawn": (7, 3), "gaps": "SWNE", "special": ["B"], "chests": ["C"], "min_steps": 15,
-           "hint": "All three routes meet here. The bag board opens the door."},
-}
-
-HAND_PATCHES = {
-    "r5": {6: "#.###.##.####.##"},
-    # r4 (North Pass): the chest moves to the north corner (3,1), a metal crate sits at (8,5), the column is open to
-    # (7,6) so a repulsor can push the crate up it into the boulder, and the west pocket gets a second way to the
-    # column through (4,5) and (6,5), so it stays reachable once the wooden crate sits on its plate.
-    "r4": {1: "#.#C..........##", 2: "#.#.###.#####.##", 3: "#.#...#.#.....##", 5: "#.......m...#.##", 6: "###.###.##b...##"},
-}
-# chests that stay shut until their room's crate is solved
-CHEST_NEEDS_ROOM = {"r4"}
-
-MAZE_SEEDS = {"r3": 3, "r4": 5, "r5": 8, "r6": 13, "r7": 21}
+def door_cells():
+    """{room id: [(side, x, y, blocker)]} read from LINKS in zone.gd."""
+    text = (ROOT / "zone.gd").read_text(encoding="utf-8")
+    body = re.search(r"var LINKS := (\[.*?\n\])", text, re.S).group(1)
+    links = ast.literal_eval(re.sub(r"\n\s*#[^\n]*", "", re.sub(r"\],\s*#[^\n]*", "],", body)))
+    out = {}
+    for link in links:
+        a, da, b, db, block = link[:5]
+        out.setdefault(a, []).append((da, link[5] if len(link) > 5 else None, block))
+        if b:
+            out.setdefault(b, []).append((db, link[6] if len(link) > 6 else None, "."))
+    return out
 
 
-def place_crate_puzzle(rows, spawn, gap_cells, rng, min_steps, tries=4000, ice_count=0):
-    """Put one crate and one plate in a maze so the puzzle is solvable with at least min_steps moves.
-    Returns (rows, solution path)."""
-    rows = [list(r) for r in rows]
-    free = [(x, y) for y in range(1, ROWS - 1) for x in range(1, COLS - 1)
-            if rows[y][x] == "." and (x, y) != spawn and (x, y) not in gap_cells]
-    for _ in range(tries):
-        crate, plate = rng.sample(free, 2)
-        trial = [r[:] for r in rows]
-        trial[crate[1]][crate[0]] = "b"
-        trial[plate[1]][plate[0]] = "p"
-        if ice_count:
-            # ice cells: a crate pushed onto ice slides on, so they change the solution
-            spots = [c for c in free if c not in (crate, plate)]
-            for c in rng.sample(spots, ice_count):
-                trial[c[1]][c[0]] = "i"
-        flat = ["".join(r) for r in trial]
-        result = solve({"spawn": spawn, "rows": flat})
-        if result["steps"] is None or result["steps"] < min_steps:
-            continue
-        walls, _, _ = parse({"rows": flat, "spawn": spawn})
-        # the gate arrivals must stay reachable before pushing and after solving (crate covers the plate)
-        if not reachable(walls, spawn, gap_cells):
-            continue
-        if not reachable(walls | {plate}, spawn, gap_cells):
-            continue
-        return flat, result["path"], result["steps"]
-    raise RuntimeError("no crate puzzle found")
+def middle(side, w, h):
+    return {"N": ((w - 1) // 2, 0), "S": ((w - 1) // 2, h - 1), "W": (0, (h - 1) // 2), "E": (w - 1, (h - 1) // 2)}[side]
 
 
-def arrive_cells(gaps):
-    return [ARRIVE[g] for g in gaps]
+def job(rid, room, rows, **changes):
+    out = {"id": rid, "rows": rows, "spawn": room["spawn"], "pieces": room.get("pieces", []), "weight": 2}
+    out.update(changes)
+    return out
 
 
-def neighbours_reachable(rows, spawn, char, walls, plates=()):
-    """True when the object with character `char` has at least one neighbour reachable from spawn."""
-    targets = set()
+def swap(rows, chars, to):
+    return [r[0] + "".join(to if c in chars else c for c in r[1:-1]) + r[-1] for r in rows]
+
+
+def only_stage(rows, cols):
+    """The room with the crates and plates outside a column range frozen: crates as walls, plates as floor."""
+    lo, hi = cols[:2]
+    return ["".join(c if lo <= x <= hi else {"b": "X", "P": "X", "a": "X", "p": ".", "S": "M"}.get(c, c) for x, c in enumerate(r)) for r in rows]
+
+
+def play(rid, room):
+    """Solves the stages in order. Returns (key string, pushes and tool uses, the room afterwards)."""
+    rows, path, actions = room["rows"], "", 0
+    spawn = room["spawn"]
+    for stage in room["stages"]:
+        extra = stage[2] if len(stage) > 2 else {}
+        if extra == "hold":
+            extra = {"hold": True}
+        # metal crates of the other parts stay put too
+        here = ["".join("X" if c == "m" and not stage[0] <= x <= stage[1] else c for x, c in enumerate(r)) for r in only_stage(rows, stage)]
+        res = solve_jobs([job(rid, room, here, spawn=spawn, **extra)])[0]
+        if not res["solved"]:
+            raise RuntimeError(f"{rid}: columns {stage} have no solution (states {res['states']}, gave up: {res['limit']})")
+        path += res["path"]
+        actions += res["actions"]
+        lo, hi = stage[:2]
+        after = []
+        for y, r in enumerate(res["final"]):
+            row = ""
+            for x, c in enumerate(r):
+                was = room["rows"][y][x]
+                if c == "@":
+                    spawn, c = [x, y], ("p" if was == "p" else "s" if was == "s" else "i" if was == "i" else ".")
+                row += rows[y][x] if not lo <= x <= hi and rows[y][x] in "bPpSm" else c
+            after.append(row)
+        rows = after
+        if not any("p" in r for r in rows):
+            rows = swap(rows, "g", ".")  # every plate is covered, so the inner gate is open
+    return path, actions, rows, spawn
+
+
+def walkable(rows, start):
+    """Cells the player can walk to without pushing anything. A solved room's inner gates are open."""
+    solved = not any("p" in r for r in rows)
+    seen, todo = {tuple(start)}, [tuple(start)]
+    while todo:
+        x, y = todo.pop()
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            if (nx, ny) not in seen and rows[ny][nx] in (".psij" + ("g" if solved else "")) and 0 < nx < len(rows[0]) - 1 and 0 < ny < len(rows) - 1:
+                seen.add((nx, ny))
+                todo.append((nx, ny))
+    return seen
+
+
+def check_doors(rid, room, rows, start, doors, when):
+    w, h = len(rows[0]), len(rows)
+    seen = walkable(rows, start)
+    for side, cell, _ in doors:
+        x, y = cell or middle(side, w, h)
+        assert (y in (0, h - 1)) if side in "NS" else (x in (0, w - 1)), f"{rid}: doorway {side} {x},{y} is not on its side"
+        step = {"N": (x, y + 1), "S": (x, y - 1), "W": (x + 1, y), "E": (x - 1, y)}[side]
+        if step not in seen and not (when == "before" and (rid, side) in BEHIND_PUZZLE):
+            raise RuntimeError(f"{rid}: the doorway {side} at {x},{y} cannot be walked to {when} solving")
+
+
+def check_objects(rid, rows, start):
+    """The chest, the workbench and the bag board can be stood next to once the room is solved."""
+    seen = walkable(rows, start)
     for y, row in enumerate(rows):
-        for x, ch in enumerate(row):
-            if ch == char:
-                targets.add((x, y))
-    if not targets:
-        return False
-    for t in targets:
-        for dx, dy in DIRS.values():
-            n = (t[0] + dx, t[1] + dy)
-            if n in walls or not interior(n) or n in plates:
-                continue
-            if reachable(walls | set(plates), spawn, [n]):
-                return True
-    return False
+        for x, c in enumerate(row):
+            if c in "CWB" and not seen & {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)}:
+                raise RuntimeError(f"{rid}: {c} at {x},{y} cannot be reached after solving")
 
 
-def place_objects(rows, spawn, chars, gaps_cells, rng, must_keep_solution=False, tries=5000):
-    """Put each char on a free floor cell so that all gap arrivals stay connected and the object can be reached.
-    With must_keep_solution, the room's crate puzzle must stay solvable after placing it."""
-    rows = [list(r) for r in rows]
-    free = [(x, y) for y in range(1, ROWS - 1) for x in range(1, COLS - 1)
-            if rows[y][x] == "." and (x, y) != spawn]
-    for _ in range(tries):
-        if not chars:
-            break
-        rng.shuffle(free)
-        placed_any = False
-        for cell in free:
-            x, y = cell
-            if rows[y][x] != ".":
-                continue
-            ch = chars[0]
-            rows[y][x] = ch
-            flat = ["".join(r) for r in rows]
-            lay = Layout({"rows": flat, "spawn": spawn})
-            # a pit or log can be cleared by a crate, so with a solvable room it is checked after solving
-            # (check_crate_room); a plate with a crate on it blocks the way once solved
-            if must_keep_solution:
-                blocked = lay.solid | lay.plates
-            else:
-                blocked = lay.solid | lay.pits | lay.logs | lay.plates
-            if not reachable(blocked, spawn, gaps_cells):
-                rows[y][x] = "."
-                continue
-            if not neighbours_reachable(flat, spawn, ch, blocked):
-                rows[y][x] = "."
-                continue
-            if must_keep_solution and solve({"spawn": spawn, "rows": flat})["steps"] is None:
-                rows[y][x] = "."
-                continue
-            chars = chars[1:]
-            placed_any = True
-            break
-        if not placed_any:
-            break
-    if chars:
-        raise RuntimeError(f"could not place {chars}")
-    return ["".join(r) for r in rows]
-
-
-def check_crate_room(rid, room, rows, chests):
-    result = solve({"spawn": room["spawn"], "rows": rows})
-    if result["steps"] is None:
-        raise RuntimeError(f"{rid} is not solvable")
-    # after solving, the arrivals of the room's links must stay reachable: solid cells, pits and logs
-    # still in place, and the crates left on the board all block the player
-    lay = Layout({"spawn": room["spawn"], "rows": rows})
-    final, _ = replay_moves(lay, result["path"])
-    chest_cells = {(x, y) for y, r in enumerate(rows) for x, ch in enumerate(r) if ch in "crf"}
-    blocked = lay.solid | set(final[3]) | set(final[2]) | set(final[1]) | chest_cells
-    gaps = room.get("gaps_cells", [])
-    if gaps and not reachable(blocked, room["spawn"], gaps):
-        raise RuntimeError(f"{rid}: exits blocked after solving")
-    if chests and not neighbours_reachable(rows, room["spawn"], "C", blocked):
-        raise RuntimeError(f"{rid}: chest cannot be reached after solving")
-    return result
+def check_proofs(rid, room):
+    jobs = []
+    for text, changes, _ in room["proofs"]:
+        ch = dict(changes)
+        rows = room["rows"]
+        if "stage" in ch:
+            rows = only_stage(rows, ch.pop("stage"))
+        rows = swap(rows, ch.pop("without", ""), ".")
+        rows = swap(rows, ch.pop("solid", ""), "X")
+        for x, y, c in ch.pop("put", []):
+            rows = [r[:x] + c + r[x + 1:] if yy == y else r for yy, r in enumerate(rows)]
+        base = job(rid, room, rows)
+        base.update(ch)
+        jobs.append(base)
+    if not jobs:
+        return
+    for (text, _, want), res in zip(room["proofs"], solve_jobs(jobs)):
+        if res["limit"] or res["solved"] != want:
+            raise RuntimeError(f"{rid}: proof failed: {text} (solved {res['solved']}, gave up {res['limit']}, states {res['states']})")
+        print(f"    proved: {text}" + (f" ({res['actions']} actions)" if want else f" ({res['states']} states searched)"))
 
 
 # One chest per screen. Each chest's item, and a 3x3 light panel that opens it.
@@ -358,100 +296,37 @@ def make_panel(rid):
     return panel
 
 
-def pick_mech_room(rid, room, gap_cells, chests):
-    """Try each stored mechanic layout in turn. Keep the first one whose chest placement still solves
-    the room with the pit filled and the laser passed while a crate holds the switch."""
-    for index in range(10):
-        try:
-            cand = read_candidate(MECH_CANDIDATES, index)
-        except IndexError:
-            break
-        try:
-            rows = place_objects(cand, room["spawn"], chests, gap_cells, random.Random(f"{rid}-{index}"),
-                                 must_keep_solution=True)
-            result = check_crate_room(rid, room, rows, chests)
-        except RuntimeError:
-            continue
-        ev = result["events"]
-        if ev["fill"] and ev["beam_pass"]:
-            print(f"{rid}: mechanic layout {index} from {MECH_CANDIDATES}")
-            return rows, result
-    raise RuntimeError(f"{rid}: no stored mechanic layout keeps its mechanics after placing the chest")
-
-
 def main():
-    out = {}
-    for rid, room in CRATE_ROOMS.items():
-        gaps = {"r0": "E", "r1": "WS", "r2": "NES"}[rid]
-        gap_cells = arrive_cells(gaps)
-        room["gaps_cells"] = gap_cells
-        chests = room.get("chests", [])
-        # each room has its own random stream, so changing one room does not reshuffle the others
-        rng = random.Random(f"crate-{rid}")
-        if room.get("mech"):
-            rows, result = pick_mech_room(rid, room, gap_cells, chests)
+    files = {name: json.loads((ROOT / name).read_text(encoding="utf-8")) for name in ("rooms.json", "side_rooms.json")}
+    doors = door_cells()
+    only = sys.argv[1:]
+    for rid, room in LAYOUTS.items():
+        if only and rid not in only:
+            continue
+        rows = room["rows"]
+        assert len(rows) <= 12 and len({len(r) for r in rows}) == 1 and len(rows[0]) <= 21, f"{rid}: size"
+        assert set(rows[0] + rows[-1] + "".join(r[0] + r[-1] for r in rows)) <= set("#.g"), f"{rid}: edge"
+        rows = room["rows"] = ["#" * len(r) if y in (0, len(rows) - 1) else "#" + r[1:-1] + "#" for y, r in enumerate(rows)]
+        check_doors(rid, room, rows, room["spawn"], doors[rid], "before")
+        path, actions, after, end = play(rid, room)
+        check_doors(rid, room, after, end, doors[rid], "after")
+        check_objects(rid, after, end)
+        side = rid in files["side_rooms.json"]
+        entry = files["side_rooms.json" if side else "rooms.json"][rid]
+        entry.pop("shortest_moves", None)
+        entry.update({"name": room["name"], "spawn": room["spawn"], "hint": room["hint"], "rows": rows,
+                      "solution": path, "pushes": actions})
+        if side:
+            entry["pieces"] = room.get("pieces", [])
+            for t in ("glue", "gale"):
+                if t in room.get("tools", {}):
+                    entry[t] = room["tools"][t]
         else:
-            rows = room["rows"]
-            assert len(rows) == ROWS and all(len(r) == COLS for r in rows), rid
-            if chests:
-                rows = place_objects(rows, room["spawn"], chests, gap_cells, rng, must_keep_solution=True)
-            result = check_crate_room(rid, room, rows, chests)
-        out[rid] = {
-            "name": room["name"],
-            "spawn": list(room["spawn"]),
-            "hint": room["hint"],
-            "rows": rows,
-            "solution": result["path"],
-            "shortest_moves": result["steps"],
-            "pushes": result["pushes"],
-        }
-        print(f"{rid}: solvable, shortest {result['steps']} moves, {result['pushes']} pushes, solution {result['path']}")
-    for rid, spec in MAZE_ROOMS.items():
-        mrng = random.Random(MAZE_SEEDS[rid])
-        rng = random.Random(f"maze-{rid}")
-        rows = build_maze(mrng, list(spec["gaps"]))
-        gap_cells = arrive_cells(spec["gaps"])
-        rows, solution, steps = place_crate_puzzle(rows, spec["spawn"], gap_cells, rng,
-                                                   min_steps=spec.get("min_steps", 6),
-                                                   ice_count=spec.get("ice", 0))
-        if rows[spec["spawn"][1]][spec["spawn"][0]] != ".":
-            raise RuntimeError(f"{rid}: spawn {spec['spawn']} is not open floor")
-        objects = spec["chests"] + spec["special"]
-        if objects:
-            rows = place_objects(rows, spec["spawn"], objects, gap_cells, rng, must_keep_solution=True)
-        walls, plates, _ = parse({"rows": rows, "spawn": spec["spawn"]})
-        chest_cells = {(x, y) for y, r in enumerate(rows) for x, ch in enumerate(r) if ch in "cdefrB"}
-        if not reachable(walls | plates | chest_cells, spec["spawn"], gap_cells):
-            raise RuntimeError(f"{rid}: exits not reachable after solving")
-        result = solve({"spawn": spec["spawn"], "rows": rows})
-        if result["steps"] is None:
-            raise RuntimeError(f"{rid}: puzzle not solvable after placing objects")
-        out[rid] = {
-            "name": spec["name"],
-            "spawn": list(spec["spawn"]),
-            "hint": spec["hint"],
-            "rows": rows,
-            "solution": result["path"],
-            "shortest_moves": result["steps"],
-            "pushes": result["pushes"],
-        }
-        print(f"{rid}: maze with crate puzzle, gaps {spec['gaps']}, shortest {result['steps']} moves, {result['pushes']} pushes")
-    # hand edits to generated rooms, kept here so a rebuild keeps them. r5 (East Thicket): a pocket passage
-    # from the north at (1,6), and a niche at (5,6) where the Magnet Glove parks the metal crate, so the
-    # pocket can open onto the south corridor (see ZONE_MAP.md, East Thicket shortcut).
-    for rid, row_changes in HAND_PATCHES.items():
-        for y, row in row_changes.items():
-            rows = list(out[rid]["rows"])
-            rows[y] = row
-            out[rid]["rows"] = rows
-    for rid in out:
-        out[rid]["chest"] = make_panel(rid)
-        if rid in CHEST_NEEDS_ROOM:
-            out[rid]["chest"]["needs_room"] = True
-        if out[rid]["chest"]["type"] == "sequence":
-            pass  # the lock order is shown in the room itself (zone.gd _draw_sequence_clue), not in the hint
-    OUT.write_text(json.dumps(out, indent=1), encoding="utf-8")
-    print(f"wrote {OUT}")
+            entry["chest"] = make_panel(rid)
+        print(f"{rid} {room['name']}: solved, {len(path)} key presses, {actions} pushes or tool uses")
+        check_proofs(rid, room)
+    for name, data in files.items():
+        (ROOT / name).write_text(json.dumps(data, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":

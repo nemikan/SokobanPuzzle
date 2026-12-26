@@ -3,9 +3,11 @@
 Shared contracts for the prototype. Keep changes here small and agree them before code depends on them.
 
 ## Layout data (prototype/rooms.json)
-Written by `prototype/tools/build_rooms.py`. Each room is keyed `r0`..`r7`:
-- `name`, `hint`, `spawn` ([x, y], always open floor), `rows` (9 strings of 16 characters)
-- `solution`: move string that clears the room's crate puzzle, or null
+Written by `prototype/tools/build_rooms.py` from `prototype/tools/room_layouts.py` (edit the layouts there, not here). It
+needs Node.js, because the solver (`tools/room_solver.mjs`) is a Node script. `tools/room_gen.mjs` searches for new layouts. Each room is keyed `r0`..`r14`:
+- `name`, `hint`, `spawn` ([x, y], always open floor), `rows` (up to 12 strings of up to 21 characters)
+- `solution`: the keys that solve the crate puzzle from the spawn. N S W E are moves; a digit is that tool's key
+  (6 Magnet Glove, 7 Repulsor Badge, 8 Oil Dispenser, 9 Glue Pot, 0 Gale Rune), used the way the player then faces
 - `chest`: `{ "type", "item", "start", "solution" }`
   - `type` is one of `lights`, `sequence`, `rotate` (see puzzle_panels.gd)
   - `item` is an item id (below)
@@ -61,6 +63,7 @@ One file owns saving. zone.gd calls it; a home screen can call it later.
 - Persistent state is the list `FIELDS` in save_game.gd. A new persistent zone variable goes there.
 - File: `user://saves/slot_N.json` (slot 0 is the game's save; slots 0 to 2 exist). The file holds `version`
   (currently 1), `saved_at`, `room` (its name, for the start prompt) and `state`.
+- The file also holds `layouts`, a fingerprint of each room. A room redesigned since the save starts fresh; items stay.
 - Values are tagged so Vector2i and dictionary keys survive JSON: `{"__v2i": [x, y]}` and `{"__dict": [[k, v], ...]}`.
 - Load checks the whole save before it changes anything. Missing, damaged, newer-version or wrong-shape saves are
   refused and the game is left as it was. Older versions are converted in `_upgrade()`, one version at a time.
@@ -68,21 +71,6 @@ One file owns saving. zone.gd calls it; a home screen can call it later.
   or a message for the player. `autosave(z)` runs on room entry, chest opened and craft. F5 saves, F9 loads.
 - Start: if slot 0 exists, the zone shows a prompt (C continues, N starts new). `prompt_on_start` turns this off.
 - Tests: the selftest sets `SaveGame.dir` to `user://test_saves`, so the player's own save is never touched.
-
-## Room state a save must keep (Glue Pot)
-Everything that changes during play, kept in plain data per room (zone.gd `_fresh_room` builds it, `rooms[id]`
-holds it, and undo copies it):
-- `tiles`: the tile under each cell. Changes: a pit or deep gap filled to floor, a log or piece moved, oil made
-  ice ("i"), a deep gap bridged to floor, and a gate or door opened by the room being solved.
-- `boxes`: each crate cell. Values: `true` (wood), `"metal"`, or `"fused"` for each of the two cells of a fused crate.
-- `fused`: one entry per fused crate, `{"a": Vector2i, "o": "H" or "V"}`: the first cell and the orientation. Its two
-  cells are `a` and `a` plus one step (east for H, south for V).
-- `pieces`: the two-cell log pieces, `{"a", "o"}`.
-- `oil_left`: oil charges left in the room (starts at OIL_CHARGES).
-- `glue_left`: glue charges left in the room (starts at the room's "glue" value, 0 by default).
-A save should store the rooms' `tiles`, `boxes`, `fused`, `pieces`, `oil_left` and `glue_left`, plus each
-room's collected chests and the player's inventory. A deep gap is "D" in the tiles; a lost crate is simply absent
-from `boxes`. `Vector2i` values must be written as [x, y] and read back.
 
 ## Room state a save must keep (Glue Pot)
 Everything that changes during play, kept in plain data per room (zone.gd `_fresh_room` builds it, `rooms[id]`

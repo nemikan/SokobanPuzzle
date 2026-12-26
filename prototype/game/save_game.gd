@@ -10,6 +10,7 @@ extends RefCounted
 ## Usage from zone.gd: SaveGame.autosave(self), SaveGame.manual_save(self), SaveGame.manual_load(self),
 ## SaveGame.start_prompt_needed(), SaveGame.draw_prompt(self, font), SaveGame.prompt_key(self, keycode).
 
+const Surface := preload("res://prototype/game/surface.gd")
 const PlayHud := preload("res://prototype/game/play_hud.gd")
 
 const VERSION := 1  # bump when the layout changes, and add a step to _upgrade() that reads the old layout
@@ -66,6 +67,7 @@ static func write(z, slot: int = 0) -> String:
 		"version": VERSION,
 		"saved_at": Time.get_datetime_string_from_system(),
 		"room": str(z.ROOMS[z.cur]["name"]),
+		"layouts": _layouts(z),
 		"state": _enc(capture(z)),
 	}
 	var text := JSON.stringify(file)
@@ -95,11 +97,32 @@ static func load_slot(z, slot: int = 0) -> String:
 	var state = _decode_state(got["file"].get("state", null))
 	if state == null:
 		return _reason_text("damaged")
+	# a room whose layout changed since the save starts fresh; the items, tools and opened chests are kept
+	var changed := []
+	if typeof(state.get("rooms")) == TYPE_DICTIONARY:
+		var saved_layouts = got["file"].get("layouts", {})
+		var now := _layouts(z)
+		for id in state["rooms"].keys():
+			if typeof(saved_layouts) != TYPE_DICTIONARY or saved_layouts.get(id, "") != now.get(id, ""):
+				state["rooms"].erase(id)
+				changed.append(id)
+		if changed.has(state.get("cur")) and z.ROOMS.has(state["cur"]):
+			state["pos"] = z.ROOMS[state["cur"]]["spawn"]
 	var problem := _check(z, state)
 	if problem != "":
 		return _reason_text(problem)
 	apply(z, state)
+	for id in changed:
+		z._return_room_items(id)
 	return ""
+
+
+# A short fingerprint of every room's layout, stored with a save to notice rooms that were redesigned since.
+static func _layouts(z) -> Dictionary:
+	var out := {}
+	for id in z.ROOMS:
+		out[id] = ("\n".join(PackedStringArray(z.ROOMS[id]["rows"])) + str(z.ROOMS[id]["pieces"])).md5_text()
+	return out
 
 
 static func capture(z) -> Dictionary:
@@ -200,37 +223,39 @@ static func _choose_new(z) -> void:
 
 
 static func draw_prompt(z, font: Font) -> void:
-	z.draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.0, 0.0, 0.0, 0.6))
+	var l = z.layout()
+	z.draw_rect(Rect2(Vector2.ZERO, l.size), Color(0.0, 0.0, 0.0, 0.6))
+	var u := Surface.new(z, l.screen_origin(), l.m)
 	var box := Rect2(Vector2(340, 230), Vector2(600, 260))
-	z._panel(box)
+	z._panel(u, box)
 	var o := box.position
 	var info := slot_info(0)
-	z.draw_string(font, o + Vector2(30, 52), "A saved game was found", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, z.TEXT_C)
-	z.draw_string(font, o + Vector2(30, 92), "Last saved in: %s" % info["room"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, z.MUTED_C)
-	_choice(z, font, o + Vector2(30, 140), "A", "Enter", "Continue")
-	_choice(z, font, o + Vector2(30, 190), "Y", "N", "New game")
+	u.draw_string(font, o + Vector2(30, 52), "A saved game was found", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, z.TEXT_C)
+	u.draw_string(font, o + Vector2(30, 92), "Last saved in: %s" % info["room"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, z.MUTED_C)
+	_choice(z, u, font, o + Vector2(30, 140), "A", "Enter", "Continue")
+	_choice(z, u, font, o + Vector2(30, 190), "Y", "N", "New game")
 	if _new_armed:
-		z.draw_string(font, o + Vector2(30, 232), "Press N or Y again to start a new game.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, z.WARN_C)
+		PlayHud.paragraph(u, font, o + Vector2(30, 224), "Press N or Y again to start a new game.", 540.0, 16, z.WARN_C, 2, 1.25)
 	else:
-		z.draw_string(font, o + Vector2(30, 232), "A new game replaces the save when you next save.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, z.MUTED_C)
+		PlayHud.paragraph(u, font, o + Vector2(30, 224), "A new game replaces the save when you next save.", 540.0, 16, z.MUTED_C, 2, 1.25)
 
 
 # One choice line: a controller button (its coloured disc) or a keycap, then the words.
-static func _choice(z, font: Font, at: Vector2, pad_label: String, keycap: String, text: String) -> void:
+static func _choice(z, u, font: Font, at: Vector2, pad_label: String, keycap: String, text: String) -> void:
 	if z.last_device == "pad":
 		var c := at + Vector2(15, -6)
 		var col: Color = PlayHud.PAD_COLOR.get(pad_label, Color(0.8, 0.8, 0.8))
-		z.draw_circle(c, 15.0, col)
-		z.draw_circle(c, 15.0, Color(0.09, 0.07, 0.10), false, 2.0)
-		z.draw_string(font, c + Vector2(-8, 7), pad_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.08, 0.06, 0.08))
-		z.draw_string(font, at + Vector2(42, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, z.TEXT_C)
+		u.draw_circle(c, 15.0, col)
+		u.draw_circle(c, 15.0, Color(0.09, 0.07, 0.10), false, 2.0)
+		u.draw_string(font, c + Vector2(-8, 7), pad_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.08, 0.06, 0.08))
+		u.draw_string(font, at + Vector2(42, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, z.TEXT_C)
 	else:
 		var w := 26.0 + 12.0 * keycap.length()
 		var r := Rect2(at + Vector2(0, -22), Vector2(w, 30))
-		z.draw_rect(r, Color(0.16, 0.14, 0.22))
-		z.draw_rect(r, Color(0.93, 0.77, 0.38), false, 2.0)
-		z.draw_string(font, r.position + Vector2(8, 22), keycap, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.93, 0.77, 0.38))
-		z.draw_string(font, at + Vector2(w + 14, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, z.TEXT_C)
+		u.draw_rect(r, Color(0.16, 0.14, 0.22))
+		u.draw_rect(r, Color(0.93, 0.77, 0.38), false, 2.0)
+		u.draw_string(font, r.position + Vector2(8, 22), keycap, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.93, 0.77, 0.38))
+		u.draw_string(font, at + Vector2(w + 14, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, z.TEXT_C)
 
 
 # ---------- reading and checking ----------
@@ -275,7 +300,7 @@ static func _check(z, s: Dictionary) -> String:
 			return "damaged"
 	if typeof(s["cur"]) != TYPE_STRING or not z.ROOMS.has(s["cur"]):
 		return "damaged"
-	if not _in_zone(z, s["pos"]):
+	if not _in_room(z, s["cur"], s["pos"]):
 		return "damaged"
 	for f in ["inv", "collected", "panels", "bag_rot", "bag_placed", "bp_layout", "floor_items", "rooms"]:
 		if typeof(s[f]) != TYPE_DICTIONARY:
@@ -293,10 +318,10 @@ static func _check(z, s: Dictionary) -> String:
 		if typeof(r) != TYPE_DICTIONARY or typeof(r.get("tiles")) != TYPE_DICTIONARY or typeof(r.get("boxes")) != TYPE_DICTIONARY:
 			return "damaged"
 		for p in r["tiles"]:
-			if not _in_zone(z, p):
+			if not _in_room(z, id, p):
 				return "damaged"
 		for p in r["boxes"]:
-			if not _in_zone(z, p):
+			if not _in_room(z, id, p):
 				return "damaged"
 		# tool charges are any "<name>_left" count in the room, so a new tool needs no change here
 		for key in r:
@@ -306,13 +331,13 @@ static func _check(z, s: Dictionary) -> String:
 			if typeof(r["fused"]) != TYPE_ARRAY:
 				return "damaged"
 			for f in r["fused"]:
-				if typeof(f) != TYPE_DICTIONARY or not _in_zone(z, f.get("a")) or not ["H", "V"].has(f.get("o")):
+				if typeof(f) != TYPE_DICTIONARY or not _in_room(z, id, f.get("a")) or not ["H", "V"].has(f.get("o")):
 					return "damaged"
 	return ""
 
 
-static func _in_zone(z, p) -> bool:
-	return typeof(p) == TYPE_VECTOR2I and p.x >= 0 and p.y >= 0 and p.x < z.COLS and p.y < z.ROWS
+static func _in_room(z, id: String, p) -> bool:
+	return typeof(p) == TYPE_VECTOR2I and p.x >= 0 and p.y >= 0 and p.x < z._cols(id) and p.y < z._rows(id)
 
 
 # ---------- encoding ----------

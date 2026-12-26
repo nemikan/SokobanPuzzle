@@ -5,10 +5,10 @@ extends Node2D
 ## Layer 5: a bag board. Fit your crafted tool into its slot to open the final door.
 ## Room layouts come from prototype/rooms.json (built and verified by prototype/tools/build_rooms.py).
 
-const TILE := 64  # 4x the 16px art: whole-pixel scale
+const TILE := 48  # 3x the 16px art: whole-pixel scale, the same for every room, so the hero keeps its size
 const ORIGIN := Vector2(0, 0)
-const COLS := 16
-const ROWS := 9
+const COLS := 21  # the largest room; each room's own size is in ROOMS[id]["w"] and ["h"]
+const ROWS := 12
 const STEP_DELAY := 0.12
 const UNDO_LIMIT := 400
 const BAG_W := 6
@@ -16,16 +16,12 @@ const BAG_H := 3
 # The backpack grid. One setting: change these two numbers to resize the bag.
 const BP_W := 10
 const BP_H := 10
-const BP_SIDE_CELL := 22.0  # square size in the always-on side panel
-const BP_FULL_CELL := 54.0  # square size in the full backpack view (I): 10 cells fill the height
 
 const DIR_VEC := {"N": Vector2i(0, -1), "S": Vector2i(0, 1), "W": Vector2i(-1, 0), "E": Vector2i(1, 0)}
 const DIR_ACTION := {"N": "move_up", "S": "move_down", "W": "move_left", "E": "move_right"}
-const GAP := {"N": Vector2i(7, 0), "S": Vector2i(7, 8), "W": Vector2i(0, 4), "E": Vector2i(15, 4)}
-const ARRIVE := {"N": Vector2i(7, 1), "S": Vector2i(7, 7), "W": Vector2i(1, 4), "E": Vector2i(14, 4)}
 # Second door (layer 5b): a sealed cell in the Gatehouse, opened by the bag arrangement (see _gate2_pattern).
 # It is set in code, not in rooms.json, so the generated layout stays as build_rooms.py writes it.
-const DOOR2_CELL := {"r7": Vector2i(9, 3)}
+const DOOR2_CELL := {"r7": Vector2i(11, 9)}
 
 # Each link: room A, A's side, room B, B's side, and the blocker on A's side of the gap.
 # "g" gate (opens when the room's crates are solved), "o" boulder (Heavy Hammer),
@@ -47,11 +43,11 @@ var LINKS := [
 	["r5", "S", "r8", "N", "."],  # side area: the Log Gap (a two-cell log across a pit gap)
 	["r4", "W", "r9", "E", "."],  # side area: the Metal Cache (metal crate on a side plate opens its gate)
 	["r3", "N", "r11", "N", ".", [2, 0], [2, 0]],  # the Oil Arch: a second doorway on the Workshop's north side
-	["r11", "E", "r7", "W", "g", [15, 4], [0, 1]],  # the plate opens the Oil Arch's east door into the Gatehouse
-	["r3", "N", "r12", "S", ".", [13, 0], [13, 8]],  # the Glue Gap: a second north doorway, into the deep-gap chamber
-	["r12", "N", "r7", "N", ".", [13, 0], [13, 0]],  # the Glue Gap leads on to the Gatehouse's north side
-	["r12", "W", "r13", "E", ".", [0, 5], [15, 5]],  # the Glue Cellar: a side chest past two deep cells
-	["r13", "S", "r14", "N", ".", [10, 8], [4, 0]],  # the Gust Island: the Glue Cellar's pocket leads south to a gust puzzle
+	["r11", "E", "r7", "W", "g", [20, 5], [0, 2]],  # the plate opens the Oil Arch's east door into the Gatehouse
+	["r3", "N", "r12", "S", ".", [19, 0]],  # the Glue Gap: a second north doorway, into the deep-gap chamber
+	["r12", "N", "r7", "N", ".", [10, 0], [18, 0]],  # the Glue Gap leads on to the Gatehouse's north side
+	["r12", "W", "r13", "E", "."],  # the Glue Cellar: a side chest past two deep cells
+	["r13", "S", "r14", "N", "."],  # the Gust Island: the Glue Cellar's pocket leads south to a gust puzzle
 	["r0", "W", "r10", "E", "."],  # side area: Pit Pull (the Magnet Glove drops a metal crate into a pit)
 ]
 
@@ -256,13 +252,16 @@ var banner_room := ""
 var hover_cell := Vector2i(-1, -1)  # room cell under the mouse, for the tooltip (-1 when off the room)
 var hover_bp := ""  # item under the mouse in the full backpack
 const ANIM_TIME := 0.12
+const Layout := preload("res://prototype/game/layout.gd")
+const Surface := preload("res://prototype/game/surface.gd")
+var _layout: RefCounted = null
+var _layout_for := Vector2.ZERO
 
 
 func _ready() -> void:
-	# the game is laid out at 1280x720 and scaled up to the window; keep the 16:9 shape with borders if needed
-	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
-	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
-	get_window().content_scale_size = Vector2i(1280, 720)
+	if get_viewport() == get_window():
+		get_window().size_changed.connect(_fit_window)
+		_fit_window()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_load_art()
 	_load_rooms()
@@ -274,6 +273,31 @@ func _ready() -> void:
 	pos = ROOMS[cur]["spawn"]
 	save_prompt = SaveGame.start_prompt_needed()
 	queue_redraw()
+
+
+# The game draws at the window's own size, laid out by game/layout.gd. A window smaller than 1280x720 keeps the
+# 1280x720 layout and is scaled down as a whole.
+func _fit_window() -> void:
+	var w := get_window()
+	var small: bool = w.size.x < Layout.BASE.x or w.size.y < Layout.BASE.y
+	w.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT if small else Window.CONTENT_SCALE_MODE_DISABLED
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	w.content_scale_size = Vector2i(Layout.BASE) if small else Vector2i.ZERO
+	queue_redraw()
+
+
+# The layout for the screen being drawn on, worked out again when its size changes.
+func layout() -> RefCounted:
+	var now: Vector2 = get_viewport_rect().size if is_inside_tree() else Layout.BASE
+	if _layout == null or _layout_for != now:
+		_layout = Layout.of(now)
+		_layout_for = now
+	return _layout
+
+
+# Screen position of the current room's top left corner.
+func _room_origin() -> Vector2:
+	return layout().room_origin(_cols(), _rows())
 
 
 func _load_rooms() -> void:
@@ -290,6 +314,8 @@ func _load_rooms() -> void:
 		var d: Dictionary = data[id]
 		var s: Array = d["spawn"]
 		ROOMS[id] = {
+			"w": (d["rows"][0] as String).length(),
+			"h": (d["rows"] as Array).size(),
 			"name": d["name"],
 			"spawn": Vector2i(int(s[0]), int(s[1])),
 			"hint": d["hint"],
@@ -301,14 +327,32 @@ func _load_rooms() -> void:
 		}
 
 
+# A room's size comes from its own rows, so rooms can differ (up to COLS by ROWS).
+# Rooms made by tests may carry only their rows, so the size falls back to the rows themselves.
+func _room_size(id: String) -> Vector2i:
+	var r: Dictionary = ROOMS[id]
+	if r.has("w") and r.has("h"):
+		return Vector2i(int(r["w"]), int(r["h"]))
+	var rows: Array = r["rows"]
+	return Vector2i((rows[0] as String).length(), rows.size())
+
+
+func _cols(id: String = "") -> int:
+	return _room_size(id if id != "" else cur).x
+
+
+func _rows(id: String = "") -> int:
+	return _room_size(id if id != "" else cur).y
+
+
 func _check_layouts() -> void:
 	for id in ROOMS:
 		var rows: Array = ROOMS[id]["rows"]
-		if rows.size() != ROWS:
-			push_error("%s has %d rows, expected %d" % [id, rows.size(), ROWS])
+		if rows.size() > ROWS or rows.size() < 3:
+			push_error("%s has %d rows, expected 3 to %d" % [id, rows.size(), ROWS])
 		for row in rows:
-			if (row as String).length() != COLS:
-				push_error("%s row has length %d, expected %d: %s" % [id, (row as String).length(), COLS, row])
+			if (row as String).length() != int(ROOMS[id]["w"]) or int(ROOMS[id]["w"]) > COLS:
+				push_error("%s has a row of length %d, which does not match its width %d: %s" % [id, (row as String).length(), int(ROOMS[id]["w"]), row])
 
 
 func _setup_actions() -> void:
@@ -349,10 +393,20 @@ func _setup_actions() -> void:
 	Controls.add_bindings()
 
 
+# The middle cell of a side, by the room's own size: (7, 0) on the north side of a 16 by 9 room, (10, 0) at 21 by 12.
+func _gap(id: String, side: String) -> Vector2i:
+	var s := _room_size(id)
+	match side:
+		"N": return Vector2i((s.x - 1) / 2, 0)
+		"S": return Vector2i((s.x - 1) / 2, s.y - 1)
+		"W": return Vector2i(0, (s.y - 1) / 2)
+		_: return Vector2i(s.x - 1, (s.y - 1) / 2)
+
+
 # A doorway is a cell on a room's edge. The middle of each side is the default one (its key is room + side);
 # any other cell on a side has its own key, room + side + "@x,y", so one side can hold several doorways.
 func _door_key(room: String, side: String, cell: Vector2i) -> String:
-	if cell == GAP[side]:
+	if cell == _gap(room, side):
 		return room + side
 	return "%s%s@%d,%d" % [room, side, cell.x, cell.y]
 
@@ -363,37 +417,37 @@ func _build_links() -> void:
 		var da: String = link[1]
 		var b: String = link[2]
 		var db: String = link[3]
-		var ca: Vector2i = GAP[da] if link.size() < 6 else Vector2i(int(link[5][0]), int(link[5][1]))
-		var cb: Vector2i = GAP.get(db, Vector2i.ZERO) if link.size() < 7 else Vector2i(int(link[6][0]), int(link[6][1]))
+		var ca: Vector2i = _gap(a, da) if link.size() < 6 else Vector2i(int(link[5][0]), int(link[5][1]))
+		var cb: Vector2i = (_gap(b, db) if b != "" else Vector2i.ZERO) if link.size() < 7 else Vector2i(int(link[6][0]), int(link[6][1]))
 		var ka := _door_key(a, da, ca)
 		blockers[ka] = link[4]
-		if ca != GAP[da]:
+		if ca != _gap(a, da):
 			extra_doors[a] = extra_doors.get(a, []) + [ca]
 		if b != "":
 			var kb := _door_key(b, db, cb)
 			exits[ka] = {"to": b, "dir": db, "arrive": cb - DIR_VEC[db]}
 			exits[kb] = {"to": a, "dir": da, "arrive": ca - DIR_VEC[da]}
 			blockers[kb] = "."
-			if cb != GAP[db]:
+			if cb != _gap(b, db):
 				extra_doors[b] = extra_doors.get(b, []) + [cb]
 
 
 # true when cell c lies on the edge that faces side d
-func _is_side_cell(c: Vector2i, d: String) -> bool:
+func _is_side_cell(id: String, c: Vector2i, d: String) -> bool:
 	match d:
 		"N": return c.y == 0
-		"S": return c.y == ROWS - 1
+		"S": return c.y == _rows(id) - 1
 		"W": return c.x == 0
-		_: return c.x == COLS - 1
+		_: return c.x == _cols(id) - 1
 
 
 func _fresh_room(id: String) -> Dictionary:
 	var rows: Array = ROOMS[id]["rows"]
 	var tiles := {}
 	var boxes := {}
-	for y in ROWS:
+	for y in _rows(id):
 		var row: String = rows[y]
-		for x in COLS:
+		for x in _cols(id):
 			var p := Vector2i(x, y)
 			var ch := row.substr(x, 1)
 			if ch == "b":
@@ -408,12 +462,12 @@ func _fresh_room(id: String) -> Dictionary:
 				ch = "."
 			tiles[p] = ch
 	for d in DIR_VEC:
-		var g: Vector2i = GAP[d]
+		var g := _gap(id, d)
 		tiles[g] = blockers.get(_door_key(id, d, g), "#")
 	for cell in extra_doors.get(id, []):
 		var side := ""
 		for d in DIR_VEC:
-			if _is_side_cell(cell, d):
+			if _is_side_cell(id, cell, d):
 				side = d
 		tiles[cell] = blockers.get(_door_key(id, side, cell), "#")
 	if DOOR2_CELL.has(id) and not gate2_open:
@@ -437,17 +491,22 @@ func _solved(id: String) -> bool:
 
 
 func _is_edge(p: Vector2i) -> bool:
-	return p.x == 0 or p.y == 0 or p.x == COLS - 1 or p.y == ROWS - 1
+	return p.x == 0 or p.y == 0 or p.x == _cols() - 1 or p.y == _rows() - 1
 
 
 func _is_interior(p: Vector2i) -> bool:
-	return p.x >= 1 and p.x <= COLS - 2 and p.y >= 1 and p.y <= ROWS - 2
+	return p.x >= 1 and p.x <= _cols() - 2 and p.y >= 1 and p.y <= _rows() - 2
 
 
 func _floor(r: Dictionary, p: Vector2i) -> bool:
 	var t: String = r["tiles"].get(p, "#")
 	# an inner gate ('g') is floor once its room is solved
-	return t == "." or t == "p" or t == "i" or t == "s" or (t == "g" and _solved(cur))
+	return _plain(t) or t == "p" or t == "i" or t == "s" or (t == "g" and _solved(cur))
+
+
+# Plain floor: "." and a bridged gap "j" (a fused crate wedged across a deep gap, walkable like floor).
+func _plain(t: String) -> bool:
+	return t == "." or t == "j"
 
 
 func _beam_lit(r: Dictionary) -> bool:
@@ -608,13 +667,16 @@ func _push_fused(r: Dictionary, cell: Vector2i, step: Vector2i, apply: bool) -> 
 		r["boxes"].erase(c)
 	if drop:
 		for c in moved:
-			if r["tiles"].get(c, "") == "h" or r["tiles"].get(c, "") == "D":
-				r["tiles"][c] = "."
+			var was: String = r["tiles"].get(c, "")
+			if was == "h":
+				r["tiles"][c] = "."  # a pit filled
+			elif was == "D":
+				r["tiles"][c] = "j"  # a deep gap wedged over: a bridged gap
 		r["fused"].remove_at(i)
 	else:
 		for c in moved:
 			r["boxes"][c] = "fused"
-		var lo: Vector2i = moved[0] if (moved[0].y * COLS + moved[0].x) < (moved[1].y * COLS + moved[1].x) else moved[1]
+		var lo: Vector2i = moved[0] if (moved[0].y * _cols() + moved[0].x) < (moved[1].y * _cols() + moved[1].x) else moved[1]
 		f["a"] = lo
 	return kind
 
@@ -627,7 +689,7 @@ func _fused_free(r: Dictionary, cells: Array, old: Array) -> bool:
 		if not _is_interior(c) or r["boxes"].has(c) or _has_floor_item(cur, c):
 			return false
 		var t: String = r["tiles"].get(c, "#")
-		if not [".", "p", "i", "s", "h", "D", "a"].has(t):
+		if not [".", "j", "p", "i", "s", "h", "D", "a"].has(t):
 			return false
 		if _beam_lit(r) and _beam_cells(r).has(c):
 			return false
@@ -753,6 +815,7 @@ func _process(delta: float) -> void:
 		_interact()
 	for i in USE_TOOLS.size():
 		if Input.is_action_just_pressed("tool_%d" % (i + 1)):
+			tool_sel = i  # the number key also selects that tool, so the bar's frame follows it
 			_use_tool(USE_TOOLS[i])
 	if Input.is_action_just_pressed("tool_next"):
 		tool_sel = (tool_sel + 1) % USE_TOOLS.size()
@@ -779,7 +842,7 @@ func _move(d: String) -> void:
 			_show("The bag door is locked. Fit your crafted tool into its slot on the bag board (B).")
 			return
 		var key: String = _door_key(cur, d, target)
-		if exits.has(key) and (t == "." or (t == "g" and _solved(cur))):
+		if exits.has(key) and (_plain(t) or (t == "g" and _solved(cur))):
 			_snapshot()
 			var e: Dictionary = exits[key]
 			cur = e["to"]
@@ -854,7 +917,7 @@ func _move(d: String) -> void:
 		elif there == "L":
 			# a log rolls along its length (east or west) and stands still when pushed across
 			var far: Vector2i = beyond + step
-			if step.x == 0 or not _is_interior(far) or r["tiles"].get(far, "#") != "." or r["boxes"].has(far):
+			if step.x == 0 or not _is_interior(far) or not _plain(r["tiles"].get(far, "#")) or r["boxes"].has(far):
 				return
 			_snapshot()
 			r["tiles"][beyond] = "."
@@ -965,7 +1028,7 @@ func _use_tool(tool: String) -> void:
 		_show("The Glue Pot fuses the two crates. They move as one.")
 		return
 	if tool == "oil":
-		if t != "." or not _is_interior(target) or r["boxes"].has(target) or _has_floor_item(cur, target):
+		if not _plain(t) or not _is_interior(target) or r["boxes"].has(target) or _has_floor_item(cur, target):
 			_show("Oil only works on bare floor in front of you.")
 			return
 		if int(r.get("oil_left", OIL_CHARGES)) < 1:
@@ -1037,20 +1100,20 @@ func _gust(d: String) -> bool:
 				kind = "log"
 				break
 			return false
-		if not (t in [".", "p", "i", "s", "h", "D"]):
+		if not (t in [".", "j", "p", "i", "s", "h", "D"]):
 			return false
 		k += 1
 	var dest: Vector2i = at + step
 	var dt: String = r["tiles"].get(dest, "#")
 	if kind == "log":
 		# a rolling log rolls for a crate, not for a player: the gust moves it by hand, onto plain floor only
-		if not _is_interior(dest) or dt != "." or r["boxes"].has(dest) or _has_floor_item(cur, dest):
+		if not _is_interior(dest) or not _plain(dt) or r["boxes"].has(dest) or _has_floor_item(cur, dest):
 			return false
 		_snapshot()
 		r["tiles"][at] = "."
 		r["tiles"][dest] = "L"
 	else:
-		if not _is_interior(dest) or r["boxes"].has(dest) or _has_floor_item(cur, dest) or not (dt in [".", "p", "i", "s", "h", "D"]):
+		if not _is_interior(dest) or r["boxes"].has(dest) or _has_floor_item(cur, dest) or not (dt in [".", "j", "p", "i", "s", "h", "D"]):
 			return false
 		if _beam_lit(r) and _beam_cells(r).has(dest):
 			return false
@@ -1209,7 +1272,7 @@ func _drop_held(item: String) -> void:
 		return
 	var target: Vector2i = pos + DIR_VEC[facing]
 	var r: Dictionary = rooms[cur]
-	if r["tiles"].get(target, "#") != "." or not _is_interior(target) or r["boxes"].has(target) or _has_floor_item(cur, target):
+	if not _plain(r["tiles"].get(target, "#")) or not _is_interior(target) or r["boxes"].has(target) or _has_floor_item(cur, target):
 		_show("Face an open floor cell to drop the %s." % ITEM_NAMES[item])
 		return
 	inv[item] = int(inv[item]) - 1
@@ -1393,11 +1456,12 @@ func _bp_item_at(c: Vector2i) -> String:
 
 # Full backpack grid: its top-left corner on screen (matches _draw_backpack).
 func _bp_grid_origin() -> Vector2:
-	return BackpackScreen.GRID_ORIGIN
+	var l := layout()
+	return l.screen_origin() + BackpackScreen.GRID_ORIGIN * l.m
 
 
 func _bp_cell_at(mouse: Vector2) -> Vector2i:
-	var local := (mouse - _bp_grid_origin()) / BP_FULL_CELL
+	var local: Vector2 = (mouse - _bp_grid_origin()) / (BackpackScreen.CELL * layout().m)
 	return Vector2i(floori(local.x), floori(local.y))
 
 
@@ -1646,23 +1710,23 @@ func _panel_input() -> void:
 
 
 # A colour's shape, drawn at centre c with half-size s. Shape k belongs to colour k.
-func _draw_glyph(k: int, c: Vector2, s: float) -> void:
+func _draw_glyph(g, k: int, c: Vector2, s: float) -> void:
 	var col: Color = SEQ_COLORS[k]
 	match k:
 		0:
-			draw_circle(c, s, col)
-			draw_arc(c, s, 0.0, TAU, 24, Color.BLACK, 1.5)
+			g.draw_circle(c, s, col)
+			g.draw_arc(c, s, 0.0, TAU, 24, Color.BLACK, 1.5)
 		1:
-			draw_rect(Rect2(c - Vector2(s, s), Vector2(2 * s, 2 * s)), col)
-			draw_rect(Rect2(c - Vector2(s, s), Vector2(2 * s, 2 * s)), Color.BLACK, false, 1.5)
+			g.draw_rect(Rect2(c - Vector2(s, s), Vector2(2 * s, 2 * s)), col)
+			g.draw_rect(Rect2(c - Vector2(s, s), Vector2(2 * s, 2 * s)), Color.BLACK, false, 1.5)
 		2:
 			var tri := PackedVector2Array([c + Vector2(0, -s), c + Vector2(s, s), c + Vector2(-s, s)])
-			draw_colored_polygon(tri, col)
-			draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color.BLACK, 1.5)
+			g.draw_colored_polygon(tri, col)
+			g.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color.BLACK, 1.5)
 		_:
 			var dia := PackedVector2Array([c + Vector2(0, -s), c + Vector2(s, 0), c + Vector2(0, s), c + Vector2(-s, 0)])
-			draw_colored_polygon(dia, col)
-			draw_polyline(PackedVector2Array([dia[0], dia[1], dia[2], dia[3], dia[0]]), Color.BLACK, 1.5)
+			g.draw_colored_polygon(dia, col)
+			g.draw_polyline(PackedVector2Array([dia[0], dia[1], dia[2], dia[3], dia[0]]), Color.BLACK, 1.5)
 
 
 # The lock order, shown in the room's top margin while the colour lock is shut.
@@ -1670,10 +1734,16 @@ func _draw_sequence_clue(font: Font) -> void:
 	var ch: Dictionary = ROOMS[cur]["chest"]
 	if ch.get("type", "") != "sequence" or collected.has(cur + ":chest"):
 		return
-	draw_string(font, Vector2(420, 52), "Lock order:", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
-	for i in ch["start"].size():
-		var c := Vector2(540 + i * 52, 42)
-		_draw_glyph(int(ch["start"][i]), c, 12.0)
+	var l := layout()
+	var u := Surface.new(self, _room_origin(), l.m)
+	var n: int = ch["start"].size()
+	var w := 196.0 + n * 40.0
+	# left of the doorway in the middle of the north side, so the sign never covers a door
+	var mid: float = maxf(_gap(cur, "N").x * l.tile * 0.5 / l.m, w * 0.5 + 4.0)
+	PlayHud.frame(u, Rect2(mid - w * 0.5, 4, w, 40), ui_stone)
+	u.draw_string(font, Vector2(mid - w * 0.5 + 14, 32), "Lock order", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
+	for i in n:
+		_draw_glyph(u, int(ch["start"][i]), Vector2(mid - w * 0.5 + 196 + i * 40, 24), 11.0)
 
 
 func _draw_panel(font: Font) -> void:
@@ -1775,14 +1845,14 @@ func _hash(p: Vector2i) -> int:
 	return ((p.x * 73856093) ^ (p.y * 19349663)) & 0x7fffffff
 
 
-func _panel(rect: Rect2) -> void:
+func _panel(g, rect: Rect2) -> void:
 	# opaque, so nothing shows through the panel
-	draw_rect(rect, HUD_BG)
-	draw_rect(rect, HUD_EDGE, false, 3.0)
-	draw_rect(rect.grow(-4), Color(0.45, 0.5, 0.8, 1.0), false, 1.0)
+	g.draw_rect(rect, HUD_BG)
+	g.draw_rect(rect, HUD_EDGE, false, 3.0)
+	g.draw_rect(rect.grow(-4), Color(0.45, 0.5, 0.8, 1.0), false, 1.0)
 	# notched corners give the panel a pixel-frame look
 	for c in [rect.position, Vector2(rect.end.x - 6, rect.position.y), Vector2(rect.position.x, rect.end.y - 6), rect.end - Vector2(6, 6)]:
-		draw_rect(Rect2(c, Vector2(6, 6)), Color(0, 0, 0, 0))
+		g.draw_rect(Rect2(c, Vector2(6, 6)), Color(0, 0, 0, 0))
 
 
 # Wall decoration, drawn in soft colours so it never reads as a puzzle object. Each room gets at most four torches,
@@ -1795,8 +1865,9 @@ func _torch_cells(room: String, tiles: Dictionary) -> Dictionary:
 	if _torch_cache.has(room):
 		return _torch_cache[room]
 	var picks: Array = []
-	for y in ROWS:
-		for x in COLS:
+	var size := _room_size(room)
+	for y in size.y:
+		for x in size.x:
 			var p := Vector2i(x, y)
 			if picks.size() >= 4:
 				break
@@ -1915,6 +1986,12 @@ func _decor_name(p: Vector2i, room_id: String) -> String:
 
 func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint: Color) -> void:
 	var floor_name := "floor%d" % (_hash(p) % 6)
+	if t == "j":
+		# a bridged gap: two crates jammed into the gap, one over each half of the cell
+		_spr(floor_name, rect, tint)
+		_spr("crate", rect, tint)
+		draw_rect(Rect2(rect.position + Vector2(rect.size.x * 0.5 - 1, 4), Vector2(2, rect.size.y - 8)), Color(0.12, 0.09, 0.07))
+		return
 	if OVERLAY_TILES.has(t):
 		_spr(floor_name, rect, tint)  # overlay images are see-through: the floor goes under them
 	match t:
@@ -2022,15 +2099,16 @@ func _draw_motes(tint: Color) -> void:
 	for i in 12:
 		var hx := _hash(Vector2i(i, 7))
 		var speed := 6.0 + float(i % 3) * 3.0
-		var x := ORIGIN.x + float(hx % (COLS * TILE)) + sin(t + i) * 4.0
-		var y := ORIGIN.y + fposmod(float((hx >> 5) % (ROWS * TILE)) - t * speed, float(ROWS * TILE))
+		var x := ORIGIN.x + float(hx % (_cols() * TILE)) + sin(t + i) * 4.0
+		var y := ORIGIN.y + fposmod(float((hx >> 5) % (_rows() * TILE)) - t * speed, float(_rows() * TILE))
 		draw_rect(Rect2(x, y, 2, 2), col)
 
 
 func _draw_icon(item: String, r: Rect2) -> void:
 	# icons stay square and centred, so a two-cell item does not stretch its icon
-	var s := minf(r.size.x, r.size.y)
-	_spr_item(item, Rect2(r.get_center() - Vector2(s, s) * 0.5, Vector2(s, s)))
+	var f: float = layout().room_factor()
+	var art := maxf(1.0, roundf(minf(r.size.x, r.size.y) * f / TILE_PX)) * TILE_PX / f
+	_spr_item(item, Rect2(r.get_center() - Vector2(art, art) * 0.5, Vector2(art, art)))
 
 
 # Horizontal centre of each player frame's drawn pixels (in its 16-pixel cell). Most frames centre at 8; the
@@ -2063,17 +2141,20 @@ func _draw_metal_crate(rect: Rect2) -> void:
 
 func _draw() -> void:
 	var font := _font()
-	draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.07, 0.06, 0.10))
+	var l := layout()
+	draw_rect(Rect2(Vector2.ZERO, l.size), Color(0.07, 0.06, 0.10))
 	if rooms.is_empty():
 		draw_string(font, Vector2(48, 60), "Missing prototype/rooms.json", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, WARN_C)
 		return
 	var r: Dictionary = rooms[cur]
 	var tiles: Dictionary = r["tiles"]
+	# the room is drawn in 48-unit tiles, scaled so each 16px art pixel is a whole number of screen pixels
+	var f: float = l.room_factor()
+	draw_set_transform(_room_origin(), 0.0, Vector2(f, f))
 	# room frame
-	draw_rect(Rect2(ORIGIN - Vector2(8, 8), Vector2(COLS * TILE + 16, ROWS * TILE + 16)), OUTLINE)
+	draw_rect(Rect2(ORIGIN - Vector2(8, 8), Vector2(_cols() * TILE + 16, _rows() * TILE + 16)), OUTLINE)
 
 	var tint := _room_tint(cur)
-	_draw_sequence_clue(_font())
 	for p in tiles:
 		var rect := Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE))
 		_draw_map_tile(p, tiles[p], rect, tiles, tint)
@@ -2081,7 +2162,7 @@ func _draw() -> void:
 
 	# vignette: darker edges give the room a lit centre
 	for i in 6:
-		draw_rect(Rect2(ORIGIN + Vector2(i, i), Vector2(COLS * TILE - 2 * i, ROWS * TILE - 2 * i)), Color(0, 0, 0, 0.05), false, 1.0)
+		draw_rect(Rect2(ORIGIN + Vector2(i, i), Vector2(_cols() * TILE - 2 * i, _rows() * TILE - 2 * i)), Color(0, 0, 0, 0.05), false, 1.0)
 
 	# dropped items lie on the floor until you walk over them
 	for p in floor_items.get(cur, {}):
@@ -2115,8 +2196,11 @@ func _draw() -> void:
 		else:
 			col = 1 if _ease() < 0.5 else 2
 	# drawn on whole pixels and on the floor line: no hop, no bob
-	var pf := (Vector2(player_from).lerp(Vector2(pos), _ease()) * TILE).round()
+	var art_px := TILE / float(TILE_PX)
+	var pf := (Vector2(player_from).lerp(Vector2(pos), _ease()) * TILE / art_px).round() * art_px
 	_draw_player(ORIGIN + pf + Vector2(TILE, TILE) * 0.5, col)
+	draw_set_transform(Vector2.ZERO)
+	_draw_sequence_clue(font)
 
 	# play screen: backpack column and bottom bar; the banner fades over the top wall
 	if not bp_open:
@@ -2127,7 +2211,7 @@ func _draw() -> void:
 	if not (bp_open or bag_open or panel_open or menu_open or won) and hover_cell != Vector2i(-1, -1):
 		var hinfo := _cell_info(hover_cell)
 		if not hinfo.is_empty():
-			_draw_tooltip(hinfo, get_viewport().get_mouse_position() + Vector2(18, 18))
+			_draw_tooltip(hinfo, get_viewport().get_mouse_position() + Vector2(18, 18) * l.m)
 	if menu_open:
 		_draw_workbench(font)
 	if pause_open:
@@ -2139,21 +2223,22 @@ func _draw() -> void:
 	if bag_open:
 		_draw_bag(font)
 	if won:
-		_panel(Rect2(ORIGIN + Vector2(170, 220), Vector2(430, 110)))
-		draw_string(font, ORIGIN + Vector2(200, 290), "ZONE 1 COMPLETE", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, EXIT_C)
+		var u := Surface.new(self, l.over_room_origin(), l.m)
+		_panel(u, Rect2(170, 220, 672, 110))
+		u.draw_string(font, Vector2(186, 296), "ZONE 1 COMPLETE", HORIZONTAL_ALIGNMENT_CENTER, 640, 40, EXIT_C)
 	if save_prompt:
 		SaveGame.draw_prompt(self, font)
 
 
-func _draw_bp_grid(origin: Vector2, cell: float) -> void:
+func _draw_bp_grid(g, origin: Vector2, cell: float) -> void:
 	for y in BP_H:
 		for x in BP_W:
 			var rr := Rect2(origin + Vector2(x, y) * cell, Vector2(cell, cell))
-			draw_rect(rr, Color(0.16, 0.14, 0.26))
-			draw_rect(rr, Color(0.36, 0.34, 0.56), false, 1.0)
+			g.draw_rect(rr, Color(0.16, 0.14, 0.26))
+			g.draw_rect(rr, Color(0.36, 0.34, 0.56), false, 1.0)
 
 
-func _draw_bp_items(origin: Vector2, cell: float, font: Font, full: bool) -> void:
+func _draw_bp_items(g, origin: Vector2, cell: float, font: Font, full: bool) -> void:
 	for item in bp_layout.keys():
 		var cells: Array = _bp_cells(item)
 		var lo := Vector2i(999, 999)
@@ -2168,32 +2253,32 @@ func _draw_bp_items(origin: Vector2, cell: float, font: Font, full: bool) -> voi
 		for c in cells:
 			# every cell is filled, and overlaps its neighbours by a pixel so the shape reads as one object
 			var cellrect := Rect2(origin + Vector2(c) * cell, Vector2(cell, cell))
-			draw_rect(cellrect.grow(1.0), kind_c.darkened(0.35))
-			draw_rect(cellrect.grow(-2.0), kind_c)
+			g.draw_rect(cellrect.grow(1.0), kind_c.darkened(0.35))
+			g.draw_rect(cellrect.grow(-2.0), kind_c)
 			var edge: Color = kind_c.darkened(0.6)
 			if not mine.has(c + Vector2i(0, -1)):
-				draw_line(cellrect.position, cellrect.position + Vector2(cell, 0), edge, 2.0)
+				g.draw_line(cellrect.position, cellrect.position + Vector2(cell, 0), edge, 2.0)
 			if not mine.has(c + Vector2i(0, 1)):
-				draw_line(cellrect.position + Vector2(0, cell), cellrect.position + Vector2(cell, cell), edge, 2.0)
+				g.draw_line(cellrect.position + Vector2(0, cell), cellrect.position + Vector2(cell, cell), edge, 2.0)
 			if not mine.has(c + Vector2i(-1, 0)):
-				draw_line(cellrect.position, cellrect.position + Vector2(0, cell), edge, 2.0)
+				g.draw_line(cellrect.position, cellrect.position + Vector2(0, cell), edge, 2.0)
 			if not mine.has(c + Vector2i(1, 0)):
-				draw_line(cellrect.position + Vector2(cell, 0), cellrect.position + Vector2(cell, cell), edge, 2.0)
+				g.draw_line(cellrect.position + Vector2(cell, 0), cellrect.position + Vector2(cell, cell), edge, 2.0)
 		# the item is drawn once, across all the cells of its shape (a three-cell saw is a long saw)
 		var box := Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-2)
-		draw_texture_rect(item_tex.get(item, placeholder_tex), box, false)
+		g.draw_texture_rect(item_tex.get(item, placeholder_tex), box, false)
 		var count := int(inv.get(item, 0))
 		if count > 1:
-			draw_string(font, box.position + Vector2(box.size.x - 22, 12), "x%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT_C)
+			g.draw_string(font, box.position + Vector2(box.size.x - 22, 12), "x%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT_C)
 		if (item == "saw" or item == "pyre") and _saw_powered():
 			# a glow on the saw and the crystal that powers it while they touch
 			for c in cells:
-				draw_rect(Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)).grow(-1), Color(1.0, 0.85, 0.3, 0.9), false, 3.0)
+				g.draw_rect(Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)).grow(-1), Color(1.0, 0.85, 0.3, 0.9), false, 3.0)
 		if item == bp_sel:
-			draw_rect(Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-1), Color.WHITE, false, 2.0)
+			g.draw_rect(Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-1), Color.WHITE, false, 2.0)
 
 
-func _draw_bp_drag(origin: Vector2, cell: float) -> void:
+func _draw_bp_drag(g, origin: Vector2, cell: float) -> void:
 	if drag_item == "":
 		return
 	var l: Dictionary = bp_layout[drag_item]
@@ -2201,7 +2286,7 @@ func _draw_bp_drag(origin: Vector2, cell: float) -> void:
 	var ok := _bp_fits(drag_item, cells)
 	var tint := Color(0.3, 1.0, 0.4, 0.45) if ok else Color(1.0, 0.25, 0.25, 0.45)
 	for c in cells:
-		draw_rect(Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)), tint)
+		g.draw_rect(Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)), tint)
 
 
 func _draw_workbench(font: Font) -> void:
@@ -2225,9 +2310,9 @@ func _fit_text(font: Font, text: String, size: int, max_w: float) -> String:
 # ---------- readability: hover tooltips and the inspect key (text lives in game/descriptions.json) ----------
 
 func _room_cell_at(mouse: Vector2) -> Vector2i:
-	var local := (mouse - ORIGIN) / TILE
+	var local: Vector2 = (mouse - _room_origin()) / float(layout().tile)
 	var c := Vector2i(floori(local.x), floori(local.y))
-	if c.x < 0 or c.y < 0 or c.x >= COLS or c.y >= ROWS:
+	if c.x < 0 or c.y < 0 or c.x >= _cols() or c.y >= _rows():
 		return Vector2i(-1, -1)
 	return c
 
@@ -2271,11 +2356,12 @@ func _draw_tooltip(info: Dictionary, at: Vector2) -> void:
 	var lines := PlayHud.wrap_lines(font, line_s, w, 16).size()
 	var nudge_lines := PlayHud.wrap_lines(font, nudge_s, w, 16).size() if nudge_s != "" else 0
 	var h := 40.0 + lines * 16 * PlayHud.LEADING + nudge_lines * 16 * PlayHud.LEADING + (12.0 if nudge_lines > 0 else 0.0) + 14.0
-	var box := Rect2(at, Vector2(w + 24.0, h))
-	box.position.x = clampf(box.position.x, 4.0, 1280.0 - box.size.x - 4.0)
-	box.position.y = clampf(box.position.y, 4.0, 720.0 - box.size.y - 4.0)
-	PlayHud.frame(self, box, ui_stone)
-	PlayHud.paragraph(self, font, box.position + Vector2(14, 30), name_s, w, 16, Color(0.93, 0.77, 0.38), 1)
-	PlayHud.paragraph(self, font, box.position + Vector2(14, 56), line_s, w, 16, Color(0.94, 0.92, 0.88), 4)
+	var l := layout()
+	var box := Rect2(Vector2.ZERO, Vector2(w + 24.0, h))
+	var spare: Vector2 = l.size - box.size * l.m - Vector2(4, 4)
+	var u := Surface.new(self, at.clamp(Vector2(4, 4), spare.max(Vector2(4, 4))).floor(), l.m)
+	PlayHud.frame(u, box, ui_stone)
+	PlayHud.paragraph(u, font, box.position + Vector2(14, 30), name_s, w, 16, Color(0.93, 0.77, 0.38), 1)
+	PlayHud.paragraph(u, font, box.position + Vector2(14, 56), line_s, w, 16, Color(0.94, 0.92, 0.88), 4)
 	if nudge_s != "":
-		PlayHud.paragraph(self, font, box.position + Vector2(14, 56 + lines * 16 * PlayHud.LEADING + 12.0), nudge_s, w, 16, Color(0.78, 0.75, 0.86), 3)
+		PlayHud.paragraph(u, font, box.position + Vector2(14, 56 + lines * 16 * PlayHud.LEADING + 12.0), nudge_s, w, 16, Color(0.78, 0.75, 0.86), 3)

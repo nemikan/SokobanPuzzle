@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zone branching map</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 24px auto; max-width: 1100px; padding: 0 16px; background: #f7f5f0; color: #222; line-height: 1.4; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  h2 { font-size: 17px; margin-top: 30px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+  .intro { color: #555; font-size: 14px; }
+  details, .leaf { margin-left: 18px; border-left: 1px dotted #aaa; padding-left: 8px; }
+  summary { cursor: pointer; padding: 3px 0; }
+  .leaf { padding: 3px 0 3px 8px; }
+  .detail { color: #555; font-size: 13px; margin: 0 0 2px 22px; }
+  .tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 8px; margin-left: 6px; color: #fff; vertical-align: 1px; }
+  .and { background: #4a5fa8; }
+  .or { background: #8a6d2b; }
+  .side { background: #2f8a5b; }
+  .root { font-weight: 600; font-size: 15px; }
+  .ref { color: #888; font-style: italic; }
+  table { border-collapse: collapse; font-size: 13px; width: 100%; }
+  th, td { border-bottom: 1px solid #ddd; padding: 5px 6px; vertical-align: top; text-align: left; }
+  th { background: #ece9e0; position: sticky; top: 0; }
+  .yes { color: #2f6f3e; font-weight: 600; }
+  .no { color: #aaa; }
+  .controls { margin: 8px 0; font-size: 13px; }
+  .controls label { margin-right: 14px; }
+  .warn { color: #9a3412; }
+  .ok { color: #2f6f3e; }
+  ul.checks li { margin-bottom: 6px; font-size: 14px; }
+  .small { font-size: 12px; color: #666; }
+</style>
+</head>
+<body>
+<h1>Zone branching map</h1>
+<p class="intro">Drawn from the game data by <code>prototype/tools/build_branch_map.py</code>. Do not edit this page by hand: change the game data or the script, then run the script again. Click a row to open it. The tags say <span class="tag and">AND</span> (all of its children are needed) or <span class="tag or">OR</span> (any one of them does).</p>
+
+<h2>1. What the ending needs</h2>
+<div id="ending"></div>
+
+<h2>2. The map from the start room</h2>
+<p class="small">Rooms are drawn in the order you reach them from r0. A line that goes back to a room already shown is a loop.</p>
+<div id="map"></div>
+
+<h2>3. Build sets: which tool choices reach the ending</h2>
+<p class="small">Every combination of the seven tools, with and without the fire augment on the Hand Saw. "Main route" uses only the parts in the main rooms. "With side areas" also counts the Metal Cache head and the Pit Pull rope, which need the Repulsor Badge or the Magnet Glove. "Closes off" lists the tools that can no longer be made once this set is made.</p>
+<div class="controls">
+  <label><input type="checkbox" id="onlyMain" checked> Only sets that work on the main route</label>
+  <label><input type="checkbox" id="onlyAug"> Show fire-augmented variants</label>
+  <span id="count" class="small"></span>
+</div>
+<table>
+  <thead><tr><th>Tools crafted</th><th>Main route</th><th>With side areas</th><th>Ways into r7</th><th>Closes off</th></tr></thead>
+  <tbody id="sets"></tbody>
+</table>
+
+<h2>4. Checks against the code</h2>
+<ul class="checks" id="checks"></ul>
+
+<script id="branch-data" type="application/json">/*DATA*/</script>
+<script>
+const D = JSON.parse(document.getElementById('branch-data').textContent);
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// one renderer for the ending tree and the map tree
+// node: {label, kind ('AND' | 'OR' | undefined), detail, side, children}
+function renderNode(n, depth) {
+  const hasKids = n.children && n.children.length > 0;
+  const wrap = document.createElement(hasKids ? 'details' : 'div');
+  if (hasKids) {
+    wrap.className = 'node';
+    if (depth < 3) wrap.open = true;
+    const s = document.createElement('summary');
+    s.innerHTML = renderLabel(n, depth);
+    wrap.appendChild(s);
+  } else {
+    wrap.className = 'leaf';
+    wrap.innerHTML = renderLabel(n, depth);
+  }
+  if (n.detail) {
+    const d = document.createElement('div');
+    d.className = 'detail';
+    d.textContent = n.detail;
+    wrap.appendChild(d);
+  }
+  (n.children || []).forEach(c => wrap.appendChild(renderNode(c, depth + 1)));
+  return wrap;
+}
+
+function renderLabel(n, depth) {
+  let h = `<span class="${depth === 0 ? 'root' : ''}">${esc(n.label)}</span>`;
+  if (n.kind) h += `<span class="tag ${n.kind.toLowerCase()}">${n.kind}</span>`;
+  if (n.side) h += `<span class="tag side">side area</span>`;
+  return h;
+}
+
+document.getElementById('ending').appendChild(renderNode(D.ending, 0));
+document.getElementById('map').appendChild(renderNode(D.map, 0));
+
+// build sets table
+function renderSets() {
+  const onlyMain = document.getElementById('onlyMain').checked;
+  const onlyAug = document.getElementById('onlyAug').checked;
+  const body = document.getElementById('sets');
+  body.innerHTML = '';
+  let shown = 0;
+  for (const s of D.build_sets) {
+    if (onlyMain && !s.main_route) continue;
+    if (!onlyAug && s.augment) continue;
+    shown++;
+    const tools = s.tools.length ? s.tools.join(', ') : '(none)';
+    const aug = s.augment ? ' <span class="tag side">augmented saw</span>' : '';
+    const ways = s.ways_into_gatehouse.map(w =>
+      `${esc(w.room)} ${esc(w.dir)} (${esc(w.blocker)}): ${esc(w.by.join(' or '))}`).join('<br>');
+    const closes = s.closes_off.length
+      ? s.closes_off.map(c => `${esc(c.tool)} (no ${esc(c.short)} left)`).join('<br>')
+      : '<span class="no">nothing</span>';
+    body.insertAdjacentHTML('beforeend', `<tr>
+      <td>${esc(tools)}${aug}</td>
+      <td class="${s.main_route ? 'yes' : 'no'}">${s.main_route ? 'yes' : 'no'}</td>
+      <td class="${s.with_side_areas ? 'yes' : 'no'}">${s.with_side_areas ? 'yes' : 'no'}</td>
+      <td>${ways}</td>
+      <td>${closes}</td></tr>`);
+  }
+  document.getElementById('count').textContent = `${shown} of ${D.build_sets.length} sets shown`;
+}
+document.getElementById('onlyMain').addEventListener('change', renderSets);
+document.getElementById('onlyAug').addEventListener('change', renderSets);
+renderSets();
+
+// checks
+const checks = document.getElementById('checks');
+for (const c of D.checks) {
+  const li = document.createElement('li');
+  li.className = c.level;
+  li.textContent = c.text;
+  checks.appendChild(li);
+}
+</script>
+</body>
+</html>

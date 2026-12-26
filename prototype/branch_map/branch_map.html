@@ -1,0 +1,3210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Zone branching map</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 24px auto; max-width: 1100px; padding: 0 16px; background: #f7f5f0; color: #222; line-height: 1.4; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  h2 { font-size: 17px; margin-top: 30px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+  .intro { color: #555; font-size: 14px; }
+  details, .leaf { margin-left: 18px; border-left: 1px dotted #aaa; padding-left: 8px; }
+  summary { cursor: pointer; padding: 3px 0; }
+  .leaf { padding: 3px 0 3px 8px; }
+  .detail { color: #555; font-size: 13px; margin: 0 0 2px 22px; }
+  .tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 8px; margin-left: 6px; color: #fff; vertical-align: 1px; }
+  .and { background: #4a5fa8; }
+  .or { background: #8a6d2b; }
+  .side { background: #2f8a5b; }
+  .root { font-weight: 600; font-size: 15px; }
+  .ref { color: #888; font-style: italic; }
+  table { border-collapse: collapse; font-size: 13px; width: 100%; }
+  th, td { border-bottom: 1px solid #ddd; padding: 5px 6px; vertical-align: top; text-align: left; }
+  th { background: #ece9e0; position: sticky; top: 0; }
+  .yes { color: #2f6f3e; font-weight: 600; }
+  .no { color: #aaa; }
+  .controls { margin: 8px 0; font-size: 13px; }
+  .controls label { margin-right: 14px; }
+  .warn { color: #9a3412; }
+  .ok { color: #2f6f3e; }
+  ul.checks li { margin-bottom: 6px; font-size: 14px; }
+  .small { font-size: 12px; color: #666; }
+</style>
+</head>
+<body>
+<h1>Zone branching map</h1>
+<p class="intro">Drawn from the game data by <code>prototype/tools/build_branch_map.py</code>. Do not edit this page by hand: change the game data or the script, then run the script again. Click a row to open it. The tags say <span class="tag and">AND</span> (all of its children are needed) or <span class="tag or">OR</span> (any one of them does).</p>
+
+<h2>1. What the ending needs</h2>
+<div id="ending"></div>
+
+<h2>2. The map from the start room</h2>
+<p class="small">Rooms are drawn in the order you reach them from r0. A line that goes back to a room already shown is a loop.</p>
+<div id="map"></div>
+
+<h2>3. Build sets: which tool choices reach the ending</h2>
+<p class="small">Every combination of the seven tools, with and without the fire augment on the Hand Saw. "Main route" uses only the parts in the main rooms. "With side areas" also counts the Metal Cache head and the Pit Pull rope, which need the Repulsor Badge or the Magnet Glove. "Closes off" lists the tools that can no longer be made once this set is made.</p>
+<div class="controls">
+  <label><input type="checkbox" id="onlyMain" checked> Only sets that work on the main route</label>
+  <label><input type="checkbox" id="onlyAug"> Show fire-augmented variants</label>
+  <span id="count" class="small"></span>
+</div>
+<table>
+  <thead><tr><th>Tools crafted</th><th>Main route</th><th>With side areas</th><th>Ways into r7</th><th>Closes off</th></tr></thead>
+  <tbody id="sets"></tbody>
+</table>
+
+<h2>4. Checks against the code</h2>
+<ul class="checks" id="checks"></ul>
+
+<script id="branch-data" type="application/json">{
+  "generated_by": "prototype/tools/build_branch_map.py",
+  "note": "Generated from the game data. Edit the sources, then run the script again.",
+  "parts": {
+    "shaft": {
+      "name": "Wooden Shaft",
+      "main_supply": 2,
+      "sources": [
+        "r0",
+        "r3"
+      ]
+    },
+    "head": {
+      "name": "Hardened Steel Head",
+      "main_supply": 1,
+      "sources": [
+        "r2",
+        "r9"
+      ]
+    },
+    "rope": {
+      "name": "Coiled Rope",
+      "main_supply": 1,
+      "sources": [
+        "r4",
+        "r10"
+      ]
+    },
+    "pyre": {
+      "name": "Pyre Crystal",
+      "main_supply": 4,
+      "sources": [
+        "r1",
+        "r5",
+        "r6",
+        "r7",
+        "r8"
+      ]
+    },
+    "lodestone": {
+      "name": "Lodestone",
+      "main_supply": 1,
+      "sources": []
+    }
+  },
+  "tools": {
+    "hammer": {
+      "name": "Heavy Hammer",
+      "recipe": [
+        "Wooden Shaft",
+        "Hardened Steel Head"
+      ],
+      "clears": [
+        "boulder"
+      ],
+      "closes_off": [
+        "Precision Cutter"
+      ]
+    },
+    "saw": {
+      "name": "Hand Saw",
+      "recipe": [
+        "Wooden Shaft",
+        "Coiled Rope"
+      ],
+      "clears": [
+        "fallen log"
+      ],
+      "closes_off": [
+        "Precision Cutter",
+        "Tether Hook",
+        "Rope Ladder"
+      ]
+    },
+    "cutter": {
+      "name": "Precision Cutter",
+      "recipe": [
+        "Hardened Steel Head",
+        "Coiled Rope"
+      ],
+      "clears": [
+        "vines"
+      ],
+      "closes_off": [
+        "Heavy Hammer",
+        "Hand Saw",
+        "Tether Hook",
+        "Rope Ladder"
+      ]
+    },
+    "tether": {
+      "name": "Tether Hook",
+      "recipe": [
+        "Coiled Rope"
+      ],
+      "clears": [
+        "fallen log",
+        "vines"
+      ],
+      "closes_off": [
+        "Hand Saw",
+        "Precision Cutter",
+        "Rope Ladder"
+      ]
+    },
+    "ladder": {
+      "name": "Rope Ladder",
+      "recipe": [
+        "Coiled Rope"
+      ],
+      "clears": [
+        "fallen log",
+        "boulder"
+      ],
+      "closes_off": [
+        "Hand Saw",
+        "Precision Cutter",
+        "Tether Hook"
+      ]
+    },
+    "magnet": {
+      "name": "Magnet Glove",
+      "recipe": [
+        "Lodestone"
+      ],
+      "clears": [],
+      "closes_off": [
+        "Repulsor Badge"
+      ]
+    },
+    "repulsor": {
+      "name": "Repulsor Badge",
+      "recipe": [
+        "Lodestone"
+      ],
+      "clears": [],
+      "closes_off": [
+        "Magnet Glove"
+      ]
+    }
+  },
+  "rooms": {
+    "r0": {
+      "id": "r0",
+      "name": "Crate Hall",
+      "side": false,
+      "hint": "A pit, a laser and a switch. Push a crate into the pit to fill it. A crate on the switch turns the laser off. Push every crate onto a plate to open the gate to the east.",
+      "chest": {
+        "type": "lights",
+        "item": "shaft",
+        "start": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "solution": [
+          1,
+          2,
+          3,
+          6,
+          8
+        ]
+      },
+      "metal_crates": 0,
+      "solved_in_data": true,
+      "needs": []
+    },
+    "r1": {
+      "id": "r1",
+      "name": "Storeroom",
+      "side": false,
+      "hint": "Crates and plates. Solve the room to pass the gate south.",
+      "chest": {
+        "type": "count_match",
+        "item": "pyre",
+        "start": [
+          6,
+          2,
+          1,
+          4
+        ],
+        "solution": [
+          0,
+          2
+        ]
+      },
+      "metal_crates": 0,
+      "solved_in_data": true,
+      "needs": []
+    },
+    "r2": {
+      "id": "r2",
+      "name": "Switch Room",
+      "side": false,
+      "hint": "Three crates, three plates again. Solve the room to pass the gate south.",
+      "chest": {
+        "type": "rotate",
+        "item": "head",
+        "start": [
+          3,
+          1,
+          1,
+          2,
+          0,
+          1,
+          2,
+          3,
+          3
+        ],
+        "solution": [
+          0,
+          1,
+          1,
+          1,
+          2,
+          2,
+          2,
+          3,
+          3,
+          5,
+          5,
+          5,
+          6,
+          6,
+          7,
+          8
+        ]
+      },
+      "metal_crates": 0,
+      "solved_in_data": true,
+      "needs": []
+    },
+    "r3": {
+      "id": "r3",
+      "name": "Workshop",
+      "side": false,
+      "hint": "A maze with the workbench in it. Solve the crate here for a Wooden Shaft. Stand next to the bench, face it, and press E to craft.",
+      "chest": {
+        "type": "lights",
+        "item": "shaft",
+        "start": [
+          1,
+          1,
+          1,
+          0,
+          0,
+          1,
+          1,
+          0,
+          1
+        ],
+        "solution": [
+          2,
+          3,
+          6,
+          7
+        ]
+      },
+      "metal_crates": 0,
+      "solved_in_data": true,
+      "needs": []
+    },
+    "r4": {
+      "id": "r4",
+      "name": "North Pass",
+      "side": false,
+      "hint": "A maze. Solve the crate for a Pyre Crystal. A boulder blocks the north exit: face it and press 1 for the Heavy Hammer. The light panel in this room wants the colours in this order: gold, blue, red, green.",
+      "chest": {
+        "type": "sequence",
+        "item": "rope",
+        "start": [
+          3,
+          1,
+          0,
+          2
+        ],
+        "solution": [
+          3,
+          1,
+          0,
+          2
+        ]
+      },
+      "metal_crates": 0,
+      "solved_in_data": true,
+      "needs": []
+    },
+    "r5": {
+      "id": "r5",
+      "name": "East Thicket",
+      "side": false,
+      "hint": "A maze. Solve the crate for a Pyre Crystal. Vines cover the east exit: face them and press 3, or 2 if the Hand Saw is fire-augmented.",
+      "chest": {
+        "type": "toggle_chain",
+        "item": "pyre",
+        "start": [
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0
+        ],
+        "solution": [
+          0,
+          6
+        ]
+      },
+      "metal_crates": 1,
+      "solved_in_data": true,
+      "needs": []
+    },
+    "r6": {
+      "id": "r6",
+      "name": "South Creek",
+      "side": false,
+      "hint": "A maze. Solve the crate for a Pyre Crystal. A fallen log blocks the south exit: face it and press 2 for the Hand Saw.",
+      "chest": {
+        "type": "lights",
+        "item": "pyre",
+        "start": [
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "solution": [
+          0,
+          2,
+          3,
+          4,
+          6
+        ]
+      },
+      "metal_crates": 0,
+      "solved_in_data": true,
+      "needs": []
+    },
+    "r7": {
+      "id": "r7",
+      "name": "Gatehouse",
+      "side": false,
+      "hint": "All three routes meet here. Solve the crate to unlock the bag board (B). Fit your crafted tool into its slot to open the door east. The light panel in this room wants the colours in this order: blue, gold, red, green.",
+      "chest": {
+        "type": "sequence",
+        "item": "pyre",
+        "start": [
+          1,
+          3,
+          0,
+          2
+        ],
+        "solution": [
+          1,
+          3,
+          0,
+          2
+        ]
+      },
+      "metal_crates": 0,
+      "solved_in_data": true,
+      "needs": []
+    },
+    "r8": {
+      "id": "r8",
+      "name": "Log Gap",
+      "side": true,
+      "hint": "A two-cell log lies across a gap of pits. Push it onto the pits so it falls in and the gap becomes floor. Then cross and push the crate onto the plate.",
+      "chest": {
+        "type": "toggle_chain",
+        "item": "pyre",
+        "start": [
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0,
+          1,
+          0
+        ],
+        "solution": [
+          0,
+          3
+        ]
+      },
+      "metal_crates": 0,
+      "solved_in_data": true,
+      "needs": []
+    },
+    "r9": {
+      "id": "r9",
+      "name": "Metal Cache",
+      "side": true,
+      "hint": "A metal crate too heavy to push by hand. Stand south of it and use the Repulsor Badge to push it onto the side plate, opening the gate to the cache.",
+      "chest": {
+        "type": "sequence",
+        "item": "head",
+        "start": [
+          2,
+          0,
+          3,
+          1
+        ],
+        "solution": [
+          2,
+          0,
+          3,
+          1
+        ]
+      },
+      "metal_crates": 1,
+      "solved_in_data": true,
+      "needs": [
+        "repulsor"
+      ]
+    },
+    "r10": {
+      "id": "r10",
+      "name": "Pit Pull",
+      "side": true,
+      "hint": "A metal crate sits past a pit, out of reach. Open the gate with the crate on the south plate, then stand beside the pit and use the Magnet Glove: the crate drops into the pit and fills it.",
+      "chest": {
+        "type": "count_match",
+        "item": "rope",
+        "start": [
+          7,
+          3,
+          4,
+          6
+        ],
+        "solution": [
+          0,
+          1
+        ]
+      },
+      "metal_crates": 1,
+      "solved_in_data": true,
+      "needs": [
+        "magnet"
+      ]
+    }
+  },
+  "links": [
+    {
+      "a": "r0",
+      "da": "E",
+      "b": "r1",
+      "db": "W",
+      "blocker": "g"
+    },
+    {
+      "a": "r1",
+      "da": "S",
+      "b": "r2",
+      "db": "N",
+      "blocker": "g"
+    },
+    {
+      "a": "r2",
+      "da": "E",
+      "b": "r3",
+      "db": "W",
+      "blocker": "g"
+    },
+    {
+      "a": "r3",
+      "da": "N",
+      "b": "r4",
+      "db": "S",
+      "blocker": "."
+    },
+    {
+      "a": "r3",
+      "da": "E",
+      "b": "r5",
+      "db": "W",
+      "blocker": "."
+    },
+    {
+      "a": "r3",
+      "da": "S",
+      "b": "r6",
+      "db": "N",
+      "blocker": "."
+    },
+    {
+      "a": "r4",
+      "da": "N",
+      "b": "r7",
+      "db": "S",
+      "blocker": "o"
+    },
+    {
+      "a": "r4",
+      "da": "E",
+      "b": "r5",
+      "db": "N",
+      "blocker": "."
+    },
+    {
+      "a": "r5",
+      "da": "E",
+      "b": "r7",
+      "db": "W",
+      "blocker": "v"
+    },
+    {
+      "a": "r6",
+      "da": "S",
+      "b": "r7",
+      "db": "N",
+      "blocker": "l"
+    },
+    {
+      "a": "r2",
+      "da": "S",
+      "b": "r6",
+      "db": "W",
+      "blocker": "."
+    },
+    {
+      "a": "r7",
+      "da": "E",
+      "b": "",
+      "db": "",
+      "blocker": "k"
+    },
+    {
+      "a": "r5",
+      "da": "S",
+      "b": "r8",
+      "db": "N",
+      "blocker": "."
+    },
+    {
+      "a": "r4",
+      "da": "W",
+      "b": "r9",
+      "db": "E",
+      "blocker": "."
+    },
+    {
+      "a": "r0",
+      "da": "W",
+      "b": "r10",
+      "db": "E",
+      "blocker": "."
+    }
+  ],
+  "ending": {
+    "label": "Ending: the east bag door of r7",
+    "kind": "AND",
+    "children": [
+      {
+        "label": "Reach the Gatehouse (r7)",
+        "kind": "OR",
+        "children": [
+          {
+            "label": "r4 (north side): boulder",
+            "kind": "OR",
+            "children": [
+              {
+                "label": "Heavy Hammer",
+                "kind": "AND",
+                "detail": "Wooden Shaft + Hardened Steel Head. Closes off with main-route parts: Precision Cutter",
+                "children": [
+                  {
+                    "label": "Wooden Shaft",
+                    "kind": "OR",
+                    "children": [
+                      {
+                        "label": "Crate Hall (r0) chest, lights",
+                        "side": false,
+                        "detail": null
+                      },
+                      {
+                        "label": "Workshop (r3) chest, lights",
+                        "side": false,
+                        "detail": null
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Hardened Steel Head",
+                    "kind": "OR",
+                    "children": [
+                      {
+                        "label": "Switch Room (r2) chest, rotate",
+                        "side": false,
+                        "detail": null
+                      },
+                      {
+                        "label": "Metal Cache (r9) chest, sequence",
+                        "side": true,
+                        "detail": "opened by the Repulsor Badge"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "label": "Rope Ladder",
+                "kind": "AND",
+                "detail": "Coiled Rope. Closes off with main-route parts: Hand Saw, Precision Cutter, Tether Hook",
+                "children": [
+                  {
+                    "label": "Coiled Rope",
+                    "kind": "OR",
+                    "children": [
+                      {
+                        "label": "North Pass (r4) chest, sequence",
+                        "side": false,
+                        "detail": null
+                      },
+                      {
+                        "label": "Pit Pull (r10) chest, count match",
+                        "side": true,
+                        "detail": "opened by the Magnet Glove"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "label": "r5 (east side): vines",
+            "kind": "OR",
+            "children": [
+              {
+                "label": "Precision Cutter",
+                "kind": "AND",
+                "detail": "Hardened Steel Head + Coiled Rope. Closes off with main-route parts: Heavy Hammer, Hand Saw, Tether Hook, Rope Ladder",
+                "children": [
+                  {
+                    "label": "Hardened Steel Head",
+                    "kind": "OR",
+                    "children": [
+                      {
+                        "label": "Switch Room (r2) chest, rotate",
+                        "side": false,
+                        "detail": null
+                      },
+                      {
+                        "label": "Metal Cache (r9) chest, sequence",
+                        "side": true,
+                        "detail": "opened by the Repulsor Badge"
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Coiled Rope",
+                    "kind": "OR",
+                    "children": [
+                      {
+                        "label": "North Pass (r4) chest, sequence",
+                        "side": false,
+                        "detail": null
+                      },
+                      {
+                        "label": "Pit Pull (r10) chest, count match",
+                        "side": true,
+                        "detail": "opened by the Magnet Glove"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "label": "Tether Hook",
+                "kind": "AND",
+                "detail": "Coiled Rope. Closes off with main-route parts: Hand Saw, Precision Cutter, Rope Ladder",
+                "children": [
+                  {
+                    "label": "Coiled Rope",
+                    "kind": "OR",
+                    "children": [
+                      {
+                        "label": "North Pass (r4) chest, sequence",
+                        "side": false,
+                        "detail": null
+                      },
+                      {
+                        "label": "Pit Pull (r10) chest, count match",
+                        "side": true,
+                        "detail": "opened by the Magnet Glove"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "label": "Fire-augmented Hand Saw",
+                "kind": "AND",
+                "detail": "Hand Saw + Pyre Crystal (the augment is permanent, at the workbench, or while they touch in the bag)",
+                "children": [
+                  {
+                    "label": "Hand Saw",
+                    "kind": "AND",
+                    "detail": "Wooden Shaft + Coiled Rope. Closes off with main-route parts: Precision Cutter, Tether Hook, Rope Ladder",
+                    "children": [
+                      {
+                        "label": "Wooden Shaft",
+                        "kind": "OR",
+                        "children": [
+                          {
+                            "label": "Crate Hall (r0) chest, lights",
+                            "side": false,
+                            "detail": null
+                          },
+                          {
+                            "label": "Workshop (r3) chest, lights",
+                            "side": false,
+                            "detail": null
+                          }
+                        ]
+                      },
+                      {
+                        "label": "Coiled Rope",
+                        "kind": "OR",
+                        "children": [
+                          {
+                            "label": "North Pass (r4) chest, sequence",
+                            "side": false,
+                            "detail": null
+                          },
+                          {
+                            "label": "Pit Pull (r10) chest, count match",
+                            "side": true,
+                            "detail": "opened by the Magnet Glove"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Pyre Crystal",
+                    "kind": "OR",
+                    "children": [
+                      {
+                        "label": "Storeroom (r1) chest, count match",
+                        "side": false,
+                        "detail": null
+                      },
+                      {
+                        "label": "East Thicket (r5) chest, toggle chain",
+                        "side": false,
+                        "detail": null
+                      },
+                      {
+                        "label": "South Creek (r6) chest, lights",
+                        "side": false,
+                        "detail": null
+                      },
+                      {
+                        "label": "Gatehouse (r7) chest, sequence",
+                        "side": false,
+                        "detail": null
+                      },
+                      {
+                        "label": "Log Gap (r8) chest, toggle chain",
+                        "side": true,
+                        "detail": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "label": "r6 (south side): fallen log",
+            "kind": "OR",
+            "children": [
+              {
+                "label": "Hand Saw",
+                "kind": "AND",
+                "detail": "Wooden Shaft + Coiled Rope. Closes off with main-route parts: Precision Cutter, Tether Hook, Rope Ladder",
+                "children": [
+                  {
+                    "label": "Wooden Shaft",
+                    "kind": "OR",
+                    "children": [
+                      {
+                        "label": "Crate Hall (r0) chest, lights",
+                        "side": false,
+                        "detail": null
+                      },
+                      {
+                        "label": "Workshop (r3) chest, lights",
+                        "side": false,
+                        "detail": null
+                      }
+                    ]
+                  },
+                  {
+                    "label": "Coiled Rope",
+                    "kind": "OR",
+                    "children": [
+                      {
+                        "label": "North Pass (r4) chest, sequence",
+                        "side": false,
+                        "detail": null
+                      },
+                      {
+                        "label": "Pit Pull (r10) chest, count match",
+                        "side": true,
+                        "detail": "opened by the Magnet Glove"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "label": "Tether Hook",
+                "kind": "AND",
+                "detail": "Coiled Rope. Closes off with main-route parts: Hand Saw, Precision Cutter, Rope Ladder",
+                "children": [
+                  {
+                    "label": "Coiled Rope",
+                    "kind": "OR",
+                    "children": [
+                      {
+                        "label": "North Pass (r4) chest, sequence",
+                        "side": false,
+                        "detail": null
+                      },
+                      {
+                        "label": "Pit Pull (r10) chest, count match",
+                        "side": true,
+                        "detail": "opened by the Magnet Glove"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "label": "Rope Ladder",
+                "kind": "AND",
+                "detail": "Coiled Rope. Closes off with main-route parts: Hand Saw, Precision Cutter, Tether Hook",
+                "children": [
+                  {
+                    "label": "Coiled Rope",
+                    "kind": "OR",
+                    "children": [
+                      {
+                        "label": "North Pass (r4) chest, sequence",
+                        "side": false,
+                        "detail": null
+                      },
+                      {
+                        "label": "Pit Pull (r10) chest, count match",
+                        "side": true,
+                        "detail": "opened by the Magnet Glove"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "Solve the Gatehouse crates (r7). The bag board stays locked until they are solved.",
+        "children": []
+      },
+      {
+        "label": "Hold a bag-board tool and fit it in its slot",
+        "kind": "OR",
+        "children": [
+          {
+            "label": "Heavy Hammer",
+            "kind": "AND",
+            "detail": "Wooden Shaft + Hardened Steel Head. Closes off with main-route parts: Precision Cutter",
+            "children": [
+              {
+                "label": "Wooden Shaft",
+                "kind": "OR",
+                "children": [
+                  {
+                    "label": "Crate Hall (r0) chest, lights",
+                    "side": false,
+                    "detail": null
+                  },
+                  {
+                    "label": "Workshop (r3) chest, lights",
+                    "side": false,
+                    "detail": null
+                  }
+                ]
+              },
+              {
+                "label": "Hardened Steel Head",
+                "kind": "OR",
+                "children": [
+                  {
+                    "label": "Switch Room (r2) chest, rotate",
+                    "side": false,
+                    "detail": null
+                  },
+                  {
+                    "label": "Metal Cache (r9) chest, sequence",
+                    "side": true,
+                    "detail": "opened by the Repulsor Badge"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "label": "Hand Saw",
+            "kind": "AND",
+            "detail": "Wooden Shaft + Coiled Rope. Closes off with main-route parts: Precision Cutter, Tether Hook, Rope Ladder",
+            "children": [
+              {
+                "label": "Wooden Shaft",
+                "kind": "OR",
+                "children": [
+                  {
+                    "label": "Crate Hall (r0) chest, lights",
+                    "side": false,
+                    "detail": null
+                  },
+                  {
+                    "label": "Workshop (r3) chest, lights",
+                    "side": false,
+                    "detail": null
+                  }
+                ]
+              },
+              {
+                "label": "Coiled Rope",
+                "kind": "OR",
+                "children": [
+                  {
+                    "label": "North Pass (r4) chest, sequence",
+                    "side": false,
+                    "detail": null
+                  },
+                  {
+                    "label": "Pit Pull (r10) chest, count match",
+                    "side": true,
+                    "detail": "opened by the Magnet Glove"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "label": "Precision Cutter",
+            "kind": "AND",
+            "detail": "Hardened Steel Head + Coiled Rope. Closes off with main-route parts: Heavy Hammer, Hand Saw, Tether Hook, Rope Ladder",
+            "children": [
+              {
+                "label": "Hardened Steel Head",
+                "kind": "OR",
+                "children": [
+                  {
+                    "label": "Switch Room (r2) chest, rotate",
+                    "side": false,
+                    "detail": null
+                  },
+                  {
+                    "label": "Metal Cache (r9) chest, sequence",
+                    "side": true,
+                    "detail": "opened by the Repulsor Badge"
+                  }
+                ]
+              },
+              {
+                "label": "Coiled Rope",
+                "kind": "OR",
+                "children": [
+                  {
+                    "label": "North Pass (r4) chest, sequence",
+                    "side": false,
+                    "detail": null
+                  },
+                  {
+                    "label": "Pit Pull (r10) chest, count match",
+                    "side": true,
+                    "detail": "opened by the Magnet Glove"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "map": {
+    "label": "r0 Crate Hall",
+    "side": false,
+    "detail": "chest: Wooden Shaft (lights)",
+    "children": [
+      {
+        "label": "east: gate, opens when r0 is solved",
+        "children": [
+          {
+            "label": "r1 Storeroom",
+            "side": false,
+            "detail": "chest: Pyre Crystal (count match)",
+            "children": [
+              {
+                "label": "south: gate, opens when r1 is solved",
+                "children": [
+                  {
+                    "label": "r2 Switch Room",
+                    "side": false,
+                    "detail": "chest: Hardened Steel Head (rotate)",
+                    "children": [
+                      {
+                        "label": "east: gate, opens when r2 is solved",
+                        "children": [
+                          {
+                            "label": "r3 Workshop",
+                            "side": false,
+                            "detail": "chest: Wooden Shaft (lights)",
+                            "children": [
+                              {
+                                "label": "north: open",
+                                "children": [
+                                  {
+                                    "label": "r4 North Pass",
+                                    "side": false,
+                                    "detail": "chest: Coiled Rope (sequence)",
+                                    "children": [
+                                      {
+                                        "label": "north: boulder: Heavy Hammer or Rope Ladder",
+                                        "children": [
+                                          {
+                                            "label": "also linked to r7 Gatehouse (shown above)",
+                                            "children": []
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "label": "east: open",
+                                        "children": [
+                                          {
+                                            "label": "also linked to r5 East Thicket (shown above)",
+                                            "children": []
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "label": "west: open",
+                                        "children": [
+                                          {
+                                            "label": "r9 Metal Cache",
+                                            "side": true,
+                                            "detail": "chest: Hardened Steel Head (sequence). Opened by: Repulsor Badge",
+                                            "children": []
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "label": "east: open",
+                                "children": [
+                                  {
+                                    "label": "r5 East Thicket",
+                                    "side": false,
+                                    "detail": "chest: Pyre Crystal (toggle chain)",
+                                    "children": [
+                                      {
+                                        "label": "east: vines: Precision Cutter or Tether Hook or fire-augmented Hand Saw",
+                                        "children": [
+                                          {
+                                            "label": "also linked to r7 Gatehouse (shown above)",
+                                            "children": []
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "label": "south: open",
+                                        "children": [
+                                          {
+                                            "label": "r8 Log Gap",
+                                            "side": true,
+                                            "detail": "chest: Pyre Crystal (toggle chain)",
+                                            "children": []
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "label": "south: open",
+                                "children": [
+                                  {
+                                    "label": "also linked to r6 South Creek (shown above)",
+                                    "children": []
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "label": "south: open",
+                        "children": [
+                          {
+                            "label": "r6 South Creek",
+                            "side": false,
+                            "detail": "chest: Pyre Crystal (lights)",
+                            "children": [
+                              {
+                                "label": "south: fallen log: Hand Saw or Tether Hook or Rope Ladder",
+                                "children": [
+                                  {
+                                    "label": "r7 Gatehouse",
+                                    "side": false,
+                                    "detail": "chest: Pyre Crystal (sequence)",
+                                    "children": []
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "label": "west: open",
+        "children": [
+          {
+            "label": "r10 Pit Pull",
+            "side": true,
+            "detail": "chest: Coiled Rope (count match). Opened by: Magnet Glove",
+            "children": []
+          }
+        ]
+      }
+    ]
+  },
+  "build_sets": [
+    {
+      "tools": [
+        "Heavy Hammer"
+      ],
+      "tool_ids": [
+        "hammer"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Hand Saw"
+      ],
+      "tool_ids": [
+        "saw"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Hand Saw"
+      ],
+      "tool_ids": [
+        "saw"
+      ],
+      "augment": true,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "fire-augmented Hand Saw"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Precision Cutter"
+      ],
+      "tool_ids": [
+        "cutter"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Precision Cutter"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Heavy Hammer",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Hand Saw",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Hand Saw"
+      ],
+      "tool_ids": [
+        "hammer",
+        "saw"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Hand Saw"
+      ],
+      "tool_ids": [
+        "hammer",
+        "saw"
+      ],
+      "augment": true,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer"
+          ]
+        },
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "fire-augmented Hand Saw"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Tether Hook"
+      ],
+      "tool_ids": [
+        "hammer",
+        "tether"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer"
+          ]
+        },
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Tether Hook"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Tether Hook"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Hand Saw",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Rope Ladder"
+      ],
+      "tool_ids": [
+        "hammer",
+        "ladder"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer",
+            "Rope Ladder"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Rope Ladder"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Hand Saw",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "hammer",
+        "magnet"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Repulsor Badge"
+      ],
+      "tool_ids": [
+        "hammer",
+        "repulsor"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Magnet Glove",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Hand Saw",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "magnet",
+        "saw"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Hand Saw",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "magnet",
+        "saw"
+      ],
+      "augment": true,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "fire-augmented Hand Saw"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Hand Saw",
+        "Repulsor Badge"
+      ],
+      "tool_ids": [
+        "repulsor",
+        "saw"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Magnet Glove",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Hand Saw",
+        "Repulsor Badge"
+      ],
+      "tool_ids": [
+        "repulsor",
+        "saw"
+      ],
+      "augment": true,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "fire-augmented Hand Saw"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Magnet Glove",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Precision Cutter",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "cutter",
+        "magnet"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Precision Cutter"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Heavy Hammer",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Hand Saw",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Precision Cutter",
+        "Repulsor Badge"
+      ],
+      "tool_ids": [
+        "cutter",
+        "repulsor"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Precision Cutter"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Heavy Hammer",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Hand Saw",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Magnet Glove",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Hand Saw",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "hammer",
+        "magnet",
+        "saw"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Hand Saw",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "hammer",
+        "magnet",
+        "saw"
+      ],
+      "augment": true,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer"
+          ]
+        },
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "fire-augmented Hand Saw"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Hand Saw",
+        "Repulsor Badge"
+      ],
+      "tool_ids": [
+        "hammer",
+        "repulsor",
+        "saw"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Magnet Glove",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Hand Saw",
+        "Repulsor Badge"
+      ],
+      "tool_ids": [
+        "hammer",
+        "repulsor",
+        "saw"
+      ],
+      "augment": true,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer"
+          ]
+        },
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "fire-augmented Hand Saw"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Magnet Glove",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Precision Cutter",
+        "Repulsor Badge"
+      ],
+      "tool_ids": [
+        "cutter",
+        "hammer",
+        "repulsor"
+      ],
+      "augment": false,
+      "main_route": false,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer"
+          ]
+        },
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Precision Cutter"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Hand Saw",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Magnet Glove",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Tether Hook",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "hammer",
+        "magnet",
+        "tether"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer"
+          ]
+        },
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Tether Hook"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Tether Hook"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Hand Saw",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Tether Hook",
+        "Repulsor Badge"
+      ],
+      "tool_ids": [
+        "hammer",
+        "repulsor",
+        "tether"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer"
+          ]
+        },
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Tether Hook"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Tether Hook"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Hand Saw",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Magnet Glove",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Rope Ladder",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "hammer",
+        "ladder",
+        "magnet"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer",
+            "Rope Ladder"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Rope Ladder"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Hand Saw",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Rope Ladder",
+        "Repulsor Badge"
+      ],
+      "tool_ids": [
+        "hammer",
+        "ladder",
+        "repulsor"
+      ],
+      "augment": false,
+      "main_route": true,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer",
+            "Rope Ladder"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Rope Ladder"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Hand Saw",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Magnet Glove",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Hand Saw",
+        "Precision Cutter",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "cutter",
+        "magnet",
+        "saw"
+      ],
+      "augment": false,
+      "main_route": false,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Precision Cutter"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Heavy Hammer",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Hand Saw",
+        "Precision Cutter",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "cutter",
+        "magnet",
+        "saw"
+      ],
+      "augment": true,
+      "main_route": false,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Precision Cutter",
+            "fire-augmented Hand Saw"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Heavy Hammer",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Hand Saw",
+        "Tether Hook",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "magnet",
+        "saw",
+        "tether"
+      ],
+      "augment": false,
+      "main_route": false,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Tether Hook"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw",
+            "Tether Hook"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Hand Saw",
+        "Tether Hook",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "magnet",
+        "saw",
+        "tether"
+      ],
+      "augment": true,
+      "main_route": false,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Tether Hook",
+            "fire-augmented Hand Saw"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw",
+            "Tether Hook"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Hand Saw",
+        "Rope Ladder",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "ladder",
+        "magnet",
+        "saw"
+      ],
+      "augment": false,
+      "main_route": false,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Rope Ladder"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw",
+            "Rope Ladder"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Hand Saw",
+        "Rope Ladder",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "ladder",
+        "magnet",
+        "saw"
+      ],
+      "augment": true,
+      "main_route": false,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Rope Ladder"
+          ]
+        },
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "fire-augmented Hand Saw"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw",
+            "Rope Ladder"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Precision Cutter",
+        "Tether Hook",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "cutter",
+        "magnet",
+        "tether"
+      ],
+      "augment": false,
+      "main_route": false,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Precision Cutter",
+            "Tether Hook"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Tether Hook"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Heavy Hammer",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Hand Saw",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Precision Cutter",
+        "Rope Ladder",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "cutter",
+        "ladder",
+        "magnet"
+      ],
+      "augment": false,
+      "main_route": false,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Rope Ladder"
+          ]
+        },
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Precision Cutter"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Rope Ladder"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Heavy Hammer",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Hand Saw",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Hand Saw",
+        "Tether Hook",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "hammer",
+        "magnet",
+        "saw",
+        "tether"
+      ],
+      "augment": false,
+      "main_route": false,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer"
+          ]
+        },
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Tether Hook"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw",
+            "Tether Hook"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Hand Saw",
+        "Tether Hook",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "hammer",
+        "magnet",
+        "saw",
+        "tether"
+      ],
+      "augment": true,
+      "main_route": false,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer"
+          ]
+        },
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Tether Hook",
+            "fire-augmented Hand Saw"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw",
+            "Tether Hook"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Rope Ladder",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Hand Saw",
+        "Rope Ladder",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "hammer",
+        "ladder",
+        "magnet",
+        "saw"
+      ],
+      "augment": false,
+      "main_route": false,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer",
+            "Rope Ladder"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw",
+            "Rope Ladder"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Hand Saw",
+        "Rope Ladder",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "hammer",
+        "ladder",
+        "magnet",
+        "saw"
+      ],
+      "augment": true,
+      "main_route": false,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer",
+            "Rope Ladder"
+          ]
+        },
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "fire-augmented Hand Saw"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Hand Saw",
+            "Rope Ladder"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Tether Hook",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    },
+    {
+      "tools": [
+        "Heavy Hammer",
+        "Tether Hook",
+        "Rope Ladder",
+        "Magnet Glove"
+      ],
+      "tool_ids": [
+        "hammer",
+        "ladder",
+        "magnet",
+        "tether"
+      ],
+      "augment": false,
+      "main_route": false,
+      "with_side_areas": true,
+      "ways_into_gatehouse": [
+        {
+          "room": "r4",
+          "dir": "north",
+          "blocker": "boulder",
+          "by": [
+            "Heavy Hammer",
+            "Rope Ladder"
+          ]
+        },
+        {
+          "room": "r5",
+          "dir": "east",
+          "blocker": "vines",
+          "by": [
+            "Tether Hook"
+          ]
+        },
+        {
+          "room": "r6",
+          "dir": "south",
+          "blocker": "fallen log",
+          "by": [
+            "Tether Hook",
+            "Rope Ladder"
+          ]
+        }
+      ],
+      "closes_off": [
+        {
+          "tool": "Hand Saw",
+          "short": "Coiled Rope"
+        },
+        {
+          "tool": "Precision Cutter",
+          "short": "Hardened Steel Head"
+        },
+        {
+          "tool": "Repulsor Badge",
+          "short": "Lodestone"
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "level": "warn",
+      "text": "r4 North Pass: the hint says Pyre Crystal, but the chest gives Coiled Rope (rooms data). Fix the hint text."
+    },
+    {
+      "level": "ok",
+      "text": "ZONE_MAP's room table (chest column) was checked against the room data."
+    },
+    {
+      "level": "warn",
+      "text": "ZONE_MAP's 'Still to build' is out of date. A metal crate exists (r5 has one, r9 and r10 use one), the rolling-log room is r8 (the Log Gap), and side areas one and two are r9 and r10. Only item 5 (the r2 gate that a Rope Ladder opens later) and item 6 (the full check) are still unbuilt."
+    },
+    {
+      "level": "warn",
+      "text": "ZONE_MAP says the lodestone sits in a cache behind the second door in r7. In zone.gd, _check_gate2 adds it to the bag as soon as a shaft and a rope touch, from any room, and the door opens the same way. The harness (route_harness.py) waits until r7 is entered. The harness is stricter, so it still holds, but the wording should say the lodestone comes from the arrangement."
+    },
+    {
+      "level": "warn",
+      "text": "The 'impossible' choices in ZONE_MAP (Tether + Ladder, Hand Saw + Cutter, Hammer + Cutter) hold only with the main-route parts. The side areas give a second head (r9) and a second rope (r10), so with them these pairs can be made. The build sets below show both cases."
+    },
+    {
+      "level": "warn",
+      "text": "ZONE_MAP's route list does not mention that the bag board needs the r7 crates solved (zone.gd _interact: 'The bag board is locked. Solve this room's crate first.'). It is still solvable, since rooms.json has a solution for r7."
+    }
+  ]
+}</script>
+<script>
+const D = JSON.parse(document.getElementById('branch-data').textContent);
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+// one renderer for the ending tree and the map tree
+// node: {label, kind ('AND' | 'OR' | undefined), detail, side, children}
+function renderNode(n, depth) {
+  const hasKids = n.children && n.children.length > 0;
+  const wrap = document.createElement(hasKids ? 'details' : 'div');
+  if (hasKids) {
+    wrap.className = 'node';
+    if (depth < 3) wrap.open = true;
+    const s = document.createElement('summary');
+    s.innerHTML = renderLabel(n, depth);
+    wrap.appendChild(s);
+  } else {
+    wrap.className = 'leaf';
+    wrap.innerHTML = renderLabel(n, depth);
+  }
+  if (n.detail) {
+    const d = document.createElement('div');
+    d.className = 'detail';
+    d.textContent = n.detail;
+    wrap.appendChild(d);
+  }
+  (n.children || []).forEach(c => wrap.appendChild(renderNode(c, depth + 1)));
+  return wrap;
+}
+
+function renderLabel(n, depth) {
+  let h = `<span class="${depth === 0 ? 'root' : ''}">${esc(n.label)}</span>`;
+  if (n.kind) h += `<span class="tag ${n.kind.toLowerCase()}">${n.kind}</span>`;
+  if (n.side) h += `<span class="tag side">side area</span>`;
+  return h;
+}
+
+document.getElementById('ending').appendChild(renderNode(D.ending, 0));
+document.getElementById('map').appendChild(renderNode(D.map, 0));
+
+// build sets table
+function renderSets() {
+  const onlyMain = document.getElementById('onlyMain').checked;
+  const onlyAug = document.getElementById('onlyAug').checked;
+  const body = document.getElementById('sets');
+  body.innerHTML = '';
+  let shown = 0;
+  for (const s of D.build_sets) {
+    if (onlyMain && !s.main_route) continue;
+    if (!onlyAug && s.augment) continue;
+    shown++;
+    const tools = s.tools.length ? s.tools.join(', ') : '(none)';
+    const aug = s.augment ? ' <span class="tag side">augmented saw</span>' : '';
+    const ways = s.ways_into_gatehouse.map(w =>
+      `${esc(w.room)} ${esc(w.dir)} (${esc(w.blocker)}): ${esc(w.by.join(' or '))}`).join('<br>');
+    const closes = s.closes_off.length
+      ? s.closes_off.map(c => `${esc(c.tool)} (no ${esc(c.short)} left)`).join('<br>')
+      : '<span class="no">nothing</span>';
+    body.insertAdjacentHTML('beforeend', `<tr>
+      <td>${esc(tools)}${aug}</td>
+      <td class="${s.main_route ? 'yes' : 'no'}">${s.main_route ? 'yes' : 'no'}</td>
+      <td class="${s.with_side_areas ? 'yes' : 'no'}">${s.with_side_areas ? 'yes' : 'no'}</td>
+      <td>${ways}</td>
+      <td>${closes}</td></tr>`);
+  }
+  document.getElementById('count').textContent = `${shown} of ${D.build_sets.length} sets shown`;
+}
+document.getElementById('onlyMain').addEventListener('change', renderSets);
+document.getElementById('onlyAug').addEventListener('change', renderSets);
+renderSets();
+
+// checks
+const checks = document.getElementById('checks');
+for (const c of D.checks) {
+  const li = document.createElement('li');
+  li.className = c.level;
+  li.textContent = c.text;
+  checks.appendChild(li);
+}
+</script>
+</body>
+</html>

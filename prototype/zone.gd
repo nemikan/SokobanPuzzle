@@ -447,7 +447,12 @@ func _is_interior(p: Vector2i) -> bool:
 func _floor(r: Dictionary, p: Vector2i) -> bool:
 	var t: String = r["tiles"].get(p, "#")
 	# an inner gate ('g') is floor once its room is solved
-	return t == "." or t == "p" or t == "i" or t == "s" or (t == "g" and _solved(cur))
+	return _plain(t) or t == "p" or t == "i" or t == "s" or (t == "g" and _solved(cur))
+
+
+# Plain floor: "." and a bridged gap "j" (a fused crate wedged across a deep gap, walkable like floor).
+func _plain(t: String) -> bool:
+	return t == "." or t == "j"
 
 
 func _beam_lit(r: Dictionary) -> bool:
@@ -608,8 +613,11 @@ func _push_fused(r: Dictionary, cell: Vector2i, step: Vector2i, apply: bool) -> 
 		r["boxes"].erase(c)
 	if drop:
 		for c in moved:
-			if r["tiles"].get(c, "") == "h" or r["tiles"].get(c, "") == "D":
-				r["tiles"][c] = "."
+			var was: String = r["tiles"].get(c, "")
+			if was == "h":
+				r["tiles"][c] = "."  # a pit filled
+			elif was == "D":
+				r["tiles"][c] = "j"  # a deep gap wedged over: a bridged gap
 		r["fused"].remove_at(i)
 	else:
 		for c in moved:
@@ -627,7 +635,7 @@ func _fused_free(r: Dictionary, cells: Array, old: Array) -> bool:
 		if not _is_interior(c) or r["boxes"].has(c) or _has_floor_item(cur, c):
 			return false
 		var t: String = r["tiles"].get(c, "#")
-		if not [".", "p", "i", "s", "h", "D", "a"].has(t):
+		if not [".", "j", "p", "i", "s", "h", "D", "a"].has(t):
 			return false
 		if _beam_lit(r) and _beam_cells(r).has(c):
 			return false
@@ -779,7 +787,7 @@ func _move(d: String) -> void:
 			_show("The bag door is locked. Fit your crafted tool into its slot on the bag board (B).")
 			return
 		var key: String = _door_key(cur, d, target)
-		if exits.has(key) and (t == "." or (t == "g" and _solved(cur))):
+		if exits.has(key) and (_plain(t) or (t == "g" and _solved(cur))):
 			_snapshot()
 			var e: Dictionary = exits[key]
 			cur = e["to"]
@@ -854,7 +862,7 @@ func _move(d: String) -> void:
 		elif there == "L":
 			# a log rolls along its length (east or west) and stands still when pushed across
 			var far: Vector2i = beyond + step
-			if step.x == 0 or not _is_interior(far) or r["tiles"].get(far, "#") != "." or r["boxes"].has(far):
+			if step.x == 0 or not _is_interior(far) or not _plain(r["tiles"].get(far, "#")) or r["boxes"].has(far):
 				return
 			_snapshot()
 			r["tiles"][beyond] = "."
@@ -965,7 +973,7 @@ func _use_tool(tool: String) -> void:
 		_show("The Glue Pot fuses the two crates. They move as one.")
 		return
 	if tool == "oil":
-		if t != "." or not _is_interior(target) or r["boxes"].has(target) or _has_floor_item(cur, target):
+		if not _plain(t) or not _is_interior(target) or r["boxes"].has(target) or _has_floor_item(cur, target):
 			_show("Oil only works on bare floor in front of you.")
 			return
 		if int(r.get("oil_left", OIL_CHARGES)) < 1:
@@ -1037,20 +1045,20 @@ func _gust(d: String) -> bool:
 				kind = "log"
 				break
 			return false
-		if not (t in [".", "p", "i", "s", "h", "D"]):
+		if not (t in [".", "j", "p", "i", "s", "h", "D"]):
 			return false
 		k += 1
 	var dest: Vector2i = at + step
 	var dt: String = r["tiles"].get(dest, "#")
 	if kind == "log":
 		# a rolling log rolls for a crate, not for a player: the gust moves it by hand, onto plain floor only
-		if not _is_interior(dest) or dt != "." or r["boxes"].has(dest) or _has_floor_item(cur, dest):
+		if not _is_interior(dest) or not _plain(dt) or r["boxes"].has(dest) or _has_floor_item(cur, dest):
 			return false
 		_snapshot()
 		r["tiles"][at] = "."
 		r["tiles"][dest] = "L"
 	else:
-		if not _is_interior(dest) or r["boxes"].has(dest) or _has_floor_item(cur, dest) or not (dt in [".", "p", "i", "s", "h", "D"]):
+		if not _is_interior(dest) or r["boxes"].has(dest) or _has_floor_item(cur, dest) or not (dt in [".", "j", "p", "i", "s", "h", "D"]):
 			return false
 		if _beam_lit(r) and _beam_cells(r).has(dest):
 			return false
@@ -1209,7 +1217,7 @@ func _drop_held(item: String) -> void:
 		return
 	var target: Vector2i = pos + DIR_VEC[facing]
 	var r: Dictionary = rooms[cur]
-	if r["tiles"].get(target, "#") != "." or not _is_interior(target) or r["boxes"].has(target) or _has_floor_item(cur, target):
+	if not _plain(r["tiles"].get(target, "#")) or not _is_interior(target) or r["boxes"].has(target) or _has_floor_item(cur, target):
 		_show("Face an open floor cell to drop the %s." % ITEM_NAMES[item])
 		return
 	inv[item] = int(inv[item]) - 1
@@ -1915,6 +1923,11 @@ func _decor_name(p: Vector2i, room_id: String) -> String:
 
 func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint: Color) -> void:
 	var floor_name := "floor%d" % (_hash(p) % 6)
+	if t == "j":
+		# a bridged gap: floor with a plank across it (a placeholder; the art thread draws the real one)
+		_spr(floor_name, rect, tint)
+		draw_rect(rect.grow(-6), Color(0.45, 0.30, 0.16))
+		return
 	if OVERLAY_TILES.has(t):
 		_spr(floor_name, rect, tint)  # overlay images are see-through: the floor goes under them
 	match t:

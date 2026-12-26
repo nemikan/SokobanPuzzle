@@ -77,7 +77,7 @@ def _face_xs(img, y):
     return [x for x in range(16) if img.getpixel((x, y))[3] and (_rgb(img, x, y) in SKIN or _rgb(img, x, y) == EYE)]
 
 
-def _recipe_side(front):
+def _recipe_side(front, cover=None):
     """Side view from the front sprite. Only one eye stays, the one nearest the leading edge (east). The trailing
     third of the face (west) is covered by helm grey. The face then moves 1 px east, and the rest of the sprite stays."""
     out = front.copy()
@@ -100,7 +100,7 @@ def _recipe_side(front):
             nx = min(15, x + 1)
             out.putpixel((nx, y), front.getpixel((x, y)))
         for x in range(lo, cut):
-            out.putpixel((x, y), HELM_MID + (255,))
+            out.putpixel((x, y), (cover if cover else HELM_MID) + (255,))
     return out
 
 
@@ -170,11 +170,11 @@ def _frames(front, facing):
     }
 
 
-def build_hero(tile, back_fill=None, front_map=None, back_extra=None):
+def build_hero(tile, back_fill=None, front_map=None, back_extra=None, side_cover=None):
     front = _front(tile).convert("RGBA")
     if front_map:
         front = _recolour(front, front_map)
-    side = _recipe_side(front)
+    side = _recipe_side(front, side_cover)
     back = _recipe_back(front, back_fill, back_extra)
     rows = {
         "S": _frames(front, "S"),
@@ -195,8 +195,10 @@ def build_knight():
 
 def build_wizard():
     # the wizard's hat and robe are purple: from behind the hat covers the face and the beard, in the two purples
-    beard = {(192, 203, 220): hexc_rgb("#9b4ca3"), (170, 183, 204): hexc_rgb("#7a3a86")}
-    return build_hero(84, back_fill=(hexc_rgb("#d176d0"), hexc_rgb("#9b4ca3")), back_extra=(range(6, 11), beard))
+    robe = {(192, 203, 220): hexc_rgb("#9b4ca3"), (170, 183, 204): hexc_rgb("#7a3a86"), (139, 155, 180): hexc_rgb("#9b4ca3")}
+    purple = (hexc_rgb("#d176d0"), hexc_rgb("#9b4ca3"))
+    # the side cover is the hat's purple (not the knight's grey); from behind, the beard and robe are purple too
+    return build_hero(84, back_fill=purple, back_extra=(range(6, 16), robe), side_cover=hexc_rgb("#9b4ca3"))
 
 
 # The red cloak: the pack's second adventurer (tile 85) with its blue-grey shirt recoloured to a red cloak.
@@ -208,8 +210,17 @@ CLOAK_MAP = {
 }
 
 
+# the hood: the pack's hair turns to the same red, so the face sits in a red hood, and the back is all hood and cloak
+HOOD_MAP = {
+    (189, 108, 74): hexc_rgb("#b03434"),
+    (118, 59, 54): hexc_rgb("#7a2428"),
+}
+
+
 def build_cloak():
-    return build_hero(85, back_fill=((170, 92, 62), (170, 92, 62)), front_map=CLOAK_MAP)  # solid hair from behind
+    # the red hood covers the hair and the back of the head; the face stays open; the back view is hood and cloak
+    red = hexc_rgb("#b03434")
+    return build_hero(85, back_fill=(red, red), front_map={**CLOAK_MAP, **HOOD_MAP}, side_cover=red)
 
 
 MAIN = {"knight": build_knight, "wizard": build_wizard, "cloak": build_cloak}

@@ -1704,13 +1704,43 @@ func _panel(rect: Rect2) -> void:
 		draw_rect(Rect2(c, Vector2(6, 6)), Color(0, 0, 0, 0))
 
 
-# Wall decoration, drawn in soft colours so it never reads as a puzzle object: a torch with a glow on the face of a
-# wall above the floor, and cracks on some faces. Chosen by position, so it is the same every time.
+# Wall decoration, drawn in soft colours so it never reads as a puzzle object. Each room gets at most four torches,
+# spaced at least four cells apart; the other wall faces vary with cracks and banners. Chosen by position, so the
+# same room always looks the same.
+var _torch_cache := {}
+
+
+func _torch_cells(room: String, tiles: Dictionary) -> Dictionary:
+	if _torch_cache.has(room):
+		return _torch_cache[room]
+	var picks: Array = []
+	for y in ROWS:
+		for x in COLS:
+			var p := Vector2i(x, y)
+			if picks.size() >= 4:
+				break
+			if tiles.get(p, "#") != "#" or tiles.get(p + Vector2i(0, 1), "#") == "#":
+				continue
+			if _hash(p) % 3 != 0:
+				continue
+			var far := true
+			for q in picks:
+				if absi(q.x - x) + absi(q.y - y) < 4:
+					far = false
+			if far:
+				picks.append(p)
+	var out := {}
+	for q in picks:
+		out[q] = true
+	_torch_cache[room] = out
+	return out
+
+
 func _wall_decor(p: Vector2i, tiles: Dictionary, rect: Rect2) -> void:
 	if tiles.get(p + Vector2i(0, 1), "#") == "#":
 		return
 	var h := _hash(p)
-	if h % 6 == 0:
+	if _torch_cells(cur, tiles).has(p):
 		var c := rect.position + Vector2(rect.size.x * 0.5, rect.size.y * 0.42)
 		draw_circle(c, 26.0, Color(1.0, 0.7, 0.3, 0.12))
 		draw_circle(c, 14.0, Color(1.0, 0.7, 0.3, 0.12))
@@ -1721,6 +1751,13 @@ func _wall_decor(p: Vector2i, tiles: Dictionary, rect: Rect2) -> void:
 		var a := rect.position + Vector2(rect.size.x * 0.3, rect.size.y * 0.3)
 		draw_line(a, a + Vector2(8, 10), Color(0.12, 0.12, 0.18, 0.7), 2.0)
 		draw_line(a + Vector2(8, 10), a + Vector2(16, 8), Color(0.12, 0.12, 0.18, 0.7), 2.0)
+	elif h % 11 == 5:
+		# a banner: a cloth hanging from a bar, with a gold trim
+		var b := Rect2(rect.position + Vector2(rect.size.x * 0.28, rect.size.y * 0.18), Vector2(rect.size.x * 0.44, rect.size.y * 0.62))
+		draw_rect(Rect2(b.position + Vector2(-3, -2), Vector2(b.size.x + 6, 3)), Color(0.45, 0.4, 0.3))
+		draw_rect(b, Color(0.42, 0.14, 0.18))
+		draw_rect(Rect2(b.position, Vector2(b.size.x, 3)), Color(0.85, 0.66, 0.3))
+		draw_rect(Rect2(b.position + Vector2(0, b.size.y - 3), Vector2(b.size.x, 3)), Color(0.85, 0.66, 0.3))
 
 
 # Floor decoration against a wall: a little moss along the foot of the wall. Low contrast, so the floor stays calm.

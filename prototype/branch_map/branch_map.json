@@ -564,15 +564,15 @@
     }
   ],
   "ending": {
-    "label": "Ending: the east bag door of r7",
+    "label": "Ending: the east bag door of the Gatehouse",
     "kind": "AND",
     "children": [
       {
-        "label": "Reach the Gatehouse (r7)",
+        "label": "Reach the Gatehouse",
         "kind": "OR",
         "children": [
           {
-            "label": "r4 (north side): boulder",
+            "label": "North Pass (north side): boulder",
             "kind": "OR",
             "children": [
               {
@@ -585,12 +585,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "Crate Hall (r0) chest, lights",
+                        "label": "Crate Hall chest, lights",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Workshop (r3) chest, lights",
+                        "label": "Workshop chest, lights",
                         "side": false,
                         "detail": null
                       }
@@ -601,12 +601,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "Switch Room (r2) chest, rotate",
+                        "label": "Switch Room chest, rotate",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Metal Cache (r9) chest, sequence",
+                        "label": "Metal Cache chest, sequence",
                         "side": true,
                         "detail": "opened by the Repulsor Badge"
                       }
@@ -624,12 +624,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "North Pass (r4) chest, sequence",
+                        "label": "North Pass chest, sequence",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Pit Pull (r10) chest, count match",
+                        "label": "Pit Pull chest, count match",
                         "side": true,
                         "detail": "opened by the Magnet Glove"
                       }
@@ -640,7 +640,7 @@
             ]
           },
           {
-            "label": "r5 (east side): vines",
+            "label": "East Thicket (east side): vines",
             "kind": "OR",
             "children": [
               {
@@ -653,12 +653,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "Switch Room (r2) chest, rotate",
+                        "label": "Switch Room chest, rotate",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Metal Cache (r9) chest, sequence",
+                        "label": "Metal Cache chest, sequence",
                         "side": true,
                         "detail": "opened by the Repulsor Badge"
                       }
@@ -669,12 +669,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "North Pass (r4) chest, sequence",
+                        "label": "North Pass chest, sequence",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Pit Pull (r10) chest, count match",
+                        "label": "Pit Pull chest, count match",
                         "side": true,
                         "detail": "opened by the Magnet Glove"
                       }
@@ -692,12 +692,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "North Pass (r4) chest, sequence",
+                        "label": "North Pass chest, sequence",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Pit Pull (r10) chest, count match",
+                        "label": "Pit Pull chest, count match",
                         "side": true,
                         "detail": "opened by the Magnet Glove"
                       }
@@ -720,12 +720,12 @@
                         "kind": "OR",
                         "children": [
                           {
-                            "label": "Crate Hall (r0) chest, lights",
+                            "label": "Crate Hall chest, lights",
                             "side": false,
                             "detail": null
                           },
                           {
-                            "label": "Workshop (r3) chest, lights",
+                            "label": "Workshop chest, lights",
                             "side": false,
                             "detail": null
                           }
@@ -736,12 +736,12 @@
                         "kind": "OR",
                         "children": [
                           {
-                            "label": "North Pass (r4) chest, sequence",
+                            "label": "North Pass chest, sequence",
                             "side": false,
                             "detail": null
                           },
                           {
-                            "label": "Pit Pull (r10) chest, count match",
+                            "label": "Pit Pull chest, count match",
                             "side": true,
                             "detail": "opened by the Magnet Glove"
                           }
@@ -754,27 +754,27 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "Storeroom (r1) chest, count match",
+                        "label": "Storeroom chest, count match",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "East Thicket (r5) chest, toggle chain",
+                        "label": "East Thicket chest, toggle chain",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "South Creek (r6) chest, lights",
+                        "label": "South Creek chest, lights",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Gatehouse (r7) chest, sequence",
+                        "label": "Gatehouse chest, sequence",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Log Gap (r8) chest, toggle chain",
+                        "label": "Log Gap chest, toggle chain",
                         "side": true,
                         "detail": null
                       }
@@ -785,7 +785,7 @@
             ]
           },
           {
-            "label": "r6 (south side): fallen log",
+            "label": "South Creek (south side): fallen log",
             "kind": "OR",
             "children": [
               {
@@ -798,12 +798,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "Crate Hall (r0) chest, lights",
+                        "label": "Crate Hall chest, lights",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Workshop (r3) chest, lights",
+                        "label": "Workshop chest, lights",
                         "side": false,
                         "detail": null
                       }
@@ -814,12 +814,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "North Pass (r4) chest, sequence",
+                        "label": "North Pass chest, sequence",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Pit Pull (r10) chest, count match",
+                        "label": "Pit Pull chest, count match",
                         "side": true,
                         "detail": "opened by the Magnet Glove"
                       }
@@ -837,12 +837,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "North Pass (r4) chest, sequence",
+                        "label": "North Pass chest, sequence",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Pit Pull (r10) chest, count match",
+                        "label": "Pit Pull chest, count match",
                         "side": true,
                         "detail": "opened by the Magnet Glove"
                       }
@@ -860,12 +860,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "North Pass (r4) chest, sequence",
+                        "label": "North Pass chest, sequence",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Pit Pull (r10) chest, count match",
+                        "label": "Pit Pull chest, count match",
                         "side": true,
                         "detail": "opened by the Magnet Glove"
                       }
@@ -878,7 +878,7 @@
         ]
       },
       {
-        "label": "Solve the Gatehouse crates (r7). The bag board stays locked until they are solved.",
+        "label": "Solve the Gatehouse crates. The bag board stays locked until they are solved.",
         "children": []
       },
       {
@@ -895,12 +895,12 @@
                 "kind": "OR",
                 "children": [
                   {
-                    "label": "Crate Hall (r0) chest, lights",
+                    "label": "Crate Hall chest, lights",
                     "side": false,
                     "detail": null
                   },
                   {
-                    "label": "Workshop (r3) chest, lights",
+                    "label": "Workshop chest, lights",
                     "side": false,
                     "detail": null
                   }
@@ -911,12 +911,12 @@
                 "kind": "OR",
                 "children": [
                   {
-                    "label": "Switch Room (r2) chest, rotate",
+                    "label": "Switch Room chest, rotate",
                     "side": false,
                     "detail": null
                   },
                   {
-                    "label": "Metal Cache (r9) chest, sequence",
+                    "label": "Metal Cache chest, sequence",
                     "side": true,
                     "detail": "opened by the Repulsor Badge"
                   }
@@ -934,12 +934,12 @@
                 "kind": "OR",
                 "children": [
                   {
-                    "label": "Crate Hall (r0) chest, lights",
+                    "label": "Crate Hall chest, lights",
                     "side": false,
                     "detail": null
                   },
                   {
-                    "label": "Workshop (r3) chest, lights",
+                    "label": "Workshop chest, lights",
                     "side": false,
                     "detail": null
                   }
@@ -950,12 +950,12 @@
                 "kind": "OR",
                 "children": [
                   {
-                    "label": "North Pass (r4) chest, sequence",
+                    "label": "North Pass chest, sequence",
                     "side": false,
                     "detail": null
                   },
                   {
-                    "label": "Pit Pull (r10) chest, count match",
+                    "label": "Pit Pull chest, count match",
                     "side": true,
                     "detail": "opened by the Magnet Glove"
                   }
@@ -973,12 +973,12 @@
                 "kind": "OR",
                 "children": [
                   {
-                    "label": "Switch Room (r2) chest, rotate",
+                    "label": "Switch Room chest, rotate",
                     "side": false,
                     "detail": null
                   },
                   {
-                    "label": "Metal Cache (r9) chest, sequence",
+                    "label": "Metal Cache chest, sequence",
                     "side": true,
                     "detail": "opened by the Repulsor Badge"
                   }
@@ -989,12 +989,12 @@
                 "kind": "OR",
                 "children": [
                   {
-                    "label": "North Pass (r4) chest, sequence",
+                    "label": "North Pass chest, sequence",
                     "side": false,
                     "detail": null
                   },
                   {
-                    "label": "Pit Pull (r10) chest, count match",
+                    "label": "Pit Pull chest, count match",
                     "side": true,
                     "detail": "opened by the Magnet Glove"
                   }
@@ -1007,31 +1007,31 @@
     ]
   },
   "map": {
-    "label": "r0 Crate Hall",
+    "label": "Crate Hall",
     "side": false,
     "detail": "chest: Wooden Shaft (lights)",
     "children": [
       {
-        "label": "east: gate, opens when r0 is solved",
+        "label": "east: gate, opens when Crate Hall is solved",
         "children": [
           {
-            "label": "r1 Storeroom",
+            "label": "Storeroom",
             "side": false,
             "detail": "chest: Pyre Crystal (count match)",
             "children": [
               {
-                "label": "south: gate, opens when r1 is solved",
+                "label": "south: gate, opens when Storeroom is solved",
                 "children": [
                   {
-                    "label": "r2 Switch Room",
+                    "label": "Switch Room",
                     "side": false,
                     "detail": "chest: Hardened Steel Head (rotate)",
                     "children": [
                       {
-                        "label": "east: gate, opens when r2 is solved",
+                        "label": "east: gate, opens when Switch Room is solved",
                         "children": [
                           {
-                            "label": "r3 Workshop",
+                            "label": "Workshop",
                             "side": false,
                             "detail": "chest: Wooden Shaft (lights)",
                             "children": [
@@ -1039,7 +1039,7 @@
                                 "label": "north: open",
                                 "children": [
                                   {
-                                    "label": "r4 North Pass",
+                                    "label": "North Pass",
                                     "side": false,
                                     "detail": "chest: Coiled Rope (sequence)",
                                     "children": [
@@ -1047,7 +1047,7 @@
                                         "label": "north: boulder: Heavy Hammer or Rope Ladder",
                                         "children": [
                                           {
-                                            "label": "also linked to r7 Gatehouse (shown above)",
+                                            "label": "also linked to Gatehouse (shown above)",
                                             "children": []
                                           }
                                         ]
@@ -1056,7 +1056,7 @@
                                         "label": "east: open",
                                         "children": [
                                           {
-                                            "label": "also linked to r5 East Thicket (shown above)",
+                                            "label": "also linked to East Thicket (shown above)",
                                             "children": []
                                           }
                                         ]
@@ -1065,7 +1065,7 @@
                                         "label": "west: open",
                                         "children": [
                                           {
-                                            "label": "r9 Metal Cache",
+                                            "label": "Metal Cache",
                                             "side": true,
                                             "detail": "chest: Hardened Steel Head (sequence). Opened by: Repulsor Badge",
                                             "children": []
@@ -1080,7 +1080,7 @@
                                 "label": "east: open",
                                 "children": [
                                   {
-                                    "label": "r5 East Thicket",
+                                    "label": "East Thicket",
                                     "side": false,
                                     "detail": "chest: Pyre Crystal (toggle chain)",
                                     "children": [
@@ -1088,7 +1088,7 @@
                                         "label": "east: vines: Precision Cutter or Tether Hook or fire-augmented Hand Saw",
                                         "children": [
                                           {
-                                            "label": "also linked to r7 Gatehouse (shown above)",
+                                            "label": "also linked to Gatehouse (shown above)",
                                             "children": []
                                           }
                                         ]
@@ -1097,7 +1097,7 @@
                                         "label": "south: open",
                                         "children": [
                                           {
-                                            "label": "r8 Log Gap",
+                                            "label": "Log Gap",
                                             "side": true,
                                             "detail": "chest: Pyre Crystal (toggle chain)",
                                             "children": []
@@ -1112,7 +1112,7 @@
                                 "label": "south: open",
                                 "children": [
                                   {
-                                    "label": "also linked to r6 South Creek (shown above)",
+                                    "label": "also linked to South Creek (shown above)",
                                     "children": []
                                   }
                                 ]
@@ -1125,7 +1125,7 @@
                         "label": "south: open",
                         "children": [
                           {
-                            "label": "r6 South Creek",
+                            "label": "South Creek",
                             "side": false,
                             "detail": "chest: Pyre Crystal (lights)",
                             "children": [
@@ -1133,7 +1133,7 @@
                                 "label": "south: fallen log: Hand Saw or Tether Hook or Rope Ladder",
                                 "children": [
                                   {
-                                    "label": "r7 Gatehouse",
+                                    "label": "Gatehouse",
                                     "side": false,
                                     "detail": "chest: Pyre Crystal (sequence)",
                                     "children": []
@@ -1156,7 +1156,7 @@
         "label": "west: open",
         "children": [
           {
-            "label": "r10 Pit Pull",
+            "label": "Pit Pull",
             "side": true,
             "detail": "chest: Coiled Rope (count match). Opened by: Magnet Glove",
             "children": []
@@ -1178,7 +1178,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1205,7 +1205,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1240,7 +1240,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1248,7 +1248,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1283,7 +1283,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1324,7 +1324,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1332,7 +1332,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1369,7 +1369,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1377,7 +1377,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1385,7 +1385,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1422,7 +1422,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1430,7 +1430,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1438,7 +1438,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1475,7 +1475,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1484,7 +1484,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1521,7 +1521,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1554,7 +1554,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1587,7 +1587,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1628,7 +1628,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1636,7 +1636,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1677,7 +1677,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1718,7 +1718,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1726,7 +1726,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1767,7 +1767,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1812,7 +1812,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1859,7 +1859,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1867,7 +1867,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1910,7 +1910,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1918,7 +1918,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1926,7 +1926,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1969,7 +1969,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1977,7 +1977,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2020,7 +2020,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2028,7 +2028,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2036,7 +2036,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2079,7 +2079,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2087,7 +2087,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2130,7 +2130,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2138,7 +2138,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2146,7 +2146,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2189,7 +2189,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2197,7 +2197,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2205,7 +2205,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2248,7 +2248,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2257,7 +2257,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2300,7 +2300,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2309,7 +2309,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2352,7 +2352,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2360,7 +2360,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2403,7 +2403,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2412,7 +2412,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2455,7 +2455,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2463,7 +2463,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2503,7 +2503,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2512,7 +2512,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2552,7 +2552,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2560,7 +2560,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2600,7 +2600,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2608,7 +2608,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2616,7 +2616,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2656,7 +2656,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2665,7 +2665,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2708,7 +2708,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2716,7 +2716,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2724,7 +2724,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2769,7 +2769,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2777,7 +2777,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2785,7 +2785,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2827,7 +2827,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2835,7 +2835,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2844,7 +2844,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2886,7 +2886,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2895,7 +2895,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2937,7 +2937,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2946,7 +2946,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2954,7 +2954,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2996,7 +2996,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -3005,7 +3005,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -3013,7 +3013,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -3041,7 +3041,7 @@
   "checks": [
     {
       "level": "warn",
-      "text": "r4 North Pass: the hint says Pyre Crystal, but the chest gives Coiled Rope (rooms data). Fix the hint text."
+      "text": "North Pass: the hint says Pyre Crystal, but the chest gives Coiled Rope (rooms data). Fix the hint text."
     },
     {
       "level": "ok",
@@ -3049,19 +3049,247 @@
     },
     {
       "level": "warn",
-      "text": "ZONE_MAP's 'Still to build' is out of date. A metal crate exists (r5 has one, r9 and r10 use one), the rolling-log room is r8 (the Log Gap), and side areas one and two are r9 and r10. Only item 5 (the r2 gate that a Rope Ladder opens later) and item 6 (the full check) are still unbuilt."
+      "text": "ZONE_MAP's 'Still to build' is out of date. Metal crates exist (East Thicket has one, and the Metal Cache and Pit Pull use them), the rolling-log room is the Log Gap, and side areas one and two are the Metal Cache and Pit Pull. Only item 5 (the Switch Room gate that a Rope Ladder opens later) and item 6 (the full check) are still unbuilt."
     },
     {
       "level": "warn",
-      "text": "ZONE_MAP says the lodestone sits in a cache behind the second door in r7. In zone.gd, _check_gate2 adds it to the bag as soon as a shaft and a rope touch, from any room, and the door opens the same way. The harness (route_harness.py) waits until r7 is entered. The harness is stricter, so it still holds, but the wording should say the lodestone comes from the arrangement."
+      "text": "ZONE_MAP says the lodestone sits in a cache behind the second door in the Gatehouse. In zone.gd, _check_gate2 adds it to the bag as soon as a shaft and a rope touch, from any room, and the door opens the same way. The harness (route_harness.py) waits until the Gatehouse is entered. The harness is stricter, so it still holds, but the wording should say the lodestone comes from the arrangement."
     },
     {
       "level": "warn",
-      "text": "The 'impossible' choices in ZONE_MAP (Tether + Ladder, Hand Saw + Cutter, Hammer + Cutter) hold only with the main-route parts. The side areas give a second head (r9) and a second rope (r10), so with them these pairs can be made. The build sets below show both cases."
+      "text": "The 'impossible' choices in ZONE_MAP (Tether + Ladder, Hand Saw + Cutter, Hammer + Cutter) hold only with the main-route parts. The side areas give a second head (Metal Cache) and a second rope (Pit Pull), so with them these pairs can be made. The build sets below show both cases."
     },
     {
       "level": "warn",
-      "text": "ZONE_MAP's route list does not mention that the bag board needs the r7 crates solved (zone.gd _interact: 'The bag board is locked. Solve this room's crate first.'). It is still solvable, since rooms.json has a solution for r7."
+      "text": "ZONE_MAP's route list does not mention that the bag board needs the Gatehouse crates solved (zone.gd _interact: 'The bag board is locked. Solve this room's crate first.'). It is still solvable, since rooms.json has a solution for the Gatehouse."
     }
-  ]
+  ],
+  "graph": {
+    "start_room": "r0",
+    "gate_room": "r7",
+    "rooms": [
+      {
+        "id": "r0",
+        "name": "Crate Hall",
+        "side": false,
+        "part": "shaft",
+        "chest_type": "lights",
+        "needs": null
+      },
+      {
+        "id": "r1",
+        "name": "Storeroom",
+        "side": false,
+        "part": "pyre",
+        "chest_type": "count match",
+        "needs": null
+      },
+      {
+        "id": "r2",
+        "name": "Switch Room",
+        "side": false,
+        "part": "head",
+        "chest_type": "rotate",
+        "needs": null
+      },
+      {
+        "id": "r3",
+        "name": "Workshop",
+        "side": false,
+        "part": "shaft",
+        "chest_type": "lights",
+        "needs": null
+      },
+      {
+        "id": "r6",
+        "name": "South Creek",
+        "side": false,
+        "part": "pyre",
+        "chest_type": "lights",
+        "needs": null
+      },
+      {
+        "id": "r4",
+        "name": "North Pass",
+        "side": false,
+        "part": "rope",
+        "chest_type": "sequence",
+        "needs": null
+      },
+      {
+        "id": "r5",
+        "name": "East Thicket",
+        "side": false,
+        "part": "pyre",
+        "chest_type": "toggle chain",
+        "needs": null
+      },
+      {
+        "id": "r7",
+        "name": "Gatehouse",
+        "side": false,
+        "part": "pyre",
+        "chest_type": "sequence",
+        "needs": null
+      },
+      {
+        "id": "r10",
+        "name": "Pit Pull",
+        "side": true,
+        "part": "rope",
+        "chest_type": "count match",
+        "needs": "magnet"
+      },
+      {
+        "id": "r9",
+        "name": "Metal Cache",
+        "side": true,
+        "part": "head",
+        "chest_type": "sequence",
+        "needs": "repulsor"
+      },
+      {
+        "id": "r8",
+        "name": "Log Gap",
+        "side": true,
+        "part": "pyre",
+        "chest_type": "toggle chain",
+        "needs": null
+      }
+    ],
+    "parts": [
+      {
+        "id": "shaft",
+        "name": "Wooden Shaft",
+        "supply": 2
+      },
+      {
+        "id": "head",
+        "name": "Hardened Steel Head",
+        "supply": 1
+      },
+      {
+        "id": "rope",
+        "name": "Coiled Rope",
+        "supply": 1
+      },
+      {
+        "id": "pyre",
+        "name": "Pyre Crystal",
+        "supply": 4
+      },
+      {
+        "id": "lodestone",
+        "name": "Lodestone",
+        "supply": 1
+      }
+    ],
+    "tools": [
+      {
+        "id": "hammer",
+        "name": "Heavy Hammer",
+        "recipe": [
+          "shaft",
+          "head"
+        ],
+        "bag": true
+      },
+      {
+        "id": "saw",
+        "name": "Hand Saw",
+        "recipe": [
+          "shaft",
+          "rope"
+        ],
+        "bag": true
+      },
+      {
+        "id": "cutter",
+        "name": "Precision Cutter",
+        "recipe": [
+          "head",
+          "rope"
+        ],
+        "bag": true
+      },
+      {
+        "id": "tether",
+        "name": "Tether Hook",
+        "recipe": [
+          "rope"
+        ],
+        "bag": false
+      },
+      {
+        "id": "ladder",
+        "name": "Rope Ladder",
+        "recipe": [
+          "rope"
+        ],
+        "bag": false
+      },
+      {
+        "id": "magnet",
+        "name": "Magnet Glove",
+        "recipe": [
+          "lodestone"
+        ],
+        "bag": false
+      },
+      {
+        "id": "repulsor",
+        "name": "Repulsor Badge",
+        "recipe": [
+          "lodestone"
+        ],
+        "bag": false
+      }
+    ],
+    "obstacles": [
+      {
+        "id": "r4-o",
+        "name": "Boulder",
+        "room": "r4",
+        "room_name": "North Pass",
+        "dir": "north",
+        "clearers": [
+          "hammer",
+          "ladder"
+        ],
+        "aug": false
+      },
+      {
+        "id": "r5-v",
+        "name": "Vines",
+        "room": "r5",
+        "room_name": "East Thicket",
+        "dir": "east",
+        "clearers": [
+          "cutter",
+          "tether"
+        ],
+        "aug": true
+      },
+      {
+        "id": "r6-l",
+        "name": "Fallen log",
+        "room": "r6",
+        "room_name": "South Creek",
+        "dir": "south",
+        "clearers": [
+          "saw",
+          "tether",
+          "ladder"
+        ],
+        "aug": false
+      }
+    ],
+    "bag_tools": [
+      "hammer",
+      "saw",
+      "cutter"
+    ],
+    "aug_part": "pyre",
+    "aug_tool": "saw"
+  }
 }

@@ -4,10 +4,46 @@
 <meta charset="utf-8">
 <title>Zone branching map</title>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 24px auto; max-width: 1100px; padding: 0 16px; background: #f7f5f0; color: #222; line-height: 1.4; }
+  body { font-family: system-ui, sans-serif; margin: 24px auto; max-width: 1240px; padding: 0 16px; background: #f7f5f0; color: #222; line-height: 1.4; }
   h1 { font-size: 22px; margin-bottom: 4px; }
   h2 { font-size: 17px; margin-top: 30px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
   .intro { color: #555; font-size: 14px; }
+  .small { font-size: 12px; color: #666; }
+
+  /* drawn map */
+  .toolbar { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin: 8px 0; font-size: 13px; }
+  button { font: inherit; font-size: 13px; padding: 4px 12px; border-radius: 6px; border: 1px solid #888; background: #fff; cursor: pointer; }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .status { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 8px 12px; font-size: 13px; height: 124px; overflow: hidden; margin-bottom: 10px; }
+  .status b { font-weight: 600; }
+  .scroll { overflow-x: auto; background: #fff; border: 1px solid #ddd; border-radius: 8px; }
+  .canvas { position: relative; }
+  .canvas svg { position: absolute; left: 0; top: 0; pointer-events: none; }
+  .col-title { position: absolute; font-size: 12px; font-weight: 600; color: #666; text-transform: uppercase; letter-spacing: .04em; }
+  .node { position: absolute; box-sizing: border-box; width: 150px; height: 46px; border-radius: 8px; padding: 3px 7px; font-size: 11.5px; color: #fff; border: 2px solid transparent; overflow: hidden; line-height: 1.25; }
+  .node .sub { display: block; font-size: 10px; opacity: .9; line-height: 1.15; }
+  .room { background: #4a5fa8; }
+  .room.side { background: #2f8a5b; }
+  .part { background: #b7791f; }
+  .tool { background: #2f855a; cursor: pointer; user-select: none; }
+  .tool.open { background: #2f855a; }
+  .tool.crafted { border-color: #f6e05e; box-shadow: 0 0 0 2px #f6e05e; }
+  .tool.closed { background: #bdbdbd; color: #444; cursor: not-allowed; }
+  .obs { background: #9c4221; }
+  .obs.cleared { border-color: #f6e05e; box-shadow: 0 0 0 2px #f6e05e; }
+  .end { background: #6b46c1; width: 150px; height: 60px; font-size: 13px; }
+  .end.reached { box-shadow: 0 0 0 4px #f6e05e; }
+  .end.locked { background: #bdbdbd; color: #444; }
+  .preview { outline: 3px dashed #d69e2e; outline-offset: 2px; }
+  .start { background: #222; width: 90px; height: 36px; font-size: 12px; text-align: center; padding-top: 9px; }
+  svg path { fill: none; stroke: #9a9a9a; stroke-width: 1.4; }
+  svg path.dash { stroke-dasharray: 6 4; }
+  svg path.side { stroke: #2f8a5b; }
+  svg path.bag { stroke: #6b46c1; }
+  svg path.lit { stroke: #d69e2e; stroke-width: 3; }
+  svg path.faded { stroke: #d8d8d8; stroke-width: 1; opacity: .7; }
+
+  /* detail */
   details, .leaf { margin-left: 18px; border-left: 1px dotted #aaa; padding-left: 8px; }
   summary { cursor: pointer; padding: 3px 0; }
   .leaf { padding: 3px 0 3px 8px; }
@@ -15,9 +51,8 @@
   .tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 8px; margin-left: 6px; color: #fff; vertical-align: 1px; }
   .and { background: #4a5fa8; }
   .or { background: #8a6d2b; }
-  .side { background: #2f8a5b; }
+  .tag.side { background: #2f8a5b; }
   .root { font-weight: 600; font-size: 15px; }
-  .ref { color: #888; font-style: italic; }
   table { border-collapse: collapse; font-size: 13px; width: 100%; }
   th, td { border-bottom: 1px solid #ddd; padding: 5px 6px; vertical-align: top; text-align: left; }
   th { background: #ece9e0; position: sticky; top: 0; }
@@ -28,18 +63,27 @@
   .warn { color: #9a3412; }
   .ok { color: #2f6f3e; }
   ul.checks li { margin-bottom: 6px; font-size: 14px; }
-  .small { font-size: 12px; color: #666; }
 </style>
 </head>
 <body>
 <h1>Zone branching map</h1>
-<p class="intro">Drawn from the game data by <code>prototype/tools/build_branch_map.py</code>. Do not edit this page by hand: change the game data or the script, then run the script again. Click a row to open it. The tags say <span class="tag and">AND</span> (all of its children are needed) or <span class="tag or">OR</span> (any one of them does).</p>
+<p class="intro">Drawn from the game data by <code>prototype/tools/build_branch_map.py</code>. Do not edit this page by hand: change the game data or the script, then run the script again. Read left to right: rooms give parts, parts become tools, tools open the way into the Gatehouse, and the Gatehouse ends the zone.</p>
+
+<h2>Drawn map: craft tools and see what opens</h2>
+<p class="small">Click a tool to craft it, and click it again to take it back. Picks add up, so you can test a whole set of choices. Hover over a tool you have not crafted to preview what it would open and close. A grey tool cannot be made with what you have already crafted, and its reason is written on it. The shaded number on a part is how many are still left.</p>
+<div class="toolbar">
+  <button id="reset">Reset</button>
+  <button id="aug">Fire-augment the Hand Saw (uses a Pyre Crystal)</button>
+  <span class="small">Gold outline: crafted or open. Dashed gold: what the hovered tool would open.</span>
+</div>
+<div class="status" id="status"></div>
+<div class="scroll"><div class="canvas" id="canvas"></div></div>
 
 <h2>1. What the ending needs</h2>
 <div id="ending"></div>
 
 <h2>2. The map from the start room</h2>
-<p class="small">Rooms are drawn in the order you reach them from r0. A line that goes back to a room already shown is a loop.</p>
+<p class="small">Rooms are drawn in the order you reach them from the Crate Hall. A line that goes back to a room already shown is a loop.</p>
 <div id="map"></div>
 
 <h2>3. Build sets: which tool choices reach the ending</h2>
@@ -50,7 +94,7 @@
   <span id="count" class="small"></span>
 </div>
 <table>
-  <thead><tr><th>Tools crafted</th><th>Main route</th><th>With side areas</th><th>Ways into r7</th><th>Closes off</th></tr></thead>
+  <thead><tr><th>Tools crafted</th><th>Main route</th><th>With side areas</th><th>Ways into the Gatehouse</th><th>Closes off</th></tr></thead>
   <tbody id="sets"></tbody>
 </table>
 
@@ -623,15 +667,15 @@
     }
   ],
   "ending": {
-    "label": "Ending: the east bag door of r7",
+    "label": "Ending: the east bag door of the Gatehouse",
     "kind": "AND",
     "children": [
       {
-        "label": "Reach the Gatehouse (r7)",
+        "label": "Reach the Gatehouse",
         "kind": "OR",
         "children": [
           {
-            "label": "r4 (north side): boulder",
+            "label": "North Pass (north side): boulder",
             "kind": "OR",
             "children": [
               {
@@ -644,12 +688,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "Crate Hall (r0) chest, lights",
+                        "label": "Crate Hall chest, lights",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Workshop (r3) chest, lights",
+                        "label": "Workshop chest, lights",
                         "side": false,
                         "detail": null
                       }
@@ -660,12 +704,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "Switch Room (r2) chest, rotate",
+                        "label": "Switch Room chest, rotate",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Metal Cache (r9) chest, sequence",
+                        "label": "Metal Cache chest, sequence",
                         "side": true,
                         "detail": "opened by the Repulsor Badge"
                       }
@@ -683,12 +727,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "North Pass (r4) chest, sequence",
+                        "label": "North Pass chest, sequence",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Pit Pull (r10) chest, count match",
+                        "label": "Pit Pull chest, count match",
                         "side": true,
                         "detail": "opened by the Magnet Glove"
                       }
@@ -699,7 +743,7 @@
             ]
           },
           {
-            "label": "r5 (east side): vines",
+            "label": "East Thicket (east side): vines",
             "kind": "OR",
             "children": [
               {
@@ -712,12 +756,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "Switch Room (r2) chest, rotate",
+                        "label": "Switch Room chest, rotate",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Metal Cache (r9) chest, sequence",
+                        "label": "Metal Cache chest, sequence",
                         "side": true,
                         "detail": "opened by the Repulsor Badge"
                       }
@@ -728,12 +772,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "North Pass (r4) chest, sequence",
+                        "label": "North Pass chest, sequence",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Pit Pull (r10) chest, count match",
+                        "label": "Pit Pull chest, count match",
                         "side": true,
                         "detail": "opened by the Magnet Glove"
                       }
@@ -751,12 +795,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "North Pass (r4) chest, sequence",
+                        "label": "North Pass chest, sequence",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Pit Pull (r10) chest, count match",
+                        "label": "Pit Pull chest, count match",
                         "side": true,
                         "detail": "opened by the Magnet Glove"
                       }
@@ -779,12 +823,12 @@
                         "kind": "OR",
                         "children": [
                           {
-                            "label": "Crate Hall (r0) chest, lights",
+                            "label": "Crate Hall chest, lights",
                             "side": false,
                             "detail": null
                           },
                           {
-                            "label": "Workshop (r3) chest, lights",
+                            "label": "Workshop chest, lights",
                             "side": false,
                             "detail": null
                           }
@@ -795,12 +839,12 @@
                         "kind": "OR",
                         "children": [
                           {
-                            "label": "North Pass (r4) chest, sequence",
+                            "label": "North Pass chest, sequence",
                             "side": false,
                             "detail": null
                           },
                           {
-                            "label": "Pit Pull (r10) chest, count match",
+                            "label": "Pit Pull chest, count match",
                             "side": true,
                             "detail": "opened by the Magnet Glove"
                           }
@@ -813,27 +857,27 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "Storeroom (r1) chest, count match",
+                        "label": "Storeroom chest, count match",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "East Thicket (r5) chest, toggle chain",
+                        "label": "East Thicket chest, toggle chain",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "South Creek (r6) chest, lights",
+                        "label": "South Creek chest, lights",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Gatehouse (r7) chest, sequence",
+                        "label": "Gatehouse chest, sequence",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Log Gap (r8) chest, toggle chain",
+                        "label": "Log Gap chest, toggle chain",
                         "side": true,
                         "detail": null
                       }
@@ -844,7 +888,7 @@
             ]
           },
           {
-            "label": "r6 (south side): fallen log",
+            "label": "South Creek (south side): fallen log",
             "kind": "OR",
             "children": [
               {
@@ -857,12 +901,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "Crate Hall (r0) chest, lights",
+                        "label": "Crate Hall chest, lights",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Workshop (r3) chest, lights",
+                        "label": "Workshop chest, lights",
                         "side": false,
                         "detail": null
                       }
@@ -873,12 +917,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "North Pass (r4) chest, sequence",
+                        "label": "North Pass chest, sequence",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Pit Pull (r10) chest, count match",
+                        "label": "Pit Pull chest, count match",
                         "side": true,
                         "detail": "opened by the Magnet Glove"
                       }
@@ -896,12 +940,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "North Pass (r4) chest, sequence",
+                        "label": "North Pass chest, sequence",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Pit Pull (r10) chest, count match",
+                        "label": "Pit Pull chest, count match",
                         "side": true,
                         "detail": "opened by the Magnet Glove"
                       }
@@ -919,12 +963,12 @@
                     "kind": "OR",
                     "children": [
                       {
-                        "label": "North Pass (r4) chest, sequence",
+                        "label": "North Pass chest, sequence",
                         "side": false,
                         "detail": null
                       },
                       {
-                        "label": "Pit Pull (r10) chest, count match",
+                        "label": "Pit Pull chest, count match",
                         "side": true,
                         "detail": "opened by the Magnet Glove"
                       }
@@ -937,7 +981,7 @@
         ]
       },
       {
-        "label": "Solve the Gatehouse crates (r7). The bag board stays locked until they are solved.",
+        "label": "Solve the Gatehouse crates. The bag board stays locked until they are solved.",
         "children": []
       },
       {
@@ -954,12 +998,12 @@
                 "kind": "OR",
                 "children": [
                   {
-                    "label": "Crate Hall (r0) chest, lights",
+                    "label": "Crate Hall chest, lights",
                     "side": false,
                     "detail": null
                   },
                   {
-                    "label": "Workshop (r3) chest, lights",
+                    "label": "Workshop chest, lights",
                     "side": false,
                     "detail": null
                   }
@@ -970,12 +1014,12 @@
                 "kind": "OR",
                 "children": [
                   {
-                    "label": "Switch Room (r2) chest, rotate",
+                    "label": "Switch Room chest, rotate",
                     "side": false,
                     "detail": null
                   },
                   {
-                    "label": "Metal Cache (r9) chest, sequence",
+                    "label": "Metal Cache chest, sequence",
                     "side": true,
                     "detail": "opened by the Repulsor Badge"
                   }
@@ -993,12 +1037,12 @@
                 "kind": "OR",
                 "children": [
                   {
-                    "label": "Crate Hall (r0) chest, lights",
+                    "label": "Crate Hall chest, lights",
                     "side": false,
                     "detail": null
                   },
                   {
-                    "label": "Workshop (r3) chest, lights",
+                    "label": "Workshop chest, lights",
                     "side": false,
                     "detail": null
                   }
@@ -1009,12 +1053,12 @@
                 "kind": "OR",
                 "children": [
                   {
-                    "label": "North Pass (r4) chest, sequence",
+                    "label": "North Pass chest, sequence",
                     "side": false,
                     "detail": null
                   },
                   {
-                    "label": "Pit Pull (r10) chest, count match",
+                    "label": "Pit Pull chest, count match",
                     "side": true,
                     "detail": "opened by the Magnet Glove"
                   }
@@ -1032,12 +1076,12 @@
                 "kind": "OR",
                 "children": [
                   {
-                    "label": "Switch Room (r2) chest, rotate",
+                    "label": "Switch Room chest, rotate",
                     "side": false,
                     "detail": null
                   },
                   {
-                    "label": "Metal Cache (r9) chest, sequence",
+                    "label": "Metal Cache chest, sequence",
                     "side": true,
                     "detail": "opened by the Repulsor Badge"
                   }
@@ -1048,12 +1092,12 @@
                 "kind": "OR",
                 "children": [
                   {
-                    "label": "North Pass (r4) chest, sequence",
+                    "label": "North Pass chest, sequence",
                     "side": false,
                     "detail": null
                   },
                   {
-                    "label": "Pit Pull (r10) chest, count match",
+                    "label": "Pit Pull chest, count match",
                     "side": true,
                     "detail": "opened by the Magnet Glove"
                   }
@@ -1066,31 +1110,31 @@
     ]
   },
   "map": {
-    "label": "r0 Crate Hall",
+    "label": "Crate Hall",
     "side": false,
     "detail": "chest: Wooden Shaft (lights)",
     "children": [
       {
-        "label": "east: gate, opens when r0 is solved",
+        "label": "east: gate, opens when Crate Hall is solved",
         "children": [
           {
-            "label": "r1 Storeroom",
+            "label": "Storeroom",
             "side": false,
             "detail": "chest: Pyre Crystal (count match)",
             "children": [
               {
-                "label": "south: gate, opens when r1 is solved",
+                "label": "south: gate, opens when Storeroom is solved",
                 "children": [
                   {
-                    "label": "r2 Switch Room",
+                    "label": "Switch Room",
                     "side": false,
                     "detail": "chest: Hardened Steel Head (rotate)",
                     "children": [
                       {
-                        "label": "east: gate, opens when r2 is solved",
+                        "label": "east: gate, opens when Switch Room is solved",
                         "children": [
                           {
-                            "label": "r3 Workshop",
+                            "label": "Workshop",
                             "side": false,
                             "detail": "chest: Wooden Shaft (lights)",
                             "children": [
@@ -1098,7 +1142,7 @@
                                 "label": "north: open",
                                 "children": [
                                   {
-                                    "label": "r4 North Pass",
+                                    "label": "North Pass",
                                     "side": false,
                                     "detail": "chest: Coiled Rope (sequence)",
                                     "children": [
@@ -1106,7 +1150,7 @@
                                         "label": "north: boulder: Heavy Hammer or Rope Ladder",
                                         "children": [
                                           {
-                                            "label": "also linked to r7 Gatehouse (shown above)",
+                                            "label": "also linked to Gatehouse (shown above)",
                                             "children": []
                                           }
                                         ]
@@ -1115,7 +1159,7 @@
                                         "label": "east: open",
                                         "children": [
                                           {
-                                            "label": "also linked to r5 East Thicket (shown above)",
+                                            "label": "also linked to East Thicket (shown above)",
                                             "children": []
                                           }
                                         ]
@@ -1124,7 +1168,7 @@
                                         "label": "west: open",
                                         "children": [
                                           {
-                                            "label": "r9 Metal Cache",
+                                            "label": "Metal Cache",
                                             "side": true,
                                             "detail": "chest: Hardened Steel Head (sequence). Opened by: Repulsor Badge",
                                             "children": []
@@ -1139,7 +1183,7 @@
                                 "label": "east: open",
                                 "children": [
                                   {
-                                    "label": "r5 East Thicket",
+                                    "label": "East Thicket",
                                     "side": false,
                                     "detail": "chest: Pyre Crystal (toggle chain)",
                                     "children": [
@@ -1147,7 +1191,7 @@
                                         "label": "east: vines: Precision Cutter or Tether Hook or fire-augmented Hand Saw",
                                         "children": [
                                           {
-                                            "label": "also linked to r7 Gatehouse (shown above)",
+                                            "label": "also linked to Gatehouse (shown above)",
                                             "children": []
                                           }
                                         ]
@@ -1156,7 +1200,7 @@
                                         "label": "south: open",
                                         "children": [
                                           {
-                                            "label": "r8 Log Gap",
+                                            "label": "Log Gap",
                                             "side": true,
                                             "detail": "chest: Pyre Crystal (toggle chain)",
                                             "children": []
@@ -1171,7 +1215,7 @@
                                 "label": "south: open",
                                 "children": [
                                   {
-                                    "label": "also linked to r6 South Creek (shown above)",
+                                    "label": "also linked to South Creek (shown above)",
                                     "children": []
                                   }
                                 ]
@@ -1184,7 +1228,7 @@
                         "label": "south: open",
                         "children": [
                           {
-                            "label": "r6 South Creek",
+                            "label": "South Creek",
                             "side": false,
                             "detail": "chest: Pyre Crystal (lights)",
                             "children": [
@@ -1192,7 +1236,7 @@
                                 "label": "south: fallen log: Hand Saw or Tether Hook or Rope Ladder",
                                 "children": [
                                   {
-                                    "label": "r7 Gatehouse",
+                                    "label": "Gatehouse",
                                     "side": false,
                                     "detail": "chest: Pyre Crystal (sequence)",
                                     "children": []
@@ -1215,7 +1259,7 @@
         "label": "west: open",
         "children": [
           {
-            "label": "r10 Pit Pull",
+            "label": "Pit Pull",
             "side": true,
             "detail": "chest: Coiled Rope (count match). Opened by: Magnet Glove",
             "children": []
@@ -1237,7 +1281,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1264,7 +1308,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1299,7 +1343,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1307,7 +1351,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1342,7 +1386,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1383,7 +1427,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1391,7 +1435,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1428,7 +1472,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1436,7 +1480,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1444,7 +1488,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1481,7 +1525,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1489,7 +1533,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1497,7 +1541,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1534,7 +1578,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1543,7 +1587,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1580,7 +1624,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1613,7 +1657,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1646,7 +1690,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1687,7 +1731,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1695,7 +1739,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1736,7 +1780,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1777,7 +1821,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1785,7 +1829,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1826,7 +1870,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1871,7 +1915,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1918,7 +1962,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1926,7 +1970,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -1969,7 +2013,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -1977,7 +2021,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -1985,7 +2029,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2028,7 +2072,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2036,7 +2080,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2079,7 +2123,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2087,7 +2131,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2095,7 +2139,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2138,7 +2182,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2146,7 +2190,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2189,7 +2233,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2197,7 +2241,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2205,7 +2249,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2248,7 +2292,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2256,7 +2300,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2264,7 +2308,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2307,7 +2351,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2316,7 +2360,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2359,7 +2403,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2368,7 +2412,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2411,7 +2455,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2419,7 +2463,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2462,7 +2506,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2471,7 +2515,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2514,7 +2558,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2522,7 +2566,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2562,7 +2606,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2571,7 +2615,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2611,7 +2655,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2619,7 +2663,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2659,7 +2703,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2667,7 +2711,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2675,7 +2719,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2715,7 +2759,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2724,7 +2768,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2767,7 +2811,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2775,7 +2819,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2783,7 +2827,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2828,7 +2872,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2836,7 +2880,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2844,7 +2888,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2886,7 +2930,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2894,7 +2938,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -2903,7 +2947,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2945,7 +2989,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -2954,7 +2998,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -2996,7 +3040,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -3005,7 +3049,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -3013,7 +3057,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -3055,7 +3099,7 @@
       "with_side_areas": true,
       "ways_into_gatehouse": [
         {
-          "room": "r4",
+          "room": "North Pass",
           "dir": "north",
           "blocker": "boulder",
           "by": [
@@ -3064,7 +3108,7 @@
           ]
         },
         {
-          "room": "r5",
+          "room": "East Thicket",
           "dir": "east",
           "blocker": "vines",
           "by": [
@@ -3072,7 +3116,7 @@
           ]
         },
         {
-          "room": "r6",
+          "room": "South Creek",
           "dir": "south",
           "blocker": "fallen log",
           "by": [
@@ -3100,7 +3144,7 @@
   "checks": [
     {
       "level": "warn",
-      "text": "r4 North Pass: the hint says Pyre Crystal, but the chest gives Coiled Rope (rooms data). Fix the hint text."
+      "text": "North Pass: the hint says Pyre Crystal, but the chest gives Coiled Rope (rooms data). Fix the hint text."
     },
     {
       "level": "ok",
@@ -3108,21 +3152,249 @@
     },
     {
       "level": "warn",
-      "text": "ZONE_MAP's 'Still to build' is out of date. A metal crate exists (r5 has one, r9 and r10 use one), the rolling-log room is r8 (the Log Gap), and side areas one and two are r9 and r10. Only item 5 (the r2 gate that a Rope Ladder opens later) and item 6 (the full check) are still unbuilt."
+      "text": "ZONE_MAP's 'Still to build' is out of date. Metal crates exist (East Thicket has one, and the Metal Cache and Pit Pull use them), the rolling-log room is the Log Gap, and side areas one and two are the Metal Cache and Pit Pull. Only item 5 (the Switch Room gate that a Rope Ladder opens later) and item 6 (the full check) are still unbuilt."
     },
     {
       "level": "warn",
-      "text": "ZONE_MAP says the lodestone sits in a cache behind the second door in r7. In zone.gd, _check_gate2 adds it to the bag as soon as a shaft and a rope touch, from any room, and the door opens the same way. The harness (route_harness.py) waits until r7 is entered. The harness is stricter, so it still holds, but the wording should say the lodestone comes from the arrangement."
+      "text": "ZONE_MAP says the lodestone sits in a cache behind the second door in the Gatehouse. In zone.gd, _check_gate2 adds it to the bag as soon as a shaft and a rope touch, from any room, and the door opens the same way. The harness (route_harness.py) waits until the Gatehouse is entered. The harness is stricter, so it still holds, but the wording should say the lodestone comes from the arrangement."
     },
     {
       "level": "warn",
-      "text": "The 'impossible' choices in ZONE_MAP (Tether + Ladder, Hand Saw + Cutter, Hammer + Cutter) hold only with the main-route parts. The side areas give a second head (r9) and a second rope (r10), so with them these pairs can be made. The build sets below show both cases."
+      "text": "The 'impossible' choices in ZONE_MAP (Tether + Ladder, Hand Saw + Cutter, Hammer + Cutter) hold only with the main-route parts. The side areas give a second head (Metal Cache) and a second rope (Pit Pull), so with them these pairs can be made. The build sets below show both cases."
     },
     {
       "level": "warn",
-      "text": "ZONE_MAP's route list does not mention that the bag board needs the r7 crates solved (zone.gd _interact: 'The bag board is locked. Solve this room's crate first.'). It is still solvable, since rooms.json has a solution for r7."
+      "text": "ZONE_MAP's route list does not mention that the bag board needs the Gatehouse crates solved (zone.gd _interact: 'The bag board is locked. Solve this room's crate first.'). It is still solvable, since rooms.json has a solution for the Gatehouse."
     }
-  ]
+  ],
+  "graph": {
+    "start_room": "r0",
+    "gate_room": "r7",
+    "rooms": [
+      {
+        "id": "r0",
+        "name": "Crate Hall",
+        "side": false,
+        "part": "shaft",
+        "chest_type": "lights",
+        "needs": null
+      },
+      {
+        "id": "r1",
+        "name": "Storeroom",
+        "side": false,
+        "part": "pyre",
+        "chest_type": "count match",
+        "needs": null
+      },
+      {
+        "id": "r2",
+        "name": "Switch Room",
+        "side": false,
+        "part": "head",
+        "chest_type": "rotate",
+        "needs": null
+      },
+      {
+        "id": "r3",
+        "name": "Workshop",
+        "side": false,
+        "part": "shaft",
+        "chest_type": "lights",
+        "needs": null
+      },
+      {
+        "id": "r6",
+        "name": "South Creek",
+        "side": false,
+        "part": "pyre",
+        "chest_type": "lights",
+        "needs": null
+      },
+      {
+        "id": "r4",
+        "name": "North Pass",
+        "side": false,
+        "part": "rope",
+        "chest_type": "sequence",
+        "needs": null
+      },
+      {
+        "id": "r5",
+        "name": "East Thicket",
+        "side": false,
+        "part": "pyre",
+        "chest_type": "toggle chain",
+        "needs": null
+      },
+      {
+        "id": "r7",
+        "name": "Gatehouse",
+        "side": false,
+        "part": "pyre",
+        "chest_type": "sequence",
+        "needs": null
+      },
+      {
+        "id": "r10",
+        "name": "Pit Pull",
+        "side": true,
+        "part": "rope",
+        "chest_type": "count match",
+        "needs": "magnet"
+      },
+      {
+        "id": "r9",
+        "name": "Metal Cache",
+        "side": true,
+        "part": "head",
+        "chest_type": "sequence",
+        "needs": "repulsor"
+      },
+      {
+        "id": "r8",
+        "name": "Log Gap",
+        "side": true,
+        "part": "pyre",
+        "chest_type": "toggle chain",
+        "needs": null
+      }
+    ],
+    "parts": [
+      {
+        "id": "shaft",
+        "name": "Wooden Shaft",
+        "supply": 2
+      },
+      {
+        "id": "head",
+        "name": "Hardened Steel Head",
+        "supply": 1
+      },
+      {
+        "id": "rope",
+        "name": "Coiled Rope",
+        "supply": 1
+      },
+      {
+        "id": "pyre",
+        "name": "Pyre Crystal",
+        "supply": 4
+      },
+      {
+        "id": "lodestone",
+        "name": "Lodestone",
+        "supply": 1
+      }
+    ],
+    "tools": [
+      {
+        "id": "hammer",
+        "name": "Heavy Hammer",
+        "recipe": [
+          "shaft",
+          "head"
+        ],
+        "bag": true
+      },
+      {
+        "id": "saw",
+        "name": "Hand Saw",
+        "recipe": [
+          "shaft",
+          "rope"
+        ],
+        "bag": true
+      },
+      {
+        "id": "cutter",
+        "name": "Precision Cutter",
+        "recipe": [
+          "head",
+          "rope"
+        ],
+        "bag": true
+      },
+      {
+        "id": "tether",
+        "name": "Tether Hook",
+        "recipe": [
+          "rope"
+        ],
+        "bag": false
+      },
+      {
+        "id": "ladder",
+        "name": "Rope Ladder",
+        "recipe": [
+          "rope"
+        ],
+        "bag": false
+      },
+      {
+        "id": "magnet",
+        "name": "Magnet Glove",
+        "recipe": [
+          "lodestone"
+        ],
+        "bag": false
+      },
+      {
+        "id": "repulsor",
+        "name": "Repulsor Badge",
+        "recipe": [
+          "lodestone"
+        ],
+        "bag": false
+      }
+    ],
+    "obstacles": [
+      {
+        "id": "r4-o",
+        "name": "Boulder",
+        "room": "r4",
+        "room_name": "North Pass",
+        "dir": "north",
+        "clearers": [
+          "hammer",
+          "ladder"
+        ],
+        "aug": false
+      },
+      {
+        "id": "r5-v",
+        "name": "Vines",
+        "room": "r5",
+        "room_name": "East Thicket",
+        "dir": "east",
+        "clearers": [
+          "cutter",
+          "tether"
+        ],
+        "aug": true
+      },
+      {
+        "id": "r6-l",
+        "name": "Fallen log",
+        "room": "r6",
+        "room_name": "South Creek",
+        "dir": "south",
+        "clearers": [
+          "saw",
+          "tether",
+          "ladder"
+        ],
+        "aug": false
+      }
+    ],
+    "bag_tools": [
+      "hammer",
+      "saw",
+      "cutter"
+    ],
+    "aug_part": "pyre",
+    "aug_tool": "saw"
+  }
 }</script>
 <script>
 const D = JSON.parse(document.getElementById('branch-data').textContent);
@@ -3131,13 +3403,267 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
+/* ---------- drawn map ---------- */
+const G = D.graph;
+const ROOM = Object.fromEntries(G.rooms.map(r => [r.id, r]));
+const PART = Object.fromEntries(G.parts.map(p => [p.id, p]));
+const TOOL = Object.fromEntries(G.tools.map(t => [t.id, t]));
+const OBS = G.obstacles;
+const SIDE = G.rooms.filter(r => r.side);
+const crafted = new Set();
+let aug = false;
+let hovered = null;
+
+// what the parts supply is, given a set of crafted tools (side rewards count once their room is open)
+function supplyOf(set) {
+  const supply = {};
+  G.parts.forEach(p => supply[p.id] = p.supply);
+  SIDE.forEach(r => { if (!r.needs || set.has(r.needs)) supply[r.part] = (supply[r.part] || 0) + 1; });
+  return supply;
+}
+function needOf(set, useAug) {
+  const need = {};
+  set.forEach(t => TOOL[t].recipe.forEach(p => need[p] = (need[p] || 0) + 1));
+  if (useAug) need[G.aug_part] = (need[G.aug_part] || 0) + 1;
+  return need;
+}
+// the first part that runs short for this set, or null when the crafts fit
+function shortFor(set, useAug) {
+  const need = needOf(set, useAug), supply = supplyOf(set);
+  for (const p of Object.keys(need)) {
+    if (p !== G.aug_part && need[p] > (supply[p] || 0)) return p;
+  }
+  return null;
+}
+function holdersOf(p, set) {
+  return [...set].filter(t => TOOL[t].recipe.includes(p)).map(t => TOOL[t].name);
+}
+function closedReason(t) {
+  const set = new Set([...crafted, t]);
+  const p = shortFor(set, aug);
+  if (!p) return null;
+  const h = holdersOf(p, crafted);
+  return h.length ? `no ${PART[p].name} left, used by ${h.join(' and ')}` : `no ${PART[p].name} left`;
+}
+function isCleared(o, set, useAug) {
+  return o.clearers.some(t => set.has(t)) || (useAug && set.has(G.aug_tool) && o.aug);
+}
+function reachedWith(set, useAug) {
+  const bag = G.bag_tools.some(t => set.has(t));
+  const cleared = OBS.filter(o => isCleared(o, set, useAug));
+  return { bag, cleared, reached: bag && cleared.length > 0 };
+}
+
+// layout: columns left to right
+const NODE_W = 150, NODE_H = 46, STEP = 56, COL_GAP = 50, PAD_X = 20, PAD_Y = 40;
+const rooms = [...G.rooms.filter(r => !r.side), ...G.rooms.filter(r => r.side)];
+const columns = [
+  { title: 'Start', items: [{ key: 'start', kind: 'start' }] },
+  { title: 'Rooms and chests', items: rooms.map(r => ({ key: 'room:' + r.id, kind: 'room', room: r })) },
+  { title: 'Parts', items: G.parts.map(p => ({ key: 'part:' + p.id, kind: 'part', part: p })) },
+  { title: 'Tools (craft)', items: G.tools.map(t => ({ key: 'tool:' + t.id, kind: 'tool', tool: t })) },
+  { title: 'Ways into the Gatehouse', items: OBS.map(o => ({ key: 'obs:' + o.id, kind: 'obs', obs: o })) },
+  { title: 'Ending', items: [{ key: 'end', kind: 'end' }] },
+];
+const pos = {};
+const canvas = document.getElementById('canvas');
+const colH = columns.map(c => c.items.length * STEP - (STEP - NODE_H));
+const maxH = Math.max(...colH);
+const totalW = PAD_X * 2 + columns.length * NODE_W + (columns.length - 1) * COL_GAP + 20;
+const totalH = PAD_Y + maxH + 30;
+canvas.style.width = totalW + 'px';
+canvas.style.height = totalH + 'px';
+
+const svgNS = 'http://www.w3.org/2000/svg';
+const svg = document.createElementNS(svgNS, 'svg');
+svg.setAttribute('width', totalW);
+svg.setAttribute('height', totalH);
+canvas.appendChild(svg);
+
+const els = {};
+columns.forEach((col, ci) => {
+  const x = PAD_X + ci * (NODE_W + COL_GAP);
+  const top = PAD_Y + (maxH - colH[ci]) / 2;
+  const title = document.createElement('div');
+  title.className = 'col-title';
+  title.style.left = x + 'px';
+  title.style.top = '10px';
+  title.textContent = col.title;
+  canvas.appendChild(title);
+  col.items.forEach((it, i) => {
+    const y = top + i * STEP;
+    const el = document.createElement('div');
+    el.className = 'node';
+    let w = NODE_W, h = NODE_H;
+    if (it.kind === 'start') { el.classList.add('start'); el.textContent = 'Start'; w = 90; h = 36; }
+    if (it.kind === 'room') { el.classList.add('room'); if (it.room.side) el.classList.add('side'); el.innerHTML = `${esc(it.room.name)}<span class="sub">${esc(it.room.chest_type)} chest${it.room.side ? ', side area' : ''}</span>`; }
+    if (it.kind === 'part') { el.classList.add('part'); }
+    if (it.kind === 'tool') { el.classList.add('tool'); }
+    if (it.kind === 'obs') { el.classList.add('obs'); el.innerHTML = `${esc(it.obs.room_name)}: ${esc(it.obs.name.toLowerCase())}<span class="sub"></span>`; }
+    if (it.kind === 'end') { el.classList.add('end'); w = 150; h = 60; el.innerHTML = 'Gatehouse bag door<span class="sub">east exit of the Gatehouse</span>'; }
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.width = w + 'px';
+    el.style.height = h + 'px';
+    canvas.appendChild(el);
+    pos[it.key] = { x, y, w, h };
+    els[it.key] = el;
+    if (it.kind === 'part') el.innerHTML = `${esc(it.part.name)}<span class="sub"></span>`;
+    if (it.kind === 'tool') {
+      el.innerHTML = `${esc(it.tool.name)}<span class="sub"></span>`;
+      el.addEventListener('click', () => toggleTool(it.tool.id));
+      el.addEventListener('mouseenter', () => { hovered = it.tool.id; update(); });
+      el.addEventListener('mouseleave', () => { hovered = null; update(); });
+    }
+  });
+});
+
+// edges
+const edges = [];
+function addEdge(from, to, kind, tool) { edges.push({ from, to, kind, tool }); }
+addEdge('start', 'room:' + G.start_room, 'plain', null);
+G.rooms.forEach(r => addEdge('room:' + r.id, 'part:' + r.part, r.side ? 'side' : 'plain', null));
+addEdge('room:' + G.gate_room, 'part:lodestone', 'dash', null);
+G.tools.forEach(t => {
+  [...new Set(t.recipe)].forEach(p => addEdge('part:' + p, 'tool:' + t.id, 'plain', t.id));
+  if (t.id === G.aug_tool) addEdge('part:' + G.aug_part, 'tool:' + t.id, 'dash-aug', t.id);
+});
+G.rooms.filter(r => r.needs).forEach(r => addEdge('tool:' + r.needs, 'room:' + r.id, 'side', r.needs));
+OBS.forEach(o => {
+  o.clearers.forEach(t => addEdge('tool:' + t, 'obs:' + o.id, 'plain', t));
+  if (o.aug) addEdge('tool:' + G.aug_tool, 'obs:' + o.id, 'dash-aug', G.aug_tool);
+  addEdge('obs:' + o.id, 'end', 'plain', null);
+});
+G.tools.filter(t => t.bag).forEach(t => addEdge('tool:' + t.id, 'end', 'bag', t.id));
+
+const edgeEls = edges.map(e => {
+  const p = document.createElementNS(svgNS, 'path');
+  p.setAttribute('class', e.kind === 'side' ? 'side' : e.kind === 'bag' ? 'bag' : e.kind.startsWith('dash') ? 'dash' : '');
+  svg.appendChild(p);
+  return { e, p };
+});
+function drawEdges() {
+  edgeEls.forEach(({ e, p }) => {
+    const a = pos[e.from], b = pos[e.to];
+    if (!a || !b) return;
+    let x1, x2;
+    const y1 = a.y + a.h / 2, y2 = b.y + b.h / 2;
+    if (b.x > a.x) { x1 = a.x + a.w; x2 = b.x; } else { x1 = a.x; x2 = b.x + b.w; }
+    const mx = (x1 + x2) / 2;
+    p.setAttribute('d', `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}`);
+  });
+}
+
+function toggleTool(id) {
+  if (crafted.has(id)) {
+    crafted.delete(id);
+    if (id === G.aug_tool) aug = false;
+  } else if (!closedReason(id)) {
+    crafted.add(id);
+  }
+  update();
+}
+
+document.getElementById('reset').addEventListener('click', () => { crafted.clear(); aug = false; update(); });
+document.getElementById('aug').addEventListener('click', () => { if (crafted.has(G.aug_tool)) { aug = !aug; update(); } });
+
+function update() {
+  const augOn = document.getElementById('aug');
+  augOn.disabled = !crafted.has(G.aug_tool);
+  augOn.textContent = (aug ? 'Fire-augmented Hand Saw: on' : 'Fire-augment the Hand Saw (uses a Pyre Crystal)');
+
+  // tools
+  const sup = supplyOf(crafted), need = needOf(crafted, aug);
+  G.tools.forEach(t => {
+    const el = els['tool:' + t.id];
+    const reason = crafted.has(t.id) ? null : closedReason(t.id);
+    el.className = 'node tool' + (crafted.has(t.id) ? ' crafted' : '') + (reason ? ' closed' : '');
+    el.classList.toggle('preview', hovered === t.id && !crafted.has(t.id) && !reason);
+    el.title = reason ? `Closed off: ${reason}` : '';
+    const sub = el.querySelector('.sub');
+    sub.textContent = crafted.has(t.id) ? 'crafted (click to take back)' : reason ? `closed: ${reason}` : 'click to craft';
+  });
+  // parts: how many are still left
+  G.parts.forEach(p => {
+    const left = (sup[p.id] || 0) - (need[p.id] || 0);
+    const el = els['part:' + p.id];
+    el.querySelector('.sub').textContent = p.id === G.aug_part ? 'plenty' : `${left} left`;
+    el.style.opacity = left < 0 ? '0.5' : '1';
+  });
+  // obstacles: cleared when a crafted tool (or the augment) clears them
+  OBS.forEach(o => {
+    const el = els['obs:' + o.id];
+    const cleared = isCleared(o, crafted, aug);
+    const previewOpens = hovered && !crafted.has(hovered) && isCleared(o, new Set([...crafted, hovered]), aug) && !isCleared(o, crafted, aug);
+    el.className = 'node obs' + (cleared ? ' cleared' : '') + (previewOpens ? ' preview' : '');
+    el.querySelector('.sub').textContent = cleared ? 'open' : 'closed: needs ' + o.clearers.map(t => TOOL[t].name).join(' or ') + (o.aug ? ' or augmented saw' : '');
+  });
+  // the ending
+  const state = reachedWith(crafted, aug);
+  const hoverState = hovered && !crafted.has(hovered) ? reachedWith(new Set([...crafted, hovered]), aug) : null;
+  const endEl = els['end'];
+  endEl.className = 'node end' + (state.reached ? ' reached' : ' locked') + (hoverState && hoverState.reached && !state.reached ? ' preview' : '');
+
+  // edges
+  edgeEls.forEach(({ e, p }) => {
+    const tool = e.tool;
+    let cls = e.kind === 'side' ? 'side' : e.kind === 'bag' ? 'bag' : e.kind.startsWith('dash') ? 'dash' : '';
+    let lit = false, faded = false;
+    if (tool) {
+      lit = crafted.has(tool) && (e.kind !== 'dash-aug' || aug);
+      faded = !crafted.has(tool) && !!closedReason(tool);
+    } else if (e.to === 'end') {
+      lit = state.reached && isCleared(OBS.find(o => 'obs:' + o.id === e.from), crafted, aug);
+    } else if (e.from.startsWith('room:') && e.to.startsWith('part:')) {
+      const room = ROOM[e.from.slice(5)];
+      if (room.side) { lit = !room.needs || crafted.has(room.needs); faded = !lit; }
+    } else if (e.from === 'start') {
+      lit = true;
+    }
+    p.setAttribute('class', [cls, lit ? 'lit' : '', faded ? 'faded' : ''].join(' ').trim());
+  });
+
+  // status line
+  const lines = [];
+  if (hovered && !crafted.has(hovered)) {
+    const t = TOOL[hovered];
+    const would = reachedWith(new Set([...crafted, hovered]), aug);
+    const opens = would.cleared.filter(o => !isCleared(o, crafted, aug)).map(o => o.room_name + ' (' + o.name.toLowerCase() + ')');
+    const r = closedReason(hovered);
+    if (r) lines.push(`<b>${esc(t.name)}</b> cannot be made: ${esc(r)}.`);
+    else {
+      lines.push(`<b>${esc(t.name)}</b> would open: ${opens.length ? esc(opens.join(', ')) : 'nothing new'}.`);
+      const after = [...new Set([...crafted, hovered])];
+      const closes = G.tools.filter(x => x.id !== hovered && !crafted.has(x.id) && shortFor(new Set([...after, x.id]), aug)).map(x => x.name);
+      lines.push(`It would close off: ${closes.length ? esc(closes.join(', ')) : 'nothing'}.`);
+    }
+  }
+  const made = G.tools.filter(t => crafted.has(t.id)).map(t => t.name);
+  lines.unshift(made.length ? `Crafted: <b>${esc(made.join(', '))}</b>${aug ? ' (Hand Saw augmented)' : ''}.` : 'Nothing crafted yet.');
+  const closedNow = G.tools.filter(t => !crafted.has(t.id) && closedReason(t.id)).map(t => `${t.name} (${closedReason(t.id)})`);
+  if (closedNow.length) lines.push(`Closed off: ${esc(closedNow.join('; '))}.`);
+  if (state.reached) {
+    lines.push(`<b>The ending is reachable.</b> Way in: ${esc(state.cleared.map(o => o.room_name).join(', '))}. Bag tool: ${esc(G.tools.filter(t => t.bag && crafted.has(t.id)).map(t => t.name).join(', '))}. The Gatehouse crates must also be solved.`);
+  } else {
+    const why = [];
+    if (!state.bag) why.push('craft a bag-board tool (' + G.tools.filter(t => t.bag).map(t => t.name).join(', ') + ')');
+    if (!state.cleared.length) why.push('clear a way into the Gatehouse');
+    lines.push(`The ending is not reachable yet: ${esc(why.join(' and '))}.`);
+  }
+  document.getElementById('status').innerHTML = lines.join('<br>');
+  drawEdges();
+}
+
+update();
+
+/* ---------- detail: tree, table, checks ---------- */
+
 // one renderer for the ending tree and the map tree
-// node: {label, kind ('AND' | 'OR' | undefined), detail, side, children}
+// node: {label, kind ('AND' | 'OR'), detail, side, children}
 function renderNode(n, depth) {
   const hasKids = n.children && n.children.length > 0;
   const wrap = document.createElement(hasKids ? 'details' : 'div');
   if (hasKids) {
-    wrap.className = 'node';
     if (depth < 3) wrap.open = true;
     const s = document.createElement('summary');
     s.innerHTML = renderLabel(n, depth);
@@ -3166,7 +3692,6 @@ function renderLabel(n, depth) {
 document.getElementById('ending').appendChild(renderNode(D.ending, 0));
 document.getElementById('map').appendChild(renderNode(D.map, 0));
 
-// build sets table
 function renderSets() {
   const onlyMain = document.getElementById('onlyMain').checked;
   const onlyAug = document.getElementById('onlyAug').checked;
@@ -3178,14 +3703,14 @@ function renderSets() {
     if (!onlyAug && s.augment) continue;
     shown++;
     const tools = s.tools.length ? s.tools.join(', ') : '(none)';
-    const aug = s.augment ? ' <span class="tag side">augmented saw</span>' : '';
+    const augTag = s.augment ? ' <span class="tag side">augmented saw</span>' : '';
     const ways = s.ways_into_gatehouse.map(w =>
       `${esc(w.room)} ${esc(w.dir)} (${esc(w.blocker)}): ${esc(w.by.join(' or '))}`).join('<br>');
     const closes = s.closes_off.length
       ? s.closes_off.map(c => `${esc(c.tool)} (no ${esc(c.short)} left)`).join('<br>')
       : '<span class="no">nothing</span>';
     body.insertAdjacentHTML('beforeend', `<tr>
-      <td>${esc(tools)}${aug}</td>
+      <td>${esc(tools)}${augTag}</td>
       <td class="${s.main_route ? 'yes' : 'no'}">${s.main_route ? 'yes' : 'no'}</td>
       <td class="${s.with_side_areas ? 'yes' : 'no'}">${s.with_side_areas ? 'yes' : 'no'}</td>
       <td>${ways}</td>
@@ -3197,7 +3722,6 @@ document.getElementById('onlyMain').addEventListener('change', renderSets);
 document.getElementById('onlyAug').addEventListener('change', renderSets);
 renderSets();
 
-// checks
 const checks = document.getElementById('checks');
 for (const c of D.checks) {
   const li = document.createElement('li');

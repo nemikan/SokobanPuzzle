@@ -186,7 +186,7 @@ for k in range(len(USE_TOOLS) + 1):
                 if aug and "saw" in tools and r["blocker"] in AUG_TILES:
                     ok.append("fire-augmented " + ITEM_NAMES["saw"])
                 if ok:
-                    ways.append({"room": r["room"], "dir": DIR_NAME[r["dir"]],
+                    ways.append({"room": ROOMS[r["room"]]["name"], "dir": DIR_NAME[r["dir"]],
                                  "blocker": TILE_NAME[r["blocker"]], "by": ok})
             BUILD_SETS.append({
                 "tools": [ITEM_NAMES[t] for t in USE_TOOLS if t in tools],
@@ -207,7 +207,7 @@ def part_node(p):
             detail = None
             if c["side"] and c["needs"]:
                 detail = f"opened by the {ITEM_NAMES[c['needs']]}"
-            kids.append({"label": f"{ROOMS[c['room']]['name']} ({c['room']}) chest, {c['type'].replace('_', ' ')}",
+            kids.append({"label": f"{ROOMS[c['room']]['name']} chest, {c['type'].replace('_', ' ')}",
                          "side": c["side"], "detail": detail})
     if p == "lodestone":
         kids.append({"label": "second-door arrangement: a shaft and a rope touching in the bag (latched once)"})
@@ -243,15 +243,15 @@ for r in INTO_R7:
     kids = [tool_node(t) for t in USE_TOOLS if r["blocker"] in CLEARS[t]]
     if r["blocker"] in AUG_TILES:
         kids.append(aug_node())
-    obstacle_nodes.append({"label": f"{r['room']} ({DIR_NAME[r['dir']]} side): {TILE_NAME[r['blocker']]}",
+    obstacle_nodes.append({"label": f"{ROOMS[r['room']]['name']} ({DIR_NAME[r['dir']]} side): {TILE_NAME[r['blocker']]}",
                            "kind": "OR", "children": kids})
 
 ENDING = {
-    "label": "Ending: the east bag door of r7",
+    "label": "Ending: the east bag door of the Gatehouse",
     "kind": "AND",
     "children": [
-        {"label": "Reach the Gatehouse (r7)", "kind": "OR", "children": obstacle_nodes},
-        {"label": "Solve the Gatehouse crates (r7). The bag board stays locked until they are solved.",
+        {"label": "Reach the Gatehouse", "kind": "OR", "children": obstacle_nodes},
+        {"label": "Solve the Gatehouse crates. The bag board stays locked until they are solved.",
          "children": []},
         {"label": "Hold a bag-board tool and fit it in its slot", "kind": "OR",
          "children": [tool_node(t) for t in BAG_TOOLS]},
@@ -271,7 +271,7 @@ def gap_text(room, blk):
     if blk == ".":
         return "open"
     if blk == "g":
-        return f"gate, opens when {room} is solved"
+        return f"gate, opens when {ROOMS[room]['name']} is solved"
     if blk == "k":
         return "bag door, opens when the bag board fits"
     return f"{TILE_NAME[blk]}: " + " or ".join(clearers_text(blk))
@@ -281,7 +281,7 @@ def room_node(rid):
     r = ROOMS[rid]
     chest = f"chest: {ITEM_NAMES[r['chest']['item']]} ({r['chest']['type'].replace('_', ' ')})"
     needs = f". Opened by: {ITEM_NAMES[r['needs'][0]]}" if r["side"] and r["needs"] else ""
-    return {"label": f"{rid} {r['name']}", "side": r["side"], "detail": chest + needs, "children": []}
+    return {"label": r["name"], "side": r["side"], "detail": chest + needs, "children": []}
 
 
 # a breadth-first tree: each room hangs under the first route that reaches it, so the depth is the fewest gates
@@ -301,7 +301,7 @@ while queue:
                 continue
             seen_edges.add(edge)
             nodes[rid]["children"].append({"label": label, "children": [
-                {"label": f"also linked to {other} {ROOMS[other]['name']} (shown above)", "children": []}]})
+                {"label": f"also linked to {ROOMS[other]['name']} (shown above)", "children": []}]})
         else:
             nodes[other] = room_node(other)
             parent[other] = rid
@@ -321,7 +321,7 @@ PART_IDS = ("shaft", "head", "rope", "pyre", "lodestone")
 for rid, r in ROOMS.items():
     for p in PART_IDS:
         if ITEM_NAMES[p] in r["hint"] and p != r["chest"]["item"]:
-            CHECKS.append({"level": "warn", "text": f"{rid} {r['name']}: the hint says {ITEM_NAMES[p]}, but the chest "
+            CHECKS.append({"level": "warn", "text": f"{r['name']}: the hint says {ITEM_NAMES[p]}, but the chest "
                            f"gives {ITEM_NAMES[r['chest']['item']]} (rooms data). Fix the hint text."})
 
 # 2. ZONE_MAP's chest column matches the room data
@@ -334,31 +334,56 @@ for line in room_table.splitlines():
     if rid in ROOMS:
         item = ROOMS[rid]["chest"]["item"]
         if item not in re.findall(r"[a-z]+", cell):
-            CHECKS.append({"level": "warn", "text": f"ZONE_MAP lists {rid}'s chest as '{m.group(2).strip()}', "
+            CHECKS.append({"level": "warn", "text": f"ZONE_MAP lists {ROOMS[rid]['name']}'s chest as '{m.group(2).strip()}', "
                            f"but the room data gives {item}."})
 CHECKS.append({"level": "ok", "text": "ZONE_MAP's room table (chest column) was checked against the room data."})
 
 # 3. every room has a crate solution
 for rid, r in ROOMS.items():
     if not r["solved_in_data"]:
-        CHECKS.append({"level": "warn", "text": f"{rid} has no crate solution in its data."})
+        CHECKS.append({"level": "warn", "text": f"{r['name']} has no crate solution in its data."})
 
 # 4. notes checked by hand against the code, with evidence
 CHECKS += [
-    {"level": "warn", "text": "ZONE_MAP's 'Still to build' is out of date. A metal crate exists (r5 has one, r9 and r10 "
-     "use one), the rolling-log room is r8 (the Log Gap), and side areas one and two are r9 and r10. Only item 5 "
-     "(the r2 gate that a Rope Ladder opens later) and item 6 (the full check) are still unbuilt."},
-    {"level": "warn", "text": "ZONE_MAP says the lodestone sits in a cache behind the second door in r7. In zone.gd, "
+    {"level": "warn", "text": "ZONE_MAP's 'Still to build' is out of date. Metal crates exist (East Thicket has one, and the "
+     "Metal Cache and Pit Pull use them), the rolling-log room is the Log Gap, and side areas one and two are the Metal "
+     "Cache and Pit Pull. Only item 5 (the Switch Room gate that a Rope Ladder opens later) and item 6 (the full check) "
+     "are still unbuilt."},
+    {"level": "warn", "text": "ZONE_MAP says the lodestone sits in a cache behind the second door in the Gatehouse. In zone.gd, "
      "_check_gate2 adds it to the bag as soon as a shaft and a rope touch, from any room, and the door opens the same "
-     "way. The harness (route_harness.py) waits until r7 is entered. The harness is stricter, so it still holds, but the "
+     "way. The harness (route_harness.py) waits until the Gatehouse is entered. The harness is stricter, so it still holds, but the "
      "wording should say the lodestone comes from the arrangement."},
     {"level": "warn", "text": "The 'impossible' choices in ZONE_MAP (Tether + Ladder, Hand Saw + Cutter, Hammer + Cutter) "
-     "hold only with the main-route parts. The side areas give a second head (r9) and a second rope (r10), so with "
+     "hold only with the main-route parts. The side areas give a second head (Metal Cache) and a second rope (Pit Pull), so with "
      "them these pairs can be made. The build sets below show both cases."},
-    {"level": "warn", "text": "ZONE_MAP's route list does not mention that the bag board needs the r7 crates solved "
+    {"level": "warn", "text": "ZONE_MAP's route list does not mention that the bag board needs the Gatehouse crates solved "
      "(zone.gd _interact: 'The bag board is locked. Solve this room's crate first.'). It is still solvable, since "
-     "rooms.json has a solution for r7."},
+     "rooms.json has a solution for the Gatehouse."},
 ]
+
+# ---------- data for the drawn view ----------
+
+GATE = "r7"
+assert all(r["room"] for r in INTO_R7) and all(l["b"] == GATE for l in LINKS if GATE in (l["a"], l["b"]) and l["blocker"] in "olv")
+main_order = [rid for rid in nodes if not ROOMS[rid]["side"]]
+side_order = [rid for rid in nodes if ROOMS[rid]["side"]]
+GRAPH = {
+    "start_room": "r0",
+    "gate_room": GATE,
+    "rooms": [{"id": rid, "name": ROOMS[rid]["name"], "side": ROOMS[rid]["side"],
+               "part": ROOMS[rid]["chest"]["item"], "chest_type": ROOMS[rid]["chest"]["type"].replace("_", " "),
+               "needs": ROOMS[rid]["needs"][0] if ROOMS[rid]["needs"] else None}
+              for rid in main_order + side_order],
+    "parts": [{"id": p, "name": ITEM_NAMES[p], "supply": MAIN_SUPPLY.get(p, 0)} for p in PART_IDS],
+    "tools": [{"id": t, "name": ITEM_NAMES[t], "recipe": RECIPE[t], "bag": t in BAG_TOOLS} for t in USE_TOOLS],
+    "obstacles": [{"id": f"{r['room']}-{r['blocker']}", "name": TILE_NAME[r["blocker"]].capitalize(),
+                   "room": r["room"], "room_name": ROOMS[r["room"]]["name"], "dir": DIR_NAME[r["dir"]],
+                   "clearers": [t for t in USE_TOOLS if r["blocker"] in CLEARS[t]],
+                   "aug": r["blocker"] in AUG_TILES} for r in INTO_R7],
+    "bag_tools": BAG_TOOLS,
+    "aug_part": "pyre",
+    "aug_tool": "saw",
+}
 
 # ---------- write ----------
 
@@ -377,6 +402,7 @@ data = {
     "map": MAP_TREE,
     "build_sets": BUILD_SETS,
     "checks": CHECKS,
+    "graph": GRAPH,
 }
 
 os.makedirs(OUT_DIR, exist_ok=True)

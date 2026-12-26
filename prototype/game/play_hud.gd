@@ -166,3 +166,20 @@ static func prompt(z, font: Font) -> void:
 	z.draw_rect(r, CHIP_BG)
 	z.draw_rect(r, GOLD, false, 2.0)
 	z.draw_string(font, r.position + Vector2(6, 19), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+
+
+# A bar of key caps, centred on the screen at height y: each entry is [key, action].
+static func key_bar(z, font: Font, keys: Array, y: float) -> void:
+	var total := 0.0
+	for k in keys:
+		total += 30.0 + 8.0 + font.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28.0
+	var x := (1280.0 - total + 28.0) * 0.5
+	for k in keys:
+		var kw := 14.0 + font.get_string_size(k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+		var r := Rect2(x, y, kw, 30)
+		z.draw_rect(r, CHIP_BG)
+		z.draw_rect(r, GOLD, false, 2.0)
+		z.draw_string(font, r.position + Vector2(7, 22), k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+		z.draw_string(font, Vector2(x + kw + 8, y + 22), k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT)
+		x += kw + 8.0 + font.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28.0
+

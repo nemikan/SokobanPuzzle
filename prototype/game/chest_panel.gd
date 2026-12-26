@@ -13,13 +13,15 @@ const SLOT_BG := Color(0.12, 0.10, 0.18)
 const GEM_COLORS := [Color(0.90, 0.30, 0.30), Color(0.35, 0.55, 1.00), Color(0.35, 0.85, 0.40), Color(0.95, 0.80, 0.30)]
 
 const TITLES := {"lights": "Light Panel", "rotate": "Pipe Panel", "sequence": "Color Panel", "toggle_chain": "Switch Panel", "count_match": "Counter Panel"}
+# the goal first, then how a press works; the rules are the ones the solver checks (see game/panels/)
 const HINTS := {
-	"lights": "A press flips a light and its neighbors.",
-	"rotate": "A press turns a pipe a quarter turn. Connect the light to the exit.",
-	"sequence": "Press the colors in the order the room gives.",
-	"toggle_chain": "A press flips its row and the row below it.",
-	"count_match": "Each button adds its step to the display. Make it show the target.",
+	"lights": "Goal: turn every light off. A press flips a light and its neighbors.",
+	"rotate": "Goal: every pipe upright, in gold. A press turns one pipe a quarter turn.",
+	"sequence": "Goal: press the colors in the order the room gives.",
+	"toggle_chain": "Goal: each row reads on, off, on. A press flips its row and the row below.",
+	"count_match": "Goal: make the display show the target. Each button adds its step.",
 }
+const KEYS := [["Z", "Undo"], ["R", "Reset"], ["E", "Press"], ["Esc", "Leave"]]
 
 
 static func draw(z, font: Font) -> void:
@@ -39,6 +41,7 @@ static func draw(z, font: Font) -> void:
 	else:
 		_tiles(z, font, st, kind, x, w)
 	PlayHud.paragraph(z, font, Vector2(x, BOX.end.y - 92), HINTS.get(kind, ""), w, 16, MUTED, 3)
+	PlayHud.key_bar(z, font, KEYS, 540.0)
 
 
 static func _gem(z, r: Rect2, col: Color, selected: bool) -> void:
@@ -103,12 +106,28 @@ static func _tiles(z, font: Font, st, kind: String, x: float, w: float) -> void:
 				z.draw_rect(tr.grow(-14), Color(1.0, 0.96, 0.7))
 		else:
 			z.draw_rect(tr, Color(0.20, 0.18, 0.30))
-			var centre := tr.get_center()
-			for dv in [Vector2(0, -1), Vector2(1, 0)]:
-				var v: Vector2 = dv.rotated(int(st[i]) * PI / 2.0)
-				z.draw_line(centre, centre + v * 34.0, Color(0.95, 0.80, 0.30), 10.0)
-		if i == z.panel_cursor:
-			z.draw_rect(tr.grow(8), Color(1, 1, 1, 0.9), false, 3.0)
+			_pipe(z, tr, int(st[i]))
+	# the cursor is drawn last, so the tiles beside it cannot cover it
+	var cr := Rect2(gx + (z.panel_cursor % 3) * step, gy + (z.panel_cursor / 3) * step, 84, 84).grow(8)
+	z.draw_rect(cr, Color(1, 1, 1, 0.95), false, 3.0)
+
+
+# An elbow pipe through the tile centre, from the middle of one edge to the middle of the next, so neighbours meet
+# at the tile edge. Upright (state 0) pipes are bright gold; the others are dim.
+static func _pipe(z, tr: Rect2, turn: int) -> void:
+	var lit := turn == 0
+	var col := Color(0.98, 0.82, 0.30) if lit else Color(0.42, 0.34, 0.20)
+	var edge := Color(0.10, 0.07, 0.04)
+	var centre := tr.get_center()
+	var half := tr.size.x * 0.5
+	var dirs := [Vector2(0, -1), Vector2(1, 0)]
+	var ends := []
+	for dv in dirs:
+		ends.append(centre + dv.rotated(turn * PI / 2.0) * half)
+	for e in ends:
+		z.draw_line(centre, e, edge, 16.0)
+	for e in ends:
+		z.draw_line(centre, e, col, 10.0)
 
 
 static func _counter(z, font: Font, st, x: float, w: float) -> void:

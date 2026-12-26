@@ -757,6 +757,8 @@ func _panel_input() -> void:
 	if mv != Vector2i.ZERO:
 		if kind == "sequence":
 			panel_cursor = clampi(panel_cursor + mv.x, 0, 3)
+		elif kind == "count_match":
+			panel_cursor = clampi(panel_cursor + mv.x, 0, 2)
 		else:
 			var r := clampi(panel_cursor / 3 + mv.y, 0, 2)
 			var c := clampi(panel_cursor % 3 + mv.x, 0, 2)
@@ -775,10 +777,25 @@ func _draw_panel(font: Font) -> void:
 	var st = _panel_state(panel_room, hist)
 	var box := Rect2(ORIGIN + Vector2(200, 100), Vector2(368, 340))
 	_panel(box)
-	var titles := {"lights": "Light panel", "rotate": "Pipe panel", "sequence": "Colour panel"}
+	var titles := {"lights": "Light panel", "rotate": "Pipe panel", "sequence": "Colour panel", "toggle_chain": "Switch panel", "count_match": "Counter panel"}
 	draw_string(font, box.position + Vector2(20, 32), titles[kind], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
 	var bo := box.position + Vector2(44, 56)
-	if kind == "sequence":
+	if kind == "count_match":
+		# the display shows the running total; each button adds its step (mod 10)
+		draw_rect(Rect2(bo + Vector2(60, 0), Vector2(160, 56)), Color(0.05, 0.05, 0.1))
+		draw_rect(Rect2(bo + Vector2(60, 0), Vector2(160, 56)), HUD_EDGE, false, 2.0)
+		draw_string(font, bo + Vector2(60, 40), str(int(st)), HORIZONTAL_ALIGNMENT_CENTER, 160, 36, EXIT_C)
+		var target: int = int(ROOMS[panel_room]["chest"]["start"][0])
+		draw_string(font, bo + Vector2(60, 80), "target %d" % target, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, MUTED_C)
+		for k in 3:
+			var br := Rect2(bo + Vector2(k * 96, 110), Vector2(80, 64))
+			draw_rect(br, Color(0.3, 0.27, 0.5))
+			draw_rect(br, HUD_EDGE, false, 2.0)
+			if k == panel_cursor:
+				draw_rect(br.grow(3), Color.WHITE, false, 2.0)
+			draw_string(font, br.position + Vector2(0, 40), "+%d" % int(ROOMS[panel_room]["chest"]["start"][1 + k]), HORIZONTAL_ALIGNMENT_CENTER, 80, 22, TEXT_C)
+		draw_string(font, box.position + Vector2(20, 292), "Each button adds its step to the display. Make it show the target.", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
+	elif kind == "sequence":
 		for k in 4:
 			var rr := Rect2(bo + Vector2(k * 76, 60), Vector2(64, 64))
 			draw_rect(rr, SEQ_COLORS[k])
@@ -793,7 +810,7 @@ func _draw_panel(font: Font) -> void:
 			var r := i / 3
 			var c := i % 3
 			var rr := Rect2(bo + Vector2(c * 72, r * 72), Vector2(64, 64))
-			if kind == "lights":
+			if kind == "lights" or kind == "toggle_chain":
 				draw_rect(rr, Color(0.9, 0.78, 0.3) if st[i] == 1 else Color(0.18, 0.15, 0.3))
 			else:
 				draw_rect(rr, Color(0.2, 0.18, 0.3))
@@ -805,7 +822,8 @@ func _draw_panel(font: Font) -> void:
 			draw_rect(rr, HUD_EDGE, false, 2.0)
 			if i == panel_cursor:
 				draw_rect(rr.grow(3), Color.WHITE, false, 2.0)
-		var hint := "A press flips a light and its neighbours." if kind == "lights" else "A press turns a pipe a quarter turn. Connect the light."
+		var hints := {"lights": "A press flips a light and its neighbours.", "rotate": "A press turns a pipe a quarter turn. Connect the light.", "toggle_chain": "A press flips its row and the row below it."}
+		var hint: String = hints.get(kind, "")
 		draw_string(font, box.position + Vector2(20, 306), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
 	draw_string(font, box.position + Vector2(20, 326), "Arrows move · E press · Z undo · R reset · Esc close", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
 

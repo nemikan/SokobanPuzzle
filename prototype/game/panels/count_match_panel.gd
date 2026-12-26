@@ -16,4 +16,4 @@ static func solved(start: Array, history: Array) -> bool:
 
 
 static func press_limit(_start: Array) -> int:
-	return 9
+	return 3  # three step buttons

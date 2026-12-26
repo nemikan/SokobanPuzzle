@@ -28,7 +28,7 @@ The bag door ("k") opens when the bag board is solved.
 | Hardened Steel Head | 2 | r2 chest, r9 Metal Cache (side area) |
 | Coiled Rope | 2 | r4 chest, r10 Pit Pull (side area) |
 | Pyre Crystal | 4 | r1, r5, r6, r7 chests (not limited in the design) |
-| Lodestone | 1 | second-door cache in r7 (shaft and rope touching in the bag) |
+| Lodestone | 1 | second-door cache in r7. It opens only in the Gatehouse, once a shaft and a rope touch in the bag. |
 
 ## What each tool opens
 
@@ -43,8 +43,9 @@ The bag door ("k") opens when the bag board is solved.
 | Magnet Glove | lodestone | pulls a metal crate |
 | Repulsor Badge | lodestone | pushes a metal crate |
 
-The bag board takes only the three bag-board tools (hammer, saw, cutter). The bag door needs every
-crafted bag-board tool in its slot.
+The bag board takes only the three bag-board tools (hammer, saw, cutter). The bag board itself stays locked
+until the Gatehouse crate is solved. The bag door then needs every crafted bag-board tool in its slot, and at
+least one must exist.
 
 ## Choices and the route to the ending
 
@@ -61,27 +62,26 @@ Every set of choices, with the route to the ending (E, the bag door):
 3. **Hammer alone:** boulder by hammer (r4), bag board takes the hammer. Ending: r4 → r7.
 4. **Hand Saw alone (shaft + rope):** log by saw (r6), bag board takes the saw. Ending: r6 → r7.
 5. **Precision Cutter alone (head + rope):** vines by cutter (r5); the boulder needs a hammer or a ladder, and both are gone (head and rope are spent). So the route is r5 → r7 only, which is still a route. Bag board takes the cutter. Ending: r5 → r7.
-6. **Tether + Ladder:** impossible, both need the one rope.
-7. **Hand Saw + Cutter:** impossible, both need the one rope.
-8. **Hammer + Cutter:** impossible, both need the one head.
+6. **Tether + Ladder:** impossible in the main route, both need the one rope (the Pit Pull rope can make it possible).
+7. **Hand Saw + Cutter:** impossible in the main route, both need the one rope (the Pit Pull rope can make it possible).
+8. **Hammer + Cutter:** impossible in the main route, both need the one head (the Metal Cache head can make it possible).
 
 Checked on paper: no set of choices leaves the ending unreachable. The worst case is choice 5, where the
 boulder route is lost but the vine route stays. The route through the second door (r7 shortcut at (9,3))
 is optional and needs a shaft and a rope touching in the bag. The ending never depends on it.
 
-## Still to build, in order
+## Status
 
-1. Metal crate with solver support (the solver reads 'm' as a metal crate).
-2. Rolling-log room (a room that uses the log, which exists in the game and solver).
-3. Side area one: opened only by a specific tool (proposed: a Repulsor Badge pushes a metal crate off a
-   switch to open a cache with a reward worth choosing for).
-4. Side area two: opened only by a different specific tool (proposed: a Magnet Glove pulls a metal crate
-   across a gap to reach a second cache).
-5. One early obstacle that comes back later (proposed: an r2 gate that a later tool, the Rope Ladder, opens
-   from the other side).
-6. Check over every combination, including a full bag and dropped items.
+Done: the rolling log (player and crate push it), the Log Gap (r8), the Metal Cache (r9, Repulsor Badge), the
+Pit Pull (r10, Magnet Glove), each side chest with its own puzzle, the metal crate rule and look, the colour
+lock with shapes, the crafting-state route check (`tools/route_harness.py`), backpack drag and item art, shorter
+hints, and the smooth walk.
 
-The side areas must not be needed for the ending; the paper check above is repeated for each new piece.
+Still to do: a scripted replay of the lodestone crafting orders in the real game, and the Metal Cache and Pit Pull
+depth pass (the Log Gap got one; the other two are still simpler puzzles).
+
+Route check: `tools/route_harness.py` explores every order of collecting, crafting and augmenting, and checks that
+every reachable state can still reach the ending (no drop action, since a dropped part is picked up again).
 
 ## Side areas (optional, not needed for the ending)
 

@@ -208,6 +208,7 @@ var cooldown := 0.0
 var anim_t := 1.0
 var player_from := Vector2i(2, 4)
 var box_anim := {}
+var buffered_dir := ""  # one turn pressed during a step, applied when the step ends
 const ANIM_TIME := 0.12
 
 
@@ -467,8 +468,9 @@ func _start_anim(from: Vector2i) -> void:
 	box_anim = {}
 
 
+# Linear, not smoothstep: a held walk keeps one speed, so steps join without a stop at every cell.
 func _ease() -> float:
-	return anim_t * anim_t * (3.0 - 2.0 * anim_t)
+	return anim_t
 
 
 func _show(text: String) -> void:
@@ -509,13 +511,17 @@ func _process(delta: float) -> void:
 	var dir := ""
 	for d in ["N", "S", "W", "E"]:
 		if Input.is_action_just_pressed(DIR_ACTION[d]):
-			dir = d
+			buffered_dir = d
 			break
-	if dir == "" and cooldown <= 0.0:
-		for d in ["N", "S", "W", "E"]:
-			if Input.is_action_pressed(DIR_ACTION[d]):
-				dir = d
-				break
+	if cooldown <= 0.0:
+		if buffered_dir != "":
+			dir = buffered_dir
+		else:
+			for d in ["N", "S", "W", "E"]:
+				if Input.is_action_pressed(DIR_ACTION[d]):
+					dir = d
+					break
+		buffered_dir = ""
 	if dir != "":
 		cooldown = STEP_DELAY
 		_move(dir)
@@ -837,7 +843,8 @@ func _gate2_pattern() -> bool:
 
 
 func _check_gate2() -> void:
-	if gate2_open or not _gate2_pattern():
+	# the lodestone is only a cache behind this door: it opens in the Gatehouse, and nowhere else
+	if gate2_open or cur != "r7" or not _gate2_pattern():
 		return
 	gate2_open = true
 	_apply_doors()
@@ -1307,6 +1314,8 @@ func _undo() -> void:
 	var s: Dictionary = undo_stack.pop_back()
 	cur = s["cur"]
 	pos = s["pos"]
+	anim_t = 1.0
+	box_anim = {}
 	rooms = s["rooms"]
 	won = false
 	_apply_doors()
@@ -1554,9 +1563,9 @@ func _draw() -> void:
 			col = 3 if _ease() < 0.5 else 4
 		else:
 			col = 1 if _ease() < 0.5 else 2
-	var pf := Vector2(player_from).lerp(Vector2(pos), _ease()) * TILE
-	var bob := -sin(_ease() * PI) * 3.0 if anim_t < 1.0 else 0.0
-	_draw_player(ORIGIN + pf + Vector2(TILE, TILE) * 0.5 + Vector2(0, bob), col)
+	# drawn on whole pixels and on the floor line: no hop, no bob
+	var pf := (Vector2(player_from).lerp(Vector2(pos), _ease()) * TILE).round()
+	_draw_player(ORIGIN + pf + Vector2(TILE, TILE) * 0.5, col)
 
 	# HUD: while the backpack is open its overlay replaces the side panel, so nothing repeats
 	var hx := 840.0

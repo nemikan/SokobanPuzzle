@@ -148,15 +148,15 @@
    13,
    7
   ],
-  "hint": "A deep gap splits the chamber. Something sticky could bind two crates into a bridge.",
+  "hint": "Two crates lie apart. Something sticky could bind them into a bridge.",
   "rows": [
    "#############.##",
    "#.............##",
    "#.............##",
    "#############D##",
    "#############D##",
-   "#............b##",
-   "#............b##",
+   "#.b...........##",
+   "#.......b.....##",
    "#.............##",
    "#############.##"
   ],
@@ -171,16 +171,16 @@
    14,
    5
   ],
-  "hint": "A chest sits past a gap of two deep cells. Two crates could be bound and pushed across.",
+  "hint": "A chest waits past two deep cells. A crate has to be dropped in beside the other one first.",
   "rows": [
    "################",
    "################",
    "################",
    "################",
    "################",
-   "#C...DD..bb....#",
-   "################",
-   "################",
+   "#C....DD.b.....#",
+   "#########.b..###",
+   "#########....###",
    "################"
   ],
   "pieces": [],

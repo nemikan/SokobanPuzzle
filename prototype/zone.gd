@@ -240,6 +240,7 @@ var anim_t := 1.0
 var player_from := Vector2i(2, 4)
 var box_anim := {}
 var buffered_dir := ""  # one turn pressed during a step, applied when the step ends
+var tool_sel := 0  # the tool the bumpers have selected; the right trigger uses it
 var banner_time := 0.0  # room name banner: counts down from 3 seconds after you enter a room
 var banner_room := ""
 var hover_cell := Vector2i(-1, -1)  # room cell under the mouse, for the tooltip (-1 when off the room)
@@ -333,6 +334,7 @@ func _setup_actions() -> void:
 			var ev := InputEventKey.new()
 			ev.keycode = key
 			InputMap.action_add_event(action, ev)
+	Controls.add_bindings()
 
 
 # A doorway is a cell on a room's edge. The middle of each side is the default one (its key is room + side);
@@ -723,6 +725,12 @@ func _process(delta: float) -> void:
 	for i in USE_TOOLS.size():
 		if Input.is_action_just_pressed("tool_%d" % (i + 1)):
 			_use_tool(USE_TOOLS[i])
+	if Input.is_action_just_pressed("tool_next"):
+		tool_sel = (tool_sel + 1) % USE_TOOLS.size()
+	if Input.is_action_just_pressed("tool_prev"):
+		tool_sel = (tool_sel + USE_TOOLS.size() - 1) % USE_TOOLS.size()
+	if Input.is_action_just_pressed("tool_use"):
+		_use_tool(USE_TOOLS[tool_sel])
 	queue_redraw()
 
 
@@ -1393,6 +1401,8 @@ const Describe := preload("res://prototype/game/describe.gd")
 const BackpackScreen := preload("res://prototype/game/backpack_screen.gd")
 const SaveGame := preload("res://prototype/game/save_game.gd")
 const ChestPanel := preload("res://prototype/game/chest_panel.gd")
+const CraftScreens := preload("res://prototype/game/craft_screens.gd")
+const Controls := preload("res://prototype/game/controls.gd")
 const PlayHud := preload("res://prototype/game/play_hud.gd")
 const SEQ_COLORS := [Color(0.9, 0.3, 0.3), Color(0.35, 0.55, 1.0), Color(0.35, 0.85, 0.4), Color(0.95, 0.8, 0.3)]
 # Each colour also has a shape (circle, square, triangle, diamond), so the order works without colour.
@@ -1942,49 +1952,9 @@ func _draw_bp_drag(origin: Vector2, cell: float) -> void:
 
 
 func _draw_workbench(font: Font) -> void:
-	var box := Rect2(ORIGIN + Vector2(120, 96), Vector2(528, 440))
-	_panel(box)
-	var my := box.position.y + 36.0
-	draw_string(font, Vector2(box.position.x + 24, my), "Workbench: pick a recipe", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
-	for i in RECIPES.size():
-		my += 40.0
-		var rec: Dictionary = RECIPES[i]
-		draw_string(font, Vector2(box.position.x + 24, my), "%d  %s" % [i + 1, rec["line"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
-		draw_string(font, Vector2(box.position.x + 44, my + 20), rec["desc"], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-	draw_string(font, Vector2(box.position.x + 24, box.end.y - 64), "Two-part recipes: put both parts next to each other in the bag.", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-	draw_string(font, Vector2(box.position.x + 24, box.end.y - 42), "Crafting is permanent. Every path still reaches the exit.", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-	draw_string(font, Vector2(box.position.x + 24, box.end.y - 20), "E or Esc to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-
-
+	CraftScreens.workbench(self, font)
 func _draw_bag(font: Font) -> void:
-	var panel := Rect2(ORIGIN + Vector2(60, 36), Vector2(648, 360))
-	_panel(panel)
-	draw_string(font, panel.position + Vector2(20, 34), "Bag board: fit each crafted tool into its slot", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
-	var bo := panel.position + Vector2(60, 70)
-	for y in BAG_H:
-		for x in BAG_W:
-			var rr := Rect2(bo + Vector2(x, y) * 48.0, Vector2(48, 48))
-			draw_rect(rr, Color(0.16, 0.14, 0.26))
-			draw_rect(rr, Color(0.36, 0.34, 0.56), false, 1.0)
-	for tool in TOOLS:
-		for c in BAG_TARGET[tool]:
-			draw_rect(Rect2(bo + Vector2(c) * 48.0, Vector2(48, 48)).grow(-8), Color(TOOL_COL[tool], 0.5), false, 2.0)
-	for tool in bag_placed:
-		for c in bag_placed[tool]:
-			_draw_icon(tool, Rect2(bo + Vector2(c) * 48.0, Vector2(48, 48)).grow(-4))
-	if bag_sel != "":
-		var prev := _bag_cells(bag_sel, bag_cursor)
-		var ok := _bag_fits(bag_sel, prev)
-		for c in prev:
-			if c.x >= 0 and c.y >= 0 and c.x < BAG_W and c.y < BAG_H:
-				draw_rect(Rect2(bo + Vector2(c) * 48.0, Vector2(48, 48)).grow(-4), Color(0.5, 0.9, 0.5, 0.45) if ok else Color(0.9, 0.3, 0.3, 0.45))
-	draw_rect(Rect2(bo + Vector2(bag_cursor) * 48.0, Vector2(48, 48)), Color.WHITE, false, 2.0)
-	var status := "Selected: %s, rotated %d quarter turns" % [ITEM_NAMES[bag_sel], int(bag_rot.get(bag_sel, 0))] if bag_sel != "" else "Pick a tool with 1-3"
-	draw_string(font, panel.position + Vector2(20, 300), status, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
-	draw_string(font, panel.position + Vector2(20, 324), "Door: %s" % ("open" if _bag_solved() else "locked"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C if _bag_solved() else MUTED_C)
-	draw_string(font, panel.position + Vector2(20, 348), "Arrows move · 1-3 pick · F rotate · E place · X take back · Esc close", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
-
-
+	CraftScreens.bag(self, font)
 func _draw_backpack(font: Font) -> void:
 	BackpackScreen.draw(self, font)
 

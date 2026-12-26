@@ -315,6 +315,7 @@ func _process(_delta: float) -> bool:
 	hero_checks()
 	save_checks()
 	panel_checks()
+	gamepad_checks()
 	return true
 
 
@@ -844,8 +845,20 @@ func glue_checks() -> void:
 	zd.queue_free()
 
 
-# The Glue Gap, played through the game: from the Workshop's north edge, glue the two crates, push them
-# across the deep cells into a bridge, walk north and come out in the Gatehouse (r7).
+# The Glue Gap and Glue Cellar, played through the game with the solver's move strings (lower case = glue
+# in that direction). Each string is the shortest solution the solver finds in tools/test_glue_route.py.
+const GLUE_GAP_PATH := "NWWWWWWWWWWSWnWNEEEEEEEEEEESENNNNNN"
+const GLUE_CELLAR_PATH := "WWSSWWNENwWWWWWWWWW"
+
+func _replay(z, path: String) -> void:
+	for ch in path:
+		if ch in "nswe":
+			z.facing = ch.to_upper()
+			z._use_tool("glue")
+		else:
+			z._move(ch)
+
+
 func glue_route_checks() -> void:
 	var z = ZONE.new()
 	root.add_child(z)
@@ -856,18 +869,25 @@ func glue_route_checks() -> void:
 	z.facing = "N"
 	z._move("N")
 	_check("the Workshop's north edge leads into the Glue Gap", z.cur == "r12" and z.pos == Vector2i(13, 7), "in %s at %s" % [z.cur, z.pos])
-	z.facing = "N"
-	z._use_tool("glue")
-	_check("glue binds the crate pair in front of the player", int(z.rooms["r12"]["glue_left"]) == 0 and z.rooms["r12"]["fused"].size() == 1)
+	z.pos = Vector2i(13, 7)
+	z.rooms["r12"] = z._fresh_room("r12")
+	z.inv["glue"] = 1
+	_replay(z, GLUE_GAP_PATH)
+	_check("the Glue Gap is walked through with one glue charge (%d moves)" % GLUE_GAP_PATH.length(), z.cur == "r12" and z.pos == Vector2i(13, 1) and int(z.rooms["r12"]["glue_left"]) == 0, "in %s at %s" % [z.cur, z.pos])
 	z._move("N")
-	z._move("N")
-	_check("the fused crate wedges across the deep cells into a bridge", z.rooms["r12"]["fused"].is_empty() and z.rooms["r12"]["tiles"].get(Vector2i(13, 3)) == "." and z.rooms["r12"]["tiles"].get(Vector2i(13, 4)) == ".", "tiles %s %s" % [z.rooms["r12"]["tiles"].get(Vector2i(13, 3)), z.rooms["r12"]["tiles"].get(Vector2i(13, 4))])
-	for i in range(8):
-		z._move("N")
-		if z.cur != "r12":
-			break
-	_check("the player walks across the bridge and comes out in the Gatehouse", z.cur == "r7" and z.pos == Vector2i(13, 1), "in %s at %s" % [z.cur, z.pos])
+	_check("the north door leads out into the Gatehouse", z.cur == "r7" and z.pos == Vector2i(13, 1), "in %s at %s" % [z.cur, z.pos])
 	z.queue_free()
+
+	var zc = ZONE.new()
+	root.add_child(zc)
+	zc.inv["glue"] = 1
+	zc.cur = "r13"
+	zc.rooms["r13"] = zc._fresh_room("r13")
+	zc.pos = Vector2i(14, 5)
+	zc.facing = "W"
+	_replay(zc, GLUE_CELLAR_PATH)
+	_check("the Glue Cellar is walked through to its chest (%d moves)" % GLUE_CELLAR_PATH.length(), zc.cur == "r13" and zc.pos == Vector2i(2, 5), "in %s at %s" % [zc.cur, zc.pos])
+	zc.queue_free()
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.
 # Each check prints one line (ok or FAILED with the reason) after the routes.
@@ -1169,5 +1189,39 @@ func panel_checks() -> void:
 		if zc._ui_font.get_string_size(ChestPanel.TITLES[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x > width:
 			too_long.append("title " + k)
 	_check("every chest panel title and instruction fits its panel", too_long.is_empty(), "too long: %s" % str(too_long))
+	zc.queue_free()
+
+
+# Every action the game uses has a gamepad binding (buttons or sticks), so the controller works on every screen.
+func gamepad_checks() -> void:
+	var zc = ZONE.new()
+	root.add_child(zc)
+	var missing := []
+	for a in ["move_up", "move_down", "move_left", "move_right", "interact", "cancel", "inspect", "inventory", "undo", "reset", "tool_prev", "tool_next", "tool_use", "rotate", "flip", "pickup"]:
+		var pad := false
+		for ev in InputMap.action_get_events(a):
+			if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
+				pad = true
+		if not pad:
+			missing.append(a)
+	_check("every action has a gamepad binding", missing.is_empty(), "missing %s" % str(missing))
+	zc.queue_free()
+	# simulated controller input: each event is matched against the actions the way the game matches it. A presses
+	# interact, the left stick (past the deadzone) pushes move_left and not inside the deadzone, and the right
+	# trigger uses a tool.
+	var press := InputEventJoypadButton.new()
+	press.button_index = JOY_BUTTON_A
+	press.pressed = true
+	var a_ok := InputMap.event_is_action(press, "interact")
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = -1.0
+	var stick_ok := InputMap.event_is_action(stick, "move_left")
+	var dead_ok := absf(InputMap.action_get_deadzone("move_left") - 0.35) < 0.001  # the deadzone is set on the stick actions
+	var trig := InputEventJoypadMotion.new()
+	trig.axis = JOY_AXIS_TRIGGER_RIGHT
+	trig.axis_value = 1.0
+	var rt_ok := InputMap.event_is_action(trig, "tool_use")
+	_check("simulated pad input: A, the stick past its deadzone, and the right trigger match their actions", a_ok and stick_ok and dead_ok and rt_ok, "A %s stick %s deadzone %s RT %s" % [a_ok, stick_ok, dead_ok, rt_ok])
 	zc.queue_free()
 

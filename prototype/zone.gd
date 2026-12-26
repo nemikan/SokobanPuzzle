@@ -302,6 +302,9 @@ func _fresh_room(id: String) -> Dictionary:
 			if ch == "b":
 				boxes[p] = true
 				ch = "."
+			elif ch == "m":
+				boxes[p] = "metal"
+				ch = "."
 			elif ch == "@":
 				ch = "."
 			tiles[p] = ch
@@ -510,9 +513,10 @@ func _move(d: String) -> void:
 		else:
 			return
 		var landing := beyond if sink else _slide_end(r, beyond, step)
+		var kind_of_crate: Variant = r["boxes"][target]  # wood (true) or metal
 		r["boxes"].erase(target)
 		if not sink:
-			r["boxes"][landing] = true
+			r["boxes"][landing] = kind_of_crate
 		_start_anim(pos)
 		box_anim = {"from": target, "to": landing}
 		pos = target
@@ -581,8 +585,9 @@ func _use_tool(tool: String) -> void:
 			_show("The %s finds no crate it can move there." % ITEM_NAMES[tool])
 			return
 		_snapshot()
+		var kind: Variant = r["boxes"][mv["from"]]
 		r["boxes"].erase(mv["from"])
-		r["boxes"][mv["to"]] = true
+		r["boxes"][mv["to"]] = kind
 		_show("The %s moves the crate." % ITEM_NAMES[tool] + (" Crates solved." if _solved(cur) else ""))
 		return
 	if _tool_works(tool, t):

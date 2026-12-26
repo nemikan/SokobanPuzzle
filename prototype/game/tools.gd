@@ -38,7 +38,8 @@ static func lodestone_move(tool: String, pos: Vector2i, dir: Vector2i, crates: D
 		dst = pos + dir * 2
 	else:
 		return {}
-	if not crates.has(src):
+	# only metal crates answer a lodestone: crates map to true (wood) or "metal"
+	if crates.get(src, null) != "metal":
 		return {}
 	if crates.has(dst) or not free.call(dst):
 		return {}

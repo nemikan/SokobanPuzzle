@@ -184,8 +184,9 @@ func run_step(z, step: String) -> bool:
 		return true
 	if step.begins_with("inject:"):
 		# test-only: place a crate on an open cell of the current room
-		var xy := step.substr(7).split(",")
-		z.rooms[z.cur]["boxes"][Vector2i(int(xy[0]), int(xy[1]))] = true
+		var xy := step.substr(7).split(":")[0].split(",")
+		var kind: Variant = "metal" if step.ends_with(":metal") else true
+		z.rooms[z.cur]["boxes"][Vector2i(int(xy[0]), int(xy[1]))] = kind
 		return true
 	if step.begins_with("expect_box:") or step.begins_with("expect_empty:"):
 		var want_box := step.begins_with("expect_box:")
@@ -287,9 +288,9 @@ func _process(_delta: float) -> bool:
 	run_route("ladder (hammer for the bag)", ladder)
 
 	# Lodestone: no iron crate exists in the rooms yet, so these check the crate effect in r0 and do not win.
-	var magnet: Array = ["grant:lodestone", "C6", "goto:1,5", "dir:E", "inject:3,5", "U:magnet", "expect_box:2,5", "expect_empty:3,5"]
+	var magnet: Array = ["grant:lodestone", "C6", "goto:1,5", "dir:E", "inject:3,5:metal", "U:magnet", "expect_box:2,5", "expect_empty:3,5"]
 	run_route("magnet (crate effect only)", magnet, false)
-	var repulsor: Array = ["grant:lodestone", "C7", "goto:1,5", "dir:E", "inject:2,5", "U:repulsor", "expect_box:3,5", "expect_empty:2,5"]
+	var repulsor: Array = ["grant:lodestone", "C7", "goto:1,5", "dir:E", "inject:2,5:metal", "U:repulsor", "expect_box:3,5", "expect_empty:2,5"]
 	run_route("repulsor (crate effect only)", repulsor, false)
 	if OS.get_cmdline_user_args().has("backpack"):
 		backpack_checks()

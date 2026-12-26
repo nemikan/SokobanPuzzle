@@ -5,6 +5,7 @@ extends SceneTree
 ## Run: Godot --headless --path . -s res://prototype/selftest.gd
 
 const ZONE := preload("res://prototype/zone.gd")
+const SaveGame := preload("res://prototype/game/save_game.gd")
 const TRACE := false
 
 var ran := false
@@ -223,6 +224,10 @@ func _process(_delta: float) -> bool:
 		return false
 	ran = true
 	load_solutions()
+	# saves go to a test folder only: the player's own save is never read or written here
+	SaveGame.dir = "user://test_saves"
+	SaveGame.prompt_on_start = false
+	_clear_saves()
 	# Every chest is opened on the way: r0, r1, r2 and r3 are on the main chain.
 	var common: Array = [
 		"solve:r0", "chest", "gap:E",
@@ -306,6 +311,7 @@ func _process(_delta: float) -> bool:
 	describe_checks()
 	hint_checks()
 	hero_checks()
+	save_checks()
 	return true
 
 
@@ -773,6 +779,136 @@ func arch_checks() -> void:
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.
 # Each check prints one line (ok or FAILED with the reason) after the routes.
+func _save_check(name: String, ok: bool, detail: String = "") -> void:
+	print("SAVE %s: %s %s" % ["ok" if ok else "FAILED", name, detail])
+
+
+# names the save fields that differ, with both values, for a failing check
+func _field_diff(a: Dictionary, b: Dictionary) -> String:
+	var out := ""
+	for f in a:
+		if a[f] != b.get(f):
+			out += " [%s: %s  VS  %s]" % [f, str(a[f]).substr(0, 300), str(b.get(f)).substr(0, 300)]
+	return out
+
+
+func _clear_saves() -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SaveGame.dir))
+	var d := DirAccess.open(SaveGame.dir)
+	if d == null:
+		return
+	for f in d.get_files():
+		d.remove(f)
+
+
+func _write_raw(path: String, text: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(text)
+	f.close()
+
+
+# Save and load: whole-game round trips in several states, a save in the middle of a room puzzle, a loaded
+# game that still wins, refused files that leave the game unchanged, and the start prompt.
+func save_checks() -> void:
+	failures.clear()
+	var head: Array = ["solve:r0", "chest", "gap:E", "goto:2,4", "solve:r1", "chest", "gap:S",
+		"solve:r2", "chest", "gap:E", "solve:r3", "chest"]
+	var tail: Array = ["obj:W", "I", "C0", "gap:N", "goto:7,1", "face:N", "T1", "gap:N", "goto:7,3",
+		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E"]
+	var nodes: Array = []
+
+	# fresh game
+	var fresh = ZONE.new()
+	root.add_child(fresh)
+	nodes.append(fresh)
+	SaveGame.write(fresh, 0)
+	var loaded = ZONE.new()
+	root.add_child(loaded)
+	nodes.append(loaded)
+	var err := SaveGame.load_slot(loaded, 0)
+	_save_check("fresh game saves and loads the same", err == "" and SaveGame.capture(loaded) == SaveGame.capture(fresh), err)
+
+	# middle of a crate puzzle (r0): half its solution is played, then saved
+	var mid = ZONE.new()
+	root.add_child(mid)
+	nodes.append(mid)
+	var moves: String = solutions["r0"]
+	var half := moves.length() / 2
+	for i in half:
+		mid._move(moves[i])
+	var mid_state := SaveGame.capture(mid)
+	SaveGame.write(mid, 0)
+	var resumed = ZONE.new()
+	root.add_child(resumed)
+	nodes.append(resumed)
+	err = SaveGame.load_slot(resumed, 0)
+	_save_check("mid-room save loads the same", err == "" and SaveGame.capture(resumed) == mid_state, err)
+	for i in range(half, moves.length()):
+		resumed._move(moves[i])
+	_save_check("mid-room save finishes the crate puzzle after loading", resumed._solved("r0"))
+
+	# after chests, crafting and the bag: a loaded game still reaches the win
+	failures.clear()
+	var prog = ZONE.new()
+	root.add_child(prog)
+	nodes.append(prog)
+	for step in head:
+		run_step(prog, step)
+	SaveGame.write(prog, 0)
+	var cont = ZONE.new()
+	root.add_child(cont)
+	nodes.append(cont)
+	err = SaveGame.load_slot(cont, 0)
+	_save_check("chests and rooms save and load the same", err == "" and SaveGame.capture(cont) == SaveGame.capture(prog), err + _field_diff(SaveGame.capture(prog), SaveGame.capture(cont)))
+	for step in tail:
+		run_step(cont, step)
+	_save_check("a loaded game still wins the route", cont.won, str(failures))
+
+	# refused files: the game is left exactly as it was
+	var g = ZONE.new()
+	root.add_child(g)
+	nodes.append(g)
+	var before := SaveGame.capture(g)
+	var path := SaveGame.slot_path(0)
+	var good := FileAccess.get_file_as_string(path)
+	var bad := {
+		"truncated": good.substr(0, good.length() / 2),
+		"not json": "this is not a save",
+		"no version": '{"state": {}}',
+		"newer version": '{"version": 99, "state": {}}',
+		"wrong shape": '{"version": 1, "room": "x", "state": {"__dict": [["cur", "nowhere"]]}}',
+	}
+	for label in bad:
+		_write_raw(path, bad[label])
+		err = SaveGame.load_slot(g, 0)
+		_save_check("%s save is refused, game unchanged" % label, err != "" and SaveGame.capture(g) == before, err)
+	SaveGame.delete_slot(0)
+	err = SaveGame.load_slot(g, 0)
+	_save_check("missing save is refused, game unchanged", err != "" and SaveGame.capture(g) == before, err)
+	_save_check("slot info reports an empty slot", not SaveGame.slot_info(0)["exists"])
+
+	# start prompt: shows when a save exists; C continues it, N starts new
+	SaveGame.write(prog, 0)
+	SaveGame.prompt_on_start = true
+	var pc = ZONE.new()
+	root.add_child(pc)
+	nodes.append(pc)
+	_save_check("start prompt shows when a save exists", pc.save_prompt)
+	SaveGame.prompt_key(pc, KEY_C)
+	_save_check("continue loads the saved game", not pc.save_prompt and SaveGame.capture(pc) == SaveGame.capture(prog), _field_diff(SaveGame.capture(prog), SaveGame.capture(pc)))
+	var pn = ZONE.new()
+	root.add_child(pn)
+	nodes.append(pn)
+	SaveGame.prompt_key(pn, KEY_N)
+	_save_check("new game starts at the first room", not pn.save_prompt and pn.cur == "r0" and pn.pos == pn.ROOMS["r0"]["spawn"])
+	SaveGame.prompt_on_start = false
+	var info := SaveGame.slot_info(0)
+	_save_check("slot info names the saved room", info["exists"] and info["ok"] and info["room"] != "", str(info))
+	_save_check("tests use their own save folder", SaveGame.dir != "user://saves")
+	for n in nodes:
+		n.queue_free()
+
+
 func _check(name: String, ok: bool, detail: String = "") -> void:
 	print("BACKPACK %s: %s %s" % ["ok" if ok else "FAILED", name, detail])
 

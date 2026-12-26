@@ -100,7 +100,11 @@ func stand_next_to(z, ch: String) -> bool:
 
 func run_step(z, step: String) -> bool:
 	if step.begins_with("solve:"):
+		# a stored solution starts at the room's spawn cell
 		var rid: String = step.substr(6)
+		if z.cur != rid or not goto_cell(z, z.ROOMS[rid]["spawn"]):
+			failures.append("%s not at its spawn" % rid)
+			return false
 		for d in solutions[rid]:
 			z._move(d)
 		return true
@@ -125,10 +129,17 @@ func run_step(z, step: String) -> bool:
 	if step.begins_with("goto:"):
 		var parts := step.substr(5).split(",")
 		return goto_cell(z, Vector2i(int(parts[0]), int(parts[1])))
+	if step.begins_with("door:"):
+		# walk to the cell in front of a doorway and face it
+		var side: String = step.substr(5)
+		if not goto_cell(z, z._gap(z.cur, side) - ZONE.DIR_VEC[side]):
+			return false
+		z._move(side)
+		return true
 	if step.begins_with("gap:"):
 		var d: String = step.substr(4)
 		var before: String = z.cur
-		var goal: Vector2i = ZONE.GAP[d]
+		var goal: Vector2i = z._gap(z.cur, d)
 		var moves := plan(z, goal)
 		if moves.is_empty():
 			failures.append("no path to gap %s in %s" % [d, z.cur])
@@ -232,7 +243,7 @@ func _process(_delta: float) -> bool:
 	# Every chest is opened on the way: r0, r1, r2 and r3 are on the main chain.
 	var common: Array = [
 		"solve:r0", "chest", "gap:E",
-		"goto:2,4", "solve:r1", "chest", "gap:S",
+		"solve:r1", "chest", "gap:S",
 		"solve:r2", "chest", "gap:E",
 		"solve:r3", "chest",
 	]
@@ -241,36 +252,36 @@ func _process(_delta: float) -> bool:
 
 	var hammer: Array = common + [
 		"obj:W", "I", "C0", "gap:N",
-		"goto:7,1", "face:N", "T1", "gap:N",
-		"goto:7,3", "solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
+		"door:N", "T1", "gap:N",
+		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("hammer", hammer)
 
 	var saw: Array = common + rope + [
 		"obj:W", "I", "C1", "C3", "gap:S", "solve:r6", "check:r6",
-		"goto:7,7", "face:S", "T2", "gap:S",
-		"goto:7,3", "solve:r7", "chest", "obj:B", "I", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
+		"door:S", "T2", "gap:S",
+		"solve:r7", "chest", "obj:B", "I", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("saw", saw)
 
 	var cutter: Array = common + rope + [
-		"obj:W", "I", "C2", "gap:E", "chest",
-		"goto:14,4", "face:E", "T3", "gap:E",
-		"goto:7,3", "solve:r7", "chest", "obj:B", "I", "BAG:cutter:0:3,1", "BAGCLOSE", "gap:E",
+		"obj:W", "I", "C2", "gap:E", "solve:r5", "chest",
+		"door:E", "T3", "gap:E",
+		"solve:r7", "chest", "obj:B", "I", "BAG:cutter:0:3,1", "BAGCLOSE", "gap:E",
 	]
 	run_route("cutter", cutter)
 
 	# Two-tool combinations. Shafts: 2. Heads: 1. Ropes: 1.
 	var hammer_saw: Array = common + rope + [
 		"obj:W", "I", "C0", "C1", "gap:N",
-		"goto:7,1", "face:N", "T1", "gap:N",
-		"goto:7,3", "solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
+		"door:N", "T1", "gap:N",
+		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("hammer+saw", hammer_saw)
 	var saw_hammer: Array = common + rope + [
 		"obj:W", "I", "C1", "C0", "gap:N",
-		"goto:7,1", "face:N", "T1", "gap:N",
-		"goto:7,3", "solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
+		"door:N", "T1", "gap:N",
+		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("saw+hammer (saw crafted first)", saw_hammer)
 	# Cutter + Saw: both need the one rope, so the second craft is refused and the route cannot reach the exit.
@@ -283,20 +294,20 @@ func _process(_delta: float) -> bool:
 	# Coiled Rope: the one rope is the second way past the r6 log (Tether Hook) and the r4 boulder (Rope Ladder).
 	var tether: Array = common + rope + [
 		"obj:W", "I", "C0", "C4", "gap:S", "solve:r6", "check:r6",
-		"goto:7,7", "face:S", "U:tether", "gap:S",
-		"goto:7,3", "solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
+		"door:S", "U:tether", "gap:S",
+		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("tether (hammer for the bag)", tether)
 	var ladder: Array = common + rope + [
-		"obj:W", "I", "C0", "C5", "gap:N", "goto:7,1", "face:N", "U:ladder", "gap:N",
-		"goto:7,3", "solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
+		"obj:W", "I", "C0", "C5", "gap:N", "door:N", "U:ladder", "gap:N",
+		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("ladder (hammer for the bag)", ladder)
 
 	# Lodestone: no iron crate exists in the rooms yet, so these check the crate effect in r0 and do not win.
-	var magnet: Array = ["grant:lodestone", "C6", "goto:1,5", "dir:E", "inject:3,5:metal", "U:magnet", "expect_box:2,5", "expect_empty:3,5"]
+	var magnet: Array = ["grant:lodestone", "C6", "goto:2,1", "dir:E", "inject:4,1:metal", "U:magnet", "expect_box:3,1", "expect_empty:4,1"]
 	run_route("magnet (crate effect only)", magnet, false)
-	var repulsor: Array = ["grant:lodestone", "C7", "goto:1,5", "dir:E", "inject:2,5:metal", "U:repulsor", "expect_box:3,5", "expect_empty:2,5"]
+	var repulsor: Array = ["grant:lodestone", "C7", "goto:2,1", "dir:E", "inject:3,1:metal", "U:repulsor", "expect_box:4,1", "expect_empty:3,1"]
 	run_route("repulsor (crate effect only)", repulsor, false)
 	if OS.get_cmdline_user_args().has("backpack"):
 		backpack_checks()
@@ -321,7 +332,15 @@ func _process(_delta: float) -> bool:
 	panel_checks()
 	gamepad_checks()
 	hero_sheet_checks()
+	layout_checks()
 	return true
+
+
+# Walks out of a room by the doorway in the middle of a side.
+func leave(z, id: String, side: String) -> void:
+	z.cur = id
+	z.pos = z._gap(id, side) - ZONE.DIR_VEC[side]
+	z._move(side)
 
 
 # Side areas and the two-cell log piece, through the real game code (no route output, just checks).
@@ -334,9 +353,7 @@ func log_checks() -> void:
 	root.add_child(z)
 	var r8: Dictionary = side["r8"]
 	var r9: Dictionary = side["r9"]
-	z.cur = "r5"
-	z.pos = Vector2i(7, 7)
-	z._move("S")
+	leave(z, "r5", "S")
 	_check("r5 south edge leads into the Log Gap", z.cur == "r8" and z.pos == Vector2i(7, 1), "in %s at %s" % [z.cur, z.pos])
 	_check("Log Gap starts with pits under the log", z.rooms["r8"]["tiles"][Vector2i(7, 4)] == "h")
 	for d in r8["solution"]:
@@ -365,9 +382,7 @@ func log_checks() -> void:
 	# Metal Cache: the gate opens only when the metal crate sits on the side plate
 	var z3 = ZONE.new()
 	root.add_child(z3)
-	z3.cur = "r4"
-	z3.pos = Vector2i(1, 4)
-	z3._move("W")
+	leave(z3, "r4", "W")
 	_check("r4 west edge leads into the Metal Cache", z3.cur == "r9" and z3.pos == Vector2i(14, 4), "in %s at %s" % [z3.cur, z3.pos])
 	_check("cache gate starts shut", z3.rooms["r9"]["tiles"][Vector2i(4, 4)] == "g" and not z3._floor(z3.rooms["r9"], Vector2i(4, 4)))
 	# the Repulsor Badge is the only way to move the metal crate; "U" in the solution uses it
@@ -400,9 +415,7 @@ func side_checks() -> void:
 	var side: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json"))
 	var z = ZONE.new()
 	root.add_child(z)
-	z.cur = "r0"
-	z.pos = Vector2i(1, 4)
-	z._move("W")
+	leave(z, "r0", "W")
 	_check("r0 west edge leads into the Pit Pull", z.cur == "r10" and z.pos == Vector2i(14, 4), "in %s at %s" % [z.cur, z.pos])
 	_check("the metal crate sits past the pit", z.rooms["r10"]["boxes"].get(Vector2i(6, 4), "") == "metal" and z.rooms["r10"]["tiles"][Vector2i(7, 4)] == "h")
 	# the route: the crate on the plate opens the gate, round the turn to the pull spot, then the Magnet Glove ("M")
@@ -491,7 +504,7 @@ func motion_checks() -> void:
 	var z = ZONE.new()
 	root.add_child(z)
 	z.cur = "r0"
-	z.pos = Vector2i(2, 4)
+	z.pos = Vector2i(8, 5)
 	z.anim_t = 1.0
 	var xs: Array = []
 	for step in 3:
@@ -526,8 +539,8 @@ func motion_checks() -> void:
 	var zc = ZONE.new()
 	root.add_child(zc)
 	zc.cur = "r0"
-	zc.pos = Vector2i(3, 4)
-	zc.rooms["r0"]["boxes"] = {Vector2i(4, 4): true}
+	zc.pos = Vector2i(8, 5)
+	zc.rooms["r0"]["boxes"] = {Vector2i(9, 5): true}
 	zc.anim_t = 1.0
 	zc.facing = "E"
 	zc._move("E")
@@ -555,15 +568,15 @@ func motion_checks() -> void:
 func lodestone_replays() -> void:
 	var common: Array = [
 		"solve:r0", "chest", "gap:E",
-		"goto:2,4", "solve:r1", "chest", "gap:S",
+		"solve:r1", "chest", "gap:S",
 		"solve:r2", "chest", "gap:E",
 		"solve:r3", "chest",
 	]
 	var rope: Array = ["gap:N", "solve:r4", "chest", "gap:S"]
 	var to_gatehouse: Array = common + rope + [
 		"obj:W", "I", "C0", "gap:N",
-		"goto:7,1", "face:N", "T1", "gap:N",
-		"goto:7,3", "solve:r7", "chest",
+		"door:N", "T1", "gap:N",
+		"solve:r7", "chest",
 	]
 	for branch in ["magnet", "repulsor"]:
 		var z = ZONE.new()
@@ -631,72 +644,68 @@ func side_chest(cache: String) -> Dictionary:
 	return side[cache]["chest"]
 
 
-# East Thicket: the Magnet Glove parks the metal crate in the niche at (5,6), which opens the west pocket as a
-# shorter way to the south corridor. Without the magnet the room is as before.
+# East Thicket: the metal crate plugs the corridor to the east door. The Magnet Glove, used from (14,3) facing south,
+# parks it at (14,4), which opens the short way.
 func east_thicket_checks() -> void:
 	var z = ZONE.new()
 	root.add_child(z)
 	z.cur = "r5"
 	z.rooms["r5"] = z._fresh_room("r5")
-	z.pos = Vector2i(1, 4)
-	var before: Array = plan(z, Vector2i(6, 7))
-	_check("the south corridor is reached the long way while the metal crate blocks the pocket", before.size() > 0, "%d moves" % before.size())
-	z.pos = Vector2i(5, 5)
-	z.facing = "S"
+	z.pos = Vector2i(10, 5)
+	var before: Array = plan(z, Vector2i(19, 5))
+	_check("the east door is reached the long way while the metal crate plugs the corridor", before.size() > 0, "%d moves" % before.size())
+	goto_cell(z, Vector2i(14, 2))
+	z._move("S")
 	z.inv["magnet"] = 1
 	z._use_tool("magnet")
-	_check("the Magnet Glove parks the metal crate in the niche", z.rooms["r5"]["boxes"].get(Vector2i(5, 6)) == "metal" and not z.rooms["r5"]["boxes"].has(Vector2i(5, 7)))
-	z.pos = Vector2i(1, 4)
-	var after: Array = plan(z, Vector2i(6, 7))
-	_check("with the crate parked, the pocket is a shorter way to the south corridor", after.size() > 0 and after.size() < before.size(), "%d moves, was %d" % [after.size(), before.size()])
+	_check("the Magnet Glove parks the metal crate beside the corridor", z.pos == Vector2i(14, 3) and z.rooms["r5"]["boxes"].get(Vector2i(14, 4)) == "metal" and not z.rooms["r5"]["boxes"].has(Vector2i(14, 5)))
+	z.pos = Vector2i(10, 5)
+	var after: Array = plan(z, Vector2i(19, 5))
+	_check("with the crate parked, the corridor is the shorter way", after.size() > 0 and after.size() + 8 <= before.size(), "%d moves, was %d" % [after.size(), before.size()])
 	z.queue_free()
 
 
-# North Pass: the chest opens only once the crate here is solved, and a Repulsor Badge can drive the metal crate up
-# the column into the boulder, smashing both, and walk out north.
+# North Pass: the chest sits behind an inner gate that opens once the crates here are solved, and a Repulsor Badge can
+# drive the metal crate into the column and up into the boulder, smashing both, and walk out north.
 func north_pass_checks() -> void:
 	var z = ZONE.new()
 	root.add_child(z)
 	z.cur = "r4"
 	z.rooms["r4"] = z._fresh_room("r4")
-	z.pos = Vector2i(3, 2)
-	z.facing = "N"
-	z._interact()
-	_check("the North Pass chest stays locked until its crate is solved", not z.panel_open)
 	z.pos = z.ROOMS["r4"]["spawn"]
-	var solution: String = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/rooms.json"))["r4"]["solution"]
-	for d in solution:
+	_check("the North Pass chest is shut in until the crates are solved", plan(z, Vector2i(2, 1)).is_empty())
+	for d in solutions["r4"]:
 		z._move(d)
-	_check("the North Pass crate is solved", z._solved("r4"))
-	goto_cell(z, Vector2i(3, 2))
-	z.facing = "N"
+	_check("the North Pass crates are solved", z._solved("r4"))
+	goto_cell(z, Vector2i(2, 1))
+	z._move("W")
 	z._interact()
-	_check("solving the crate opens the North Pass chest", z.panel_open)
+	_check("solving the crates opens the way to the North Pass chest", z.panel_open)
 	z.queue_free()
 
-	var zb = ZONE.new()
-	root.add_child(zb)
-	zb.cur = "r4"
-	zb.rooms["r4"] = zb._fresh_room("r4")
-	zb.pos = zb.ROOMS["r4"]["spawn"]
-	zb.inv["repulsor"] = 1
-	var solution_b: String = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/rooms.json"))["r4"]["solution"]
-	for d in solution_b:
-		zb._move(d)
-	goto_cell(zb, Vector2i(9, 5))
-	zb._move("W")  # faces the metal crate at (8,5)
-	zb._use_tool("repulsor")
-	_check("the badge slides the metal crate west into the column", zb.rooms["r4"]["boxes"].get(Vector2i(7, 5)) == "metal")
-	goto_cell(zb, Vector2i(7, 6))
-	# U = the badge, N = a step north; the crate climbs to the boulder, which smashes both
-	for d in "NUNUNUNUNUNN":
-		if d == "U":
-			zb._use_tool("repulsor")
-		else:
-			zb._move(d)
-	_check("the metal crate smashes the boulder", zb.rooms["r4"]["tiles"].get(Vector2i(7, 0), "") == "." and not zb.rooms["r4"]["boxes"].has(Vector2i(7, 1)))
-	_check("the North Pass exit opens to the Gatehouse", zb.cur == "r7", "in %s" % zb.cur)
-	zb.queue_free()
+	for solve_first in [false, true]:
+		var zb = ZONE.new()
+		root.add_child(zb)
+		zb.cur = "r4"
+		zb.rooms["r4"] = zb._fresh_room("r4")
+		zb.pos = zb.ROOMS["r4"]["spawn"]
+		zb.inv["repulsor"] = 1
+		if solve_first:
+			for d in solutions["r4"]:
+				zb._move(d)
+		goto_cell(zb, Vector2i(12, 2))
+		zb._move("W")  # faces the metal crate at (11,2)
+		zb._use_tool("repulsor")
+		_check("the badge slides the metal crate west into the column", zb.rooms["r4"]["boxes"].get(Vector2i(10, 2)) == "metal")
+		goto_cell(zb, Vector2i(10, 3))
+		# U = the badge, N = a step north; the crate climbs to the boulder, which smashes both
+		for d in "NUNUNN":
+			if d == "U":
+				zb._use_tool("repulsor")
+			else:
+				zb._move(d)
+		_check("the metal crate smashes the boulder and the exit leads to the Gatehouse", zb.rooms["r4"]["tiles"].get(Vector2i(10, 0), "") == "." and zb.cur == "r7", "in %s" % zb.cur)
+		zb.queue_free()
 
 
 # Oil Dispenser: a safe first use on a plain floor in an empty room. Two oiled cells let a crate slide.
@@ -741,9 +750,9 @@ func doorway_checks() -> void:
 	z.rooms["r0"] = z._fresh_room("r0")
 	z.rooms["r1"] = z._fresh_room("r1")
 	z.rooms["r2"] = z._fresh_room("r2")
-	z.pos = Vector2i(7, 1)
+	z.pos = Vector2i(10, 1)
 	z._move("N")
-	_check("the middle doorway on a side leads to its own room", z.cur == "r1" and z.pos == Vector2i(7, 1), "in %s at %s" % [z.cur, z.pos])
+	_check("the middle doorway on a side leads to its own room", z.cur == "r1" and z.pos == Vector2i(10, 1), "in %s at %s" % [z.cur, z.pos])
 	z.cur = "r0"
 	z.pos = Vector2i(12, 1)
 	z._move("N")
@@ -870,7 +879,7 @@ func glue_route_checks() -> void:
 	z.inv["glue"] = 1
 	z.cur = "r3"
 	z.rooms["r3"] = z._fresh_room("r3")
-	z.pos = Vector2i(13, 1)
+	z.pos = Vector2i(19, 1)
 	z.facing = "N"
 	z._move("N")
 	_check("the Workshop's north edge leads into the Glue Gap", z.cur == "r12" and z.pos == Vector2i(13, 7), "in %s at %s" % [z.cur, z.pos])
@@ -880,7 +889,7 @@ func glue_route_checks() -> void:
 	_replay(z, GLUE_GAP_PATH)
 	_check("the Glue Gap is walked through with one glue charge (%d moves)" % GLUE_GAP_PATH.length(), z.cur == "r12" and z.pos == Vector2i(13, 1) and int(z.rooms["r12"]["glue_left"]) == 0, "in %s at %s" % [z.cur, z.pos])
 	z._move("N")
-	_check("the north door leads out into the Gatehouse", z.cur == "r7" and z.pos == Vector2i(13, 1), "in %s at %s" % [z.cur, z.pos])
+	_check("the north door leads out into the Gatehouse", z.cur == "r7" and z.pos == Vector2i(18, 1), "in %s at %s" % [z.cur, z.pos])
 	z.queue_free()
 
 	var zc = ZONE.new()
@@ -995,7 +1004,7 @@ func island_walk_checks() -> void:
 	z.inv["glue"] = 0
 	z.cur = "r3"
 	z.rooms["r3"] = z._fresh_room("r3")
-	z.pos = Vector2i(13, 1)
+	z.pos = Vector2i(19, 1)
 	z.facing = "N"
 	var gust_of := {"R": "E", "U": "N", "L": "W", "D": "S"}
 	for ch in ISLAND_WALK:
@@ -1041,10 +1050,9 @@ func _write_raw(path: String, text: String) -> void:
 # game that still wins, refused files that leave the game unchanged, and the start prompt.
 func save_checks() -> void:
 	failures.clear()
-	var head: Array = ["solve:r0", "chest", "gap:E", "goto:2,4", "solve:r1", "chest", "gap:S",
+	var head: Array = ["solve:r0", "chest", "gap:E", "solve:r1", "chest", "gap:S",
 		"solve:r2", "chest", "gap:E", "solve:r3", "chest"]
-	var tail: Array = ["obj:W", "I", "C0", "gap:N", "goto:7,1", "face:N", "T1", "gap:N", "goto:7,3",
-		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E"]
+	var tail: Array = ["obj:W", "I", "C0", "gap:N", "door:N", "T1", "gap:N", 		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E"]
 	var nodes: Array = []
 
 	# fresh game
@@ -1301,8 +1309,8 @@ func backpack_checks() -> void:
 	root.add_child(z)
 	z.inv = {"head": 1}
 	z.cur = "r3"
-	z.pos = Vector2i(1, 4)
-	z.facing = "N"
+	z.pos = Vector2i(1, 5)
+	z.facing = "E"
 	var target: Vector2i = z.pos + ZONE.DIR_VEC[z.facing]
 	z._drop_held("head")
 	var dropped: bool = int(z.inv.get("head", 0)) == 0 and z._has_floor_item("r3", target)
@@ -1338,13 +1346,12 @@ func describe_checks() -> void:
 			missing.append("item " + item)
 	_check("every tile, crate and item has a tooltip entry", missing.is_empty(), "missing %s" % str(missing))
 	zc.cur = "r0"
-	zc.pos = Vector2i(2, 4)
-	zc.pos = Vector2i(6, 1)  # r0 (7, 1) is a wall; (0, 4) is the open west gap, so it is not used
+	zc.pos = Vector2i(4, 1)  # r0 (5, 1) is a wall
 	zc.facing = "E"
 	zc._inspect()
 	_check("inspect names the wall the player faces", zc.message.begins_with("Wall."), "message '%s'" % zc.message)
 	zc.facing = "E"
-	zc.pos = Vector2i(5, 3)
+	zc.pos = Vector2i(2, 3)
 	zc._inspect()
 	_check("inspect names the crate the player faces", zc.message.begins_with("Crate."), "message '%s'" % zc.message)
 	# every image the game draws loads from art/assets.json (none falls back to the placeholder)
@@ -1461,3 +1468,87 @@ func hero_sheet_checks() -> void:
 					bad.append("%s frame %d,%d empty" % [hid, col, row])
 	_check("all three heroes are listed, and every sheet has 5 by 4 frames with pixels", missing.is_empty() and bad.is_empty(), "missing %s bad %s" % [str(missing), str(bad)])
 
+
+
+# The screen layout (game/layout.gd) at the three target sizes and some others: nothing overlaps or leaves the
+# window, text fits its box, and the mouse finds the cell it is over.
+func layout_checks() -> void:
+	var Layout := preload("res://prototype/game/layout.gd")
+	var Surface := preload("res://prototype/game/surface.gd")
+	var PlayHud := preload("res://prototype/game/play_hud.gd")
+	var BackpackScreen := preload("res://prototype/game/backpack_screen.gd")
+	var ChestPanel := preload("res://prototype/game/chest_panel.gd")
+	var CraftScreens := preload("res://prototype/game/craft_screens.gd")
+	var PauseMenu := preload("res://prototype/game/pause_menu.gd")
+	var Describe := preload("res://prototype/game/describe.gd")
+	var bad: Array = []
+	var expect := {Vector2i(1280, 720): [3, 272, 144], Vector2i(1920, 1080): [5, 240, 120], Vector2i(2560, 1440): [6, 544, 288]}
+	var view := SubViewport.new()
+	root.add_child(view)
+	var z = ZONE.new()
+	view.add_child(z)
+	for size in expect.keys() + [Vector2i(1366, 768), Vector2i(1600, 900), Vector2i(1920, 1200), Vector2i(2560, 1080), Vector2i(3840, 2160)]:
+		var l = Layout.of(Vector2(size))
+		var window := Rect2(Vector2.ZERO, Vector2(size))
+		var say := func(what: String) -> void: bad.append("%dx%d: %s" % [size.x, size.y, what])
+		if expect.has(size) and [l.scale, int(l.column.size.x), int(l.bar.size.y)] != expect[size]:
+			say.call("scale, column, bar are %s" % [[l.scale, l.column.size.x, l.bar.size.y]])
+		for pair in [[l.room_area, l.column], [l.room_area, l.bar], [l.column, l.bar]]:
+			if pair[0].intersects(pair[1]):
+				say.call("room, column and bar overlap")
+		for r in [l.room_area, l.column, l.bar]:
+			if not window.encloses(r):
+				say.call("a region leaves the window")
+		# column: the grid sits above the card, both inside the column
+		var at: Dictionary = l.column_metrics()
+		var col := Rect2(0, 0, at["w"], at["h"])
+		var grid := Rect2(at["grid"], Vector2(10, 10) * at["cell"])
+		if not col.encloses(grid) or not col.encloses(at["card"]) or grid.intersects(at["card"]):
+			say.call("backpack column")
+		# bar: the slots and the dialogue box sit inside it and apart
+		var b: Dictionary = l.bar_metrics(z.USE_TOOLS.size())
+		var bar := Rect2(0, 0, b["w"], b["h"])
+		for r in b["slots"]:
+			if not bar.encloses(r) or r.intersects(b["dialogue"]) or r.end.y + 16 > b["h"]:
+				say.call("a tool slot")
+		if not bar.encloses(b["dialogue"]):
+			say.call("dialogue box outside the bar")
+		# every room hint fits the dialogue box, and every item's name and line fit the column card
+		var box: Rect2 = b["dialogue"]
+		for id in z.ROOMS:
+			var n: int = PlayHud.wrap_lines(z._ui_font, z.ROOMS[id]["hint"], box.size.x - 40.0, b["text"]).size()
+			if n > b["lines"] or b["first"] + (n - 1) * b["text"] * b["leading"] > box.size.y - 4.0:
+				say.call("hint of %s does not fit" % id)
+		var card: Rect2 = at["card"]
+		for item in z.ITEM_NAMES:
+			var d: Dictionary = Describe.entry("items", item)
+			var names: int = PlayHud.wrap_lines(z._ui_font, d.get("name", item), card.size.x - 32.0, 16).size()
+			var lines: int = PlayHud.wrap_lines(z._ui_font, d.get("line", ""), card.size.x - 32.0, 16).size()
+			if names > 2 or 16.0 + at["picture"] + 40.0 + (names + lines) * 24.0 > card.size.y:
+				say.call("card text of %s does not fit" % item)
+		# menus and overlays: inside the window, and their key prompts below them
+		var full = Surface.new(z, l.screen_origin(), l.m)
+		var over = Surface.new(z, l.over_room_origin(), l.m)
+		if not window.encloses(full.rect(BackpackScreen.LEFT)) or not window.encloses(full.rect(BackpackScreen.RIGHT)) \
+				or full.rect(BackpackScreen.LEFT).intersects(full.rect(BackpackScreen.RIGHT)):
+			say.call("backpack panels")
+		for menu in [["chest", ChestPanel.BOX, ChestPanel.KEYS_Y], ["workbench", CraftScreens.WORK_BOX, CraftScreens.WORK_KEYS_Y],
+				["bag board", CraftScreens.BAG_BOX, CraftScreens.BAG_KEYS_Y], ["pause", PauseMenu.BOX, PauseMenu.KEYS_Y],
+				["controls", PauseMenu.CONTROLS_BOX, PauseMenu.CONTROLS_KEYS_Y]]:
+			var keys: Rect2 = over.rect(Rect2(504, menu[2] - 8.0, 1, 46))
+			if not window.encloses(over.rect(menu[1])) or not window.encloses(keys) or keys.intersects(over.rect(menu[1])):
+				say.call("%s menu" % menu[0])
+		if PauseMenu.BOX.position.y + 76 + PauseMenu.ENTRIES.size() * 56 > PauseMenu.BOX.end.y:
+			say.call("pause entries leave their box")
+		# the mouse finds the room cell and the backpack cell under it
+		view.size = size
+		var origin: Vector2 = z._room_origin()
+		var cell := Vector2i(2, 3)
+		if z._room_cell_at(origin + (Vector2(cell) + Vector2(0.5, 0.5)) * l.tile) != cell or z._room_cell_at(origin - Vector2(1, 1)) != Vector2i(-1, -1):
+			say.call("room mouse cell")
+		if not l.room_area.encloses(Rect2(origin, Vector2(z._cols(), z._rows()) * l.tile)):
+			say.call("room leaves its area")
+		if z._bp_cell_at(full.pt(BackpackScreen.GRID_ORIGIN + (Vector2(cell) + Vector2(0.5, 0.5)) * BackpackScreen.CELL)) != cell:
+			say.call("backpack mouse cell")
+	view.queue_free()
+	print("layout: %s" % ("ok" if bad.is_empty() else "FAILED " + "; ".join(bad)))

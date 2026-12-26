@@ -10,6 +10,7 @@ extends RefCounted
 ## Usage from zone.gd: SaveGame.autosave(self), SaveGame.manual_save(self), SaveGame.manual_load(self),
 ## SaveGame.start_prompt_needed(), SaveGame.draw_prompt(self, font), SaveGame.prompt_key(self, keycode).
 
+const Surface := preload("res://prototype/game/surface.gd")
 const PlayHud := preload("res://prototype/game/play_hud.gd")
 
 const VERSION := 1  # bump when the layout changes, and add a step to _upgrade() that reads the old layout
@@ -222,37 +223,39 @@ static func _choose_new(z) -> void:
 
 
 static func draw_prompt(z, font: Font) -> void:
-	z.draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.0, 0.0, 0.0, 0.6))
+	var l = z.layout()
+	z.draw_rect(Rect2(Vector2.ZERO, l.size), Color(0.0, 0.0, 0.0, 0.6))
+	var u := Surface.new(z, l.screen_origin(), l.m)
 	var box := Rect2(Vector2(340, 230), Vector2(600, 260))
-	z._panel(box)
+	z._panel(u, box)
 	var o := box.position
 	var info := slot_info(0)
-	z.draw_string(font, o + Vector2(30, 52), "A saved game was found", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, z.TEXT_C)
-	z.draw_string(font, o + Vector2(30, 92), "Last saved in: %s" % info["room"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, z.MUTED_C)
-	_choice(z, font, o + Vector2(30, 140), "A", "Enter", "Continue")
-	_choice(z, font, o + Vector2(30, 190), "Y", "N", "New game")
+	u.draw_string(font, o + Vector2(30, 52), "A saved game was found", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, z.TEXT_C)
+	u.draw_string(font, o + Vector2(30, 92), "Last saved in: %s" % info["room"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, z.MUTED_C)
+	_choice(z, u, font, o + Vector2(30, 140), "A", "Enter", "Continue")
+	_choice(z, u, font, o + Vector2(30, 190), "Y", "N", "New game")
 	if _new_armed:
-		z.draw_string(font, o + Vector2(30, 232), "Press N or Y again to start a new game.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, z.WARN_C)
+		PlayHud.paragraph(u, font, o + Vector2(30, 224), "Press N or Y again to start a new game.", 540.0, 16, z.WARN_C, 2, 1.25)
 	else:
-		z.draw_string(font, o + Vector2(30, 232), "A new game replaces the save when you next save.", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, z.MUTED_C)
+		PlayHud.paragraph(u, font, o + Vector2(30, 224), "A new game replaces the save when you next save.", 540.0, 16, z.MUTED_C, 2, 1.25)
 
 
 # One choice line: a controller button (its coloured disc) or a keycap, then the words.
-static func _choice(z, font: Font, at: Vector2, pad_label: String, keycap: String, text: String) -> void:
+static func _choice(z, u, font: Font, at: Vector2, pad_label: String, keycap: String, text: String) -> void:
 	if z.last_device == "pad":
 		var c := at + Vector2(15, -6)
 		var col: Color = PlayHud.PAD_COLOR.get(pad_label, Color(0.8, 0.8, 0.8))
-		z.draw_circle(c, 15.0, col)
-		z.draw_circle(c, 15.0, Color(0.09, 0.07, 0.10), false, 2.0)
-		z.draw_string(font, c + Vector2(-8, 7), pad_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.08, 0.06, 0.08))
-		z.draw_string(font, at + Vector2(42, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, z.TEXT_C)
+		u.draw_circle(c, 15.0, col)
+		u.draw_circle(c, 15.0, Color(0.09, 0.07, 0.10), false, 2.0)
+		u.draw_string(font, c + Vector2(-8, 7), pad_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.08, 0.06, 0.08))
+		u.draw_string(font, at + Vector2(42, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, z.TEXT_C)
 	else:
 		var w := 26.0 + 12.0 * keycap.length()
 		var r := Rect2(at + Vector2(0, -22), Vector2(w, 30))
-		z.draw_rect(r, Color(0.16, 0.14, 0.22))
-		z.draw_rect(r, Color(0.93, 0.77, 0.38), false, 2.0)
-		z.draw_string(font, r.position + Vector2(8, 22), keycap, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.93, 0.77, 0.38))
-		z.draw_string(font, at + Vector2(w + 14, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, z.TEXT_C)
+		u.draw_rect(r, Color(0.16, 0.14, 0.22))
+		u.draw_rect(r, Color(0.93, 0.77, 0.38), false, 2.0)
+		u.draw_string(font, r.position + Vector2(8, 22), keycap, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.93, 0.77, 0.38))
+		u.draw_string(font, at + Vector2(w + 14, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, z.TEXT_C)
 
 
 # ---------- reading and checking ----------

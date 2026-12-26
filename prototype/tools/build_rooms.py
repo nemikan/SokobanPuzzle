@@ -115,6 +115,15 @@ def check_doors(rid, room, rows, start, doors, when):
             raise RuntimeError(f"{rid}: the doorway {side} at {x},{y} cannot be walked to {when} solving")
 
 
+def check_objects(rid, rows, start):
+    """The chest, the workbench and the bag board can be stood next to once the room is solved."""
+    seen = walkable(rows, start)
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c in "CWB" and not seen & {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)}:
+                raise RuntimeError(f"{rid}: {c} at {x},{y} cannot be reached after solving")
+
+
 def check_proofs(rid, room):
     jobs = []
     for text, changes, _ in room["proofs"]:
@@ -303,6 +312,7 @@ def main():
         check_doors(rid, room, rows, room["spawn"], doors[rid], "before")
         path, actions, after, end = play(rid, room)
         check_doors(rid, room, after, end, doors[rid], "after")
+        check_objects(rid, after, end)
         side = rid in files["side_rooms.json"]
         entry = files["side_rooms.json" if side else "rooms.json"][rid]
         entry.pop("shortest_moves", None)

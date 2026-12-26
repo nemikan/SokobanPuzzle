@@ -16,8 +16,6 @@ const BAG_H := 3
 # The backpack grid. One setting: change these two numbers to resize the bag.
 const BP_W := 10
 const BP_H := 10
-const BP_SIDE_CELL := 22.0  # square size in the always-on side panel
-const BP_FULL_CELL := 54.0  # square size in the full backpack view (I): 10 cells fill the height
 
 const DIR_VEC := {"N": Vector2i(0, -1), "S": Vector2i(0, 1), "W": Vector2i(-1, 0), "E": Vector2i(1, 0)}
 const DIR_ACTION := {"N": "move_up", "S": "move_down", "W": "move_left", "E": "move_right"}
@@ -254,13 +252,16 @@ var banner_room := ""
 var hover_cell := Vector2i(-1, -1)  # room cell under the mouse, for the tooltip (-1 when off the room)
 var hover_bp := ""  # item under the mouse in the full backpack
 const ANIM_TIME := 0.12
+const Layout := preload("res://prototype/game/layout.gd")
+const Surface := preload("res://prototype/game/surface.gd")
+var _layout: RefCounted = null
+var _layout_for := Vector2.ZERO
 
 
 func _ready() -> void:
-	# the game is laid out at 1280x720 and scaled up to the window; keep the 16:9 shape with borders if needed
-	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
-	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
-	get_window().content_scale_size = Vector2i(1280, 720)
+	if get_viewport() == get_window():
+		get_window().size_changed.connect(_fit_window)
+		_fit_window()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_load_art()
 	_load_rooms()
@@ -272,6 +273,31 @@ func _ready() -> void:
 	pos = ROOMS[cur]["spawn"]
 	save_prompt = SaveGame.start_prompt_needed()
 	queue_redraw()
+
+
+# The game draws at the window's own size, laid out by game/layout.gd. A window smaller than 1280x720 keeps the
+# 1280x720 layout and is scaled down as a whole.
+func _fit_window() -> void:
+	var w := get_window()
+	var small: bool = w.size.x < Layout.BASE.x or w.size.y < Layout.BASE.y
+	w.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT if small else Window.CONTENT_SCALE_MODE_DISABLED
+	w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+	w.content_scale_size = Vector2i(Layout.BASE) if small else Vector2i.ZERO
+	queue_redraw()
+
+
+# The layout for the screen being drawn on, worked out again when its size changes.
+func layout() -> RefCounted:
+	var now: Vector2 = get_viewport_rect().size if is_inside_tree() else Layout.BASE
+	if _layout == null or _layout_for != now:
+		_layout = Layout.of(now)
+		_layout_for = now
+	return _layout
+
+
+# Screen position of the current room's top left corner.
+func _room_origin() -> Vector2:
+	return layout().room_origin(_cols(), _rows())
 
 
 func _load_rooms() -> void:
@@ -789,6 +815,7 @@ func _process(delta: float) -> void:
 		_interact()
 	for i in USE_TOOLS.size():
 		if Input.is_action_just_pressed("tool_%d" % (i + 1)):
+			tool_sel = i  # the number key also selects that tool, so the bar's frame follows it
 			_use_tool(USE_TOOLS[i])
 	if Input.is_action_just_pressed("tool_next"):
 		tool_sel = (tool_sel + 1) % USE_TOOLS.size()
@@ -1429,11 +1456,12 @@ func _bp_item_at(c: Vector2i) -> String:
 
 # Full backpack grid: its top-left corner on screen (matches _draw_backpack).
 func _bp_grid_origin() -> Vector2:
-	return BackpackScreen.GRID_ORIGIN
+	var l := layout()
+	return l.screen_origin() + BackpackScreen.GRID_ORIGIN * l.m
 
 
 func _bp_cell_at(mouse: Vector2) -> Vector2i:
-	var local := (mouse - _bp_grid_origin()) / BP_FULL_CELL
+	var local: Vector2 = (mouse - _bp_grid_origin()) / (BackpackScreen.CELL * layout().m)
 	return Vector2i(floori(local.x), floori(local.y))
 
 
@@ -1682,23 +1710,23 @@ func _panel_input() -> void:
 
 
 # A colour's shape, drawn at centre c with half-size s. Shape k belongs to colour k.
-func _draw_glyph(k: int, c: Vector2, s: float) -> void:
+func _draw_glyph(g, k: int, c: Vector2, s: float) -> void:
 	var col: Color = SEQ_COLORS[k]
 	match k:
 		0:
-			draw_circle(c, s, col)
-			draw_arc(c, s, 0.0, TAU, 24, Color.BLACK, 1.5)
+			g.draw_circle(c, s, col)
+			g.draw_arc(c, s, 0.0, TAU, 24, Color.BLACK, 1.5)
 		1:
-			draw_rect(Rect2(c - Vector2(s, s), Vector2(2 * s, 2 * s)), col)
-			draw_rect(Rect2(c - Vector2(s, s), Vector2(2 * s, 2 * s)), Color.BLACK, false, 1.5)
+			g.draw_rect(Rect2(c - Vector2(s, s), Vector2(2 * s, 2 * s)), col)
+			g.draw_rect(Rect2(c - Vector2(s, s), Vector2(2 * s, 2 * s)), Color.BLACK, false, 1.5)
 		2:
 			var tri := PackedVector2Array([c + Vector2(0, -s), c + Vector2(s, s), c + Vector2(-s, s)])
-			draw_colored_polygon(tri, col)
-			draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color.BLACK, 1.5)
+			g.draw_colored_polygon(tri, col)
+			g.draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color.BLACK, 1.5)
 		_:
 			var dia := PackedVector2Array([c + Vector2(0, -s), c + Vector2(s, 0), c + Vector2(0, s), c + Vector2(-s, 0)])
-			draw_colored_polygon(dia, col)
-			draw_polyline(PackedVector2Array([dia[0], dia[1], dia[2], dia[3], dia[0]]), Color.BLACK, 1.5)
+			g.draw_colored_polygon(dia, col)
+			g.draw_polyline(PackedVector2Array([dia[0], dia[1], dia[2], dia[3], dia[0]]), Color.BLACK, 1.5)
 
 
 # The lock order, shown in the room's top margin while the colour lock is shut.
@@ -1706,11 +1734,16 @@ func _draw_sequence_clue(font: Font) -> void:
 	var ch: Dictionary = ROOMS[cur]["chest"]
 	if ch.get("type", "") != "sequence" or collected.has(cur + ":chest"):
 		return
-	var left := (_gap(cur, "N").x + 1) * TILE + 36.0  # clear of the doorway in the middle of the north side
-	draw_string(font, Vector2(left, 36), "Lock order:", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
-	for i in ch["start"].size():
-		var c := Vector2(left + 196 + i * 30, 26)
-		_draw_glyph(int(ch["start"][i]), c, 12.0)
+	var l := layout()
+	var u := Surface.new(self, _room_origin(), l.m)
+	var n: int = ch["start"].size()
+	var w := 196.0 + n * 40.0
+	# left of the doorway in the middle of the north side, so the sign never covers a door
+	var mid: float = maxf(_gap(cur, "N").x * l.tile * 0.5 / l.m, w * 0.5 + 4.0)
+	PlayHud.frame(u, Rect2(mid - w * 0.5, 4, w, 40), ui_stone)
+	u.draw_string(font, Vector2(mid - w * 0.5 + 14, 32), "Lock order", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
+	for i in n:
+		_draw_glyph(u, int(ch["start"][i]), Vector2(mid - w * 0.5 + 196 + i * 40, 24), 11.0)
 
 
 func _draw_panel(font: Font) -> void:
@@ -1812,14 +1845,14 @@ func _hash(p: Vector2i) -> int:
 	return ((p.x * 73856093) ^ (p.y * 19349663)) & 0x7fffffff
 
 
-func _panel(rect: Rect2) -> void:
+func _panel(g, rect: Rect2) -> void:
 	# opaque, so nothing shows through the panel
-	draw_rect(rect, HUD_BG)
-	draw_rect(rect, HUD_EDGE, false, 3.0)
-	draw_rect(rect.grow(-4), Color(0.45, 0.5, 0.8, 1.0), false, 1.0)
+	g.draw_rect(rect, HUD_BG)
+	g.draw_rect(rect, HUD_EDGE, false, 3.0)
+	g.draw_rect(rect.grow(-4), Color(0.45, 0.5, 0.8, 1.0), false, 1.0)
 	# notched corners give the panel a pixel-frame look
 	for c in [rect.position, Vector2(rect.end.x - 6, rect.position.y), Vector2(rect.position.x, rect.end.y - 6), rect.end - Vector2(6, 6)]:
-		draw_rect(Rect2(c, Vector2(6, 6)), Color(0, 0, 0, 0))
+		g.draw_rect(Rect2(c, Vector2(6, 6)), Color(0, 0, 0, 0))
 
 
 # Wall decoration, drawn in soft colours so it never reads as a puzzle object. Each room gets at most four torches,
@@ -1954,9 +1987,10 @@ func _decor_name(p: Vector2i, room_id: String) -> String:
 func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint: Color) -> void:
 	var floor_name := "floor%d" % (_hash(p) % 6)
 	if t == "j":
-		# a bridged gap: floor with a plank across it (a placeholder; the art thread draws the real one)
+		# a bridged gap: two crates jammed into the gap, one over each half of the cell
 		_spr(floor_name, rect, tint)
-		draw_rect(rect.grow(-6), Color(0.45, 0.30, 0.16))
+		_spr("crate", rect, tint)
+		draw_rect(Rect2(rect.position + Vector2(rect.size.x * 0.5 - 1, 4), Vector2(2, rect.size.y - 8)), Color(0.12, 0.09, 0.07))
 		return
 	if OVERLAY_TILES.has(t):
 		_spr(floor_name, rect, tint)  # overlay images are see-through: the floor goes under them
@@ -2072,8 +2106,9 @@ func _draw_motes(tint: Color) -> void:
 
 func _draw_icon(item: String, r: Rect2) -> void:
 	# icons stay square and centred, so a two-cell item does not stretch its icon
-	var s := minf(r.size.x, r.size.y)
-	_spr_item(item, Rect2(r.get_center() - Vector2(s, s) * 0.5, Vector2(s, s)))
+	var f: float = layout().room_factor()
+	var art := maxf(1.0, roundf(minf(r.size.x, r.size.y) * f / TILE_PX)) * TILE_PX / f
+	_spr_item(item, Rect2(r.get_center() - Vector2(art, art) * 0.5, Vector2(art, art)))
 
 
 # Horizontal centre of each player frame's drawn pixels (in its 16-pixel cell). Most frames centre at 8; the
@@ -2106,17 +2141,20 @@ func _draw_metal_crate(rect: Rect2) -> void:
 
 func _draw() -> void:
 	var font := _font()
-	draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.07, 0.06, 0.10))
+	var l := layout()
+	draw_rect(Rect2(Vector2.ZERO, l.size), Color(0.07, 0.06, 0.10))
 	if rooms.is_empty():
 		draw_string(font, Vector2(48, 60), "Missing prototype/rooms.json", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, WARN_C)
 		return
 	var r: Dictionary = rooms[cur]
 	var tiles: Dictionary = r["tiles"]
+	# the room is drawn in 48-unit tiles, scaled so each 16px art pixel is a whole number of screen pixels
+	var f: float = l.room_factor()
+	draw_set_transform(_room_origin(), 0.0, Vector2(f, f))
 	# room frame
 	draw_rect(Rect2(ORIGIN - Vector2(8, 8), Vector2(_cols() * TILE + 16, _rows() * TILE + 16)), OUTLINE)
 
 	var tint := _room_tint(cur)
-	_draw_sequence_clue(_font())
 	for p in tiles:
 		var rect := Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE))
 		_draw_map_tile(p, tiles[p], rect, tiles, tint)
@@ -2158,8 +2196,11 @@ func _draw() -> void:
 		else:
 			col = 1 if _ease() < 0.5 else 2
 	# drawn on whole pixels and on the floor line: no hop, no bob
-	var pf := (Vector2(player_from).lerp(Vector2(pos), _ease()) * TILE).round()
+	var art_px := TILE / float(TILE_PX)
+	var pf := (Vector2(player_from).lerp(Vector2(pos), _ease()) * TILE / art_px).round() * art_px
 	_draw_player(ORIGIN + pf + Vector2(TILE, TILE) * 0.5, col)
+	draw_set_transform(Vector2.ZERO)
+	_draw_sequence_clue(font)
 
 	# play screen: backpack column and bottom bar; the banner fades over the top wall
 	if not bp_open:
@@ -2170,7 +2211,7 @@ func _draw() -> void:
 	if not (bp_open or bag_open or panel_open or menu_open or won) and hover_cell != Vector2i(-1, -1):
 		var hinfo := _cell_info(hover_cell)
 		if not hinfo.is_empty():
-			_draw_tooltip(hinfo, get_viewport().get_mouse_position() + Vector2(18, 18))
+			_draw_tooltip(hinfo, get_viewport().get_mouse_position() + Vector2(18, 18) * l.m)
 	if menu_open:
 		_draw_workbench(font)
 	if pause_open:
@@ -2182,21 +2223,22 @@ func _draw() -> void:
 	if bag_open:
 		_draw_bag(font)
 	if won:
-		_panel(Rect2(ORIGIN + Vector2(170, 220), Vector2(430, 110)))
-		draw_string(font, ORIGIN + Vector2(200, 290), "ZONE 1 COMPLETE", HORIZONTAL_ALIGNMENT_LEFT, -1, 40, EXIT_C)
+		var u := Surface.new(self, l.over_room_origin(), l.m)
+		_panel(u, Rect2(170, 220, 672, 110))
+		u.draw_string(font, Vector2(186, 296), "ZONE 1 COMPLETE", HORIZONTAL_ALIGNMENT_CENTER, 640, 40, EXIT_C)
 	if save_prompt:
 		SaveGame.draw_prompt(self, font)
 
 
-func _draw_bp_grid(origin: Vector2, cell: float) -> void:
+func _draw_bp_grid(g, origin: Vector2, cell: float) -> void:
 	for y in BP_H:
 		for x in BP_W:
 			var rr := Rect2(origin + Vector2(x, y) * cell, Vector2(cell, cell))
-			draw_rect(rr, Color(0.16, 0.14, 0.26))
-			draw_rect(rr, Color(0.36, 0.34, 0.56), false, 1.0)
+			g.draw_rect(rr, Color(0.16, 0.14, 0.26))
+			g.draw_rect(rr, Color(0.36, 0.34, 0.56), false, 1.0)
 
 
-func _draw_bp_items(origin: Vector2, cell: float, font: Font, full: bool) -> void:
+func _draw_bp_items(g, origin: Vector2, cell: float, font: Font, full: bool) -> void:
 	for item in bp_layout.keys():
 		var cells: Array = _bp_cells(item)
 		var lo := Vector2i(999, 999)
@@ -2211,32 +2253,32 @@ func _draw_bp_items(origin: Vector2, cell: float, font: Font, full: bool) -> voi
 		for c in cells:
 			# every cell is filled, and overlaps its neighbours by a pixel so the shape reads as one object
 			var cellrect := Rect2(origin + Vector2(c) * cell, Vector2(cell, cell))
-			draw_rect(cellrect.grow(1.0), kind_c.darkened(0.35))
-			draw_rect(cellrect.grow(-2.0), kind_c)
+			g.draw_rect(cellrect.grow(1.0), kind_c.darkened(0.35))
+			g.draw_rect(cellrect.grow(-2.0), kind_c)
 			var edge: Color = kind_c.darkened(0.6)
 			if not mine.has(c + Vector2i(0, -1)):
-				draw_line(cellrect.position, cellrect.position + Vector2(cell, 0), edge, 2.0)
+				g.draw_line(cellrect.position, cellrect.position + Vector2(cell, 0), edge, 2.0)
 			if not mine.has(c + Vector2i(0, 1)):
-				draw_line(cellrect.position + Vector2(0, cell), cellrect.position + Vector2(cell, cell), edge, 2.0)
+				g.draw_line(cellrect.position + Vector2(0, cell), cellrect.position + Vector2(cell, cell), edge, 2.0)
 			if not mine.has(c + Vector2i(-1, 0)):
-				draw_line(cellrect.position, cellrect.position + Vector2(0, cell), edge, 2.0)
+				g.draw_line(cellrect.position, cellrect.position + Vector2(0, cell), edge, 2.0)
 			if not mine.has(c + Vector2i(1, 0)):
-				draw_line(cellrect.position + Vector2(cell, 0), cellrect.position + Vector2(cell, cell), edge, 2.0)
+				g.draw_line(cellrect.position + Vector2(cell, 0), cellrect.position + Vector2(cell, cell), edge, 2.0)
 		# the item is drawn once, across all the cells of its shape (a three-cell saw is a long saw)
 		var box := Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-2)
-		draw_texture_rect(item_tex.get(item, placeholder_tex), box, false)
+		g.draw_texture_rect(item_tex.get(item, placeholder_tex), box, false)
 		var count := int(inv.get(item, 0))
 		if count > 1:
-			draw_string(font, box.position + Vector2(box.size.x - 22, 12), "x%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT_C)
+			g.draw_string(font, box.position + Vector2(box.size.x - 22, 12), "x%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT_C)
 		if (item == "saw" or item == "pyre") and _saw_powered():
 			# a glow on the saw and the crystal that powers it while they touch
 			for c in cells:
-				draw_rect(Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)).grow(-1), Color(1.0, 0.85, 0.3, 0.9), false, 3.0)
+				g.draw_rect(Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)).grow(-1), Color(1.0, 0.85, 0.3, 0.9), false, 3.0)
 		if item == bp_sel:
-			draw_rect(Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-1), Color.WHITE, false, 2.0)
+			g.draw_rect(Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-1), Color.WHITE, false, 2.0)
 
 
-func _draw_bp_drag(origin: Vector2, cell: float) -> void:
+func _draw_bp_drag(g, origin: Vector2, cell: float) -> void:
 	if drag_item == "":
 		return
 	var l: Dictionary = bp_layout[drag_item]
@@ -2244,7 +2286,7 @@ func _draw_bp_drag(origin: Vector2, cell: float) -> void:
 	var ok := _bp_fits(drag_item, cells)
 	var tint := Color(0.3, 1.0, 0.4, 0.45) if ok else Color(1.0, 0.25, 0.25, 0.45)
 	for c in cells:
-		draw_rect(Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)), tint)
+		g.draw_rect(Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)), tint)
 
 
 func _draw_workbench(font: Font) -> void:
@@ -2268,7 +2310,7 @@ func _fit_text(font: Font, text: String, size: int, max_w: float) -> String:
 # ---------- readability: hover tooltips and the inspect key (text lives in game/descriptions.json) ----------
 
 func _room_cell_at(mouse: Vector2) -> Vector2i:
-	var local := (mouse - ORIGIN) / TILE
+	var local: Vector2 = (mouse - _room_origin()) / float(layout().tile)
 	var c := Vector2i(floori(local.x), floori(local.y))
 	if c.x < 0 or c.y < 0 or c.x >= _cols() or c.y >= _rows():
 		return Vector2i(-1, -1)
@@ -2314,11 +2356,12 @@ func _draw_tooltip(info: Dictionary, at: Vector2) -> void:
 	var lines := PlayHud.wrap_lines(font, line_s, w, 16).size()
 	var nudge_lines := PlayHud.wrap_lines(font, nudge_s, w, 16).size() if nudge_s != "" else 0
 	var h := 40.0 + lines * 16 * PlayHud.LEADING + nudge_lines * 16 * PlayHud.LEADING + (12.0 if nudge_lines > 0 else 0.0) + 14.0
-	var box := Rect2(at, Vector2(w + 24.0, h))
-	box.position.x = clampf(box.position.x, 4.0, 1280.0 - box.size.x - 4.0)
-	box.position.y = clampf(box.position.y, 4.0, 720.0 - box.size.y - 4.0)
-	PlayHud.frame(self, box, ui_stone)
-	PlayHud.paragraph(self, font, box.position + Vector2(14, 30), name_s, w, 16, Color(0.93, 0.77, 0.38), 1)
-	PlayHud.paragraph(self, font, box.position + Vector2(14, 56), line_s, w, 16, Color(0.94, 0.92, 0.88), 4)
+	var l := layout()
+	var box := Rect2(Vector2.ZERO, Vector2(w + 24.0, h))
+	var spare: Vector2 = l.size - box.size * l.m - Vector2(4, 4)
+	var u := Surface.new(self, at.clamp(Vector2(4, 4), spare.max(Vector2(4, 4))).floor(), l.m)
+	PlayHud.frame(u, box, ui_stone)
+	PlayHud.paragraph(u, font, box.position + Vector2(14, 30), name_s, w, 16, Color(0.93, 0.77, 0.38), 1)
+	PlayHud.paragraph(u, font, box.position + Vector2(14, 56), line_s, w, 16, Color(0.94, 0.92, 0.88), 4)
 	if nudge_s != "":
-		PlayHud.paragraph(self, font, box.position + Vector2(14, 56 + lines * 16 * PlayHud.LEADING + 12.0), nudge_s, w, 16, Color(0.78, 0.75, 0.86), 3)
+		PlayHud.paragraph(u, font, box.position + Vector2(14, 56 + lines * 16 * PlayHud.LEADING + 12.0), nudge_s, w, 16, Color(0.78, 0.75, 0.86), 3)

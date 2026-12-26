@@ -54,7 +54,7 @@
    14,
    4
   ],
-  "hint": "A metal crate and a side plate. Push the crate onto the plate to open the gate to the cache.",
+  "hint": "A metal crate too heavy to push by hand. Stand south of it and use the Repulsor Badge to push it onto the side plate, opening the gate to the cache.",
   "rows": [
    "################",
    "#...#..........#",
@@ -89,6 +89,7 @@
     8
    ]
   },
-  "solution": "WWSWN"
+  "solution": "WWSWN",
+  "needs": "repulsor"
  }
 }

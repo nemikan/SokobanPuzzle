@@ -91,6 +91,8 @@ enters them.
 | Room | Name | Entered from | What it needs | Reward |
 |---|---|---|---|---|
 | r8 | Log Gap | r5 south edge | A two-cell log drops into a two-cell pit gap, then one crate goes onto the plate. The log is the only way, because one crate fills only one pit. | Chest: Pyre Crystal |
-| r9 | Metal Cache | r4 west edge | The metal crate onto the side plate opens the inner gate. No tool is needed. | Chest: Pyre Crystal |
+| r9 | Metal Cache | r4 west edge | The Repulsor Badge pushes the metal crate onto the side plate, which opens the inner gate. Hand pushes do not move metal crates. | Chest: Pyre Crystal (reward still to decide) |
 
 The log piece can be pushed by the player or a crate, like any block (see INTERFACES.md). Side area two (Magnet Glove) is still to build.
+
+Metal crates cannot be pushed by hand, by the player or a crate. Only the Magnet Glove and the Repulsor Badge move them (zone.gd `_move`, crate_solver.py treats 'm' as a solid cell).

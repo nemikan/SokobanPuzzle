@@ -565,6 +565,9 @@ func _move(d: String) -> void:
 		_show("A sealed door. Bind a Wooden Shaft and a Coiled Rope together in the bag to open it.")
 		return
 	if r["boxes"].has(target):
+		if r["boxes"][target] is String:  # wood crates hold true; a metal crate holds "metal"
+			_show("The metal crate is too heavy to push. A Magnet Glove or Repulsor Badge can move it.")
+			return
 		var step: Vector2i = DIR_VEC[d]
 		var beyond: Vector2i = target + step
 		if not _is_interior(beyond) or r["boxes"].has(beyond) or _has_floor_item(cur, beyond):

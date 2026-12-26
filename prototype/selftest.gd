@@ -346,8 +346,24 @@ func log_checks() -> void:
 	_check("cache gate starts shut", z3.rooms["r9"]["tiles"][Vector2i(4, 4)] == "g" and not z3._floor(z3.rooms["r9"], Vector2i(4, 4)))
 	for d in r9["solution"]:
 		z3._move(d)
-	_check("cache gate opens when the metal crate is on the plate", z3._solved("r9") and z3._floor(z3.rooms["r9"], Vector2i(4, 4)))
+	_check("a metal crate cannot be pushed by hand", z3.rooms["r9"]["boxes"].get(Vector2i(11, 4), "") == "metal" and not z3._solved("r9"))
+	z3.inv["repulsor"] = 1
+	z3._use_tool("repulsor")
+	_check("the Repulsor Badge puts the metal crate on the side plate", z3._solved("r9") and z3._floor(z3.rooms["r9"], Vector2i(4, 4)))
 	z3.queue_free()
+
+	# the Magnet Glove cannot push the same crate away from its plate, and the cache stays shut without the plate
+	var z4 = ZONE.new()
+	root.add_child(z4)
+	z4.cur = "r9"
+	z4.pos = Vector2i(14, 4)
+	z4.rooms["r9"] = z4._fresh_room("r9")
+	z4.inv["magnet"] = 1
+	z4.pos = Vector2i(11, 6)
+	z4.facing = "N"
+	z4._use_tool("magnet")
+	_check("the Magnet Glove pulls the metal crate toward the player", z4.rooms["r9"]["boxes"].has(Vector2i(11, 5)))
+	z4.queue_free()
 
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.

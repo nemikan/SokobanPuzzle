@@ -86,8 +86,10 @@ class Layout:
                 p = (x, y)
                 if ch == "#":
                     self.walls.add(p)
-                if ch == "b" or ch == "m":  # 'm' is a metal crate: a crate for solving; the game keeps its metal kind
+                if ch == "b":
                     self.boxes.add(p)
+                elif ch == "m":
+                    self.solid.add(p)  # metal crates are too heavy to push by hand: only a lodestone tool moves them
                 elif ch == "p":
                     self.plates.add(p)
                 elif ch == "s":

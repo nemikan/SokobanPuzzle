@@ -1130,14 +1130,96 @@ func save_checks() -> void:
 	root.add_child(pn)
 	nodes.append(pn)
 	SaveGame.prompt_key(pn, KEY_N)
-	_save_check("new game starts at the first room", not pn.save_prompt and pn.cur == "r0" and pn.pos == pn.ROOMS["r0"]["spawn"])
+	_save_check("one N press only asks to confirm", pn.save_prompt)
+	SaveGame.prompt_key(pn, KEY_N)
+	_save_check("a second N press starts a new game at the first room", not pn.save_prompt and pn.cur == "r0" and pn.pos == pn.ROOMS["r0"]["spawn"])
+	var pa = ZONE.new()
+	root.add_child(pa)
+	nodes.append(pa)
+	pa.last_device = "pad"
+	SaveGame.prompt_button(pa, JOY_BUTTON_A)
+	_save_check("controller A continues the saved game", not pa.save_prompt and SaveGame.capture(pa) == SaveGame.capture(prog))
+	var py = ZONE.new()
+	root.add_child(py)
+	nodes.append(py)
+	SaveGame.prompt_button(py, JOY_BUTTON_Y)
+	SaveGame.prompt_button(py, JOY_BUTTON_Y)
+	_save_check("controller Y twice starts a new game", not py.save_prompt and py.cur == "r0")
 	SaveGame.prompt_on_start = false
 	var info := SaveGame.slot_info(0)
 	_save_check("slot info names the saved room", info["exists"] and info["ok"] and info["room"] != "", str(info))
 	_save_check("tests use their own save folder", SaveGame.dir != "user://saves")
+	glue_save_checks()
+	charge_save_checks()
 	for n in nodes:
 		n.queue_free()
 	_remove_test_folder()
+
+
+func _replay_char(z, ch: String) -> void:
+	if ch in "nswe":
+		z.facing = ch.to_upper()
+		z._use_tool("glue")
+	else:
+		z._move(ch)
+
+
+func _fused_over_deep(z) -> bool:
+	var r: Dictionary = z.rooms["r12"]
+	for f in r["fused"]:
+		for c in z._fused_cells(f):
+			if r["tiles"].get(c, "") == "D":
+				return true
+	return false
+
+
+# The Glue Gap saved as soon as a fused crate has one end over the deep gap. A game loaded from that save must finish
+# the room in exactly the state of the game that was never saved.
+func glue_save_checks() -> void:
+	var z = ZONE.new()
+	root.add_child(z)
+	z.inv["glue"] = 1
+	z.cur = "r12"
+	z.rooms["r12"] = z._fresh_room("r12")
+	z.pos = Vector2i(13, 7)
+	z.facing = "N"
+	var split := -1
+	var saved := {}
+	var err := ""
+	for i in GLUE_GAP_PATH.length():
+		_replay_char(z, GLUE_GAP_PATH[i])
+		if split < 0 and not z.rooms["r12"]["fused"].is_empty() and _fused_over_deep(z):
+			split = i + 1
+			err = SaveGame.write(z, 0)
+			saved = SaveGame.capture(z)
+	_save_check("the Glue Gap has a fused crate with one end over the deep gap", split > 0, "split at %d" % split)
+	var w = ZONE.new()
+	root.add_child(w)
+	var lerr := SaveGame.load_slot(w, 0)
+	_save_check("the halfway save loads the same", err == "" and lerr == "" and SaveGame.capture(w) == saved, err + lerr + _field_diff(saved, SaveGame.capture(w)))
+	for i in range(split, GLUE_GAP_PATH.length()):
+		_replay_char(w, GLUE_GAP_PATH[i])
+	_save_check("the loaded game finishes the Glue Gap as the unsaved one does", w.cur == "r12" and w.pos == Vector2i(13, 1) and SaveGame.capture(w) == SaveGame.capture(z), _field_diff(SaveGame.capture(z), SaveGame.capture(w)))
+	z.queue_free()
+	w.queue_free()
+
+
+# Tool charges are saved as any "<name>_left" count in a room, so a new tool needs no change to the save code.
+func charge_save_checks() -> void:
+	var z = ZONE.new()
+	root.add_child(z)
+	z.rooms[z.cur]["gale_left"] = 2
+	SaveGame.write(z, 0)
+	var w = ZONE.new()
+	root.add_child(w)
+	var err := SaveGame.load_slot(w, 0)
+	_save_check("an unknown tool's charges save and load", err == "" and int(w.rooms[z.cur].get("gale_left", -1)) == 2, err)
+	z.rooms[z.cur]["gale_left"] = "two"
+	SaveGame.write(z, 0)
+	err = SaveGame.load_slot(w, 0)
+	_save_check("a charge that is not a number is refused", err != "", err)
+	z.queue_free()
+	w.queue_free()
 
 
 func _remove_test_folder() -> void:

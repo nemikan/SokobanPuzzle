@@ -297,6 +297,7 @@ func _process(_delta: float) -> bool:
 	log_checks()
 	side_checks()
 	motion_checks()
+	lodestone_replays()
 	describe_checks()
 	return true
 
@@ -525,6 +526,85 @@ func motion_checks() -> void:
 			crate_even = false
 	_check("a pushed crate moves at the player's speed", cx.size() > 2 and crate_even, "deltas %s" % str(cx))
 	zc.queue_free()
+
+
+# Lodestone replays through the real game: the route to the Gatehouse door, the shaft and rope touching in the
+# backpack, then the Magnet Glove (Pit Pull) or the Repulsor Badge (Metal Cache). Each ends with the cache chest.
+func lodestone_replays() -> void:
+	var common: Array = [
+		"solve:r0", "chest", "gap:E",
+		"goto:2,4", "solve:r1", "chest", "gap:S",
+		"solve:r2", "chest", "gap:E",
+		"solve:r3", "chest",
+	]
+	var rope: Array = ["gap:N", "chest", "gap:S"]
+	var to_gatehouse: Array = common + rope + [
+		"obj:W", "I", "C0", "gap:N",
+		"goto:7,1", "face:N", "T1", "gap:N",
+		"goto:7,3", "solve:r7", "chest",
+	]
+	for branch in ["magnet", "repulsor"]:
+		var z = ZONE.new()
+		root.add_child(z)
+		z.cur = "r0"
+		z.pos = z.ROOMS["r0"]["spawn"]
+		var ok := true
+		for step in to_gatehouse:
+			if not run_step(z, step):
+				ok = false
+				break
+		# the Gatehouse door: a shaft and a rope touching in the backpack (no bag board needed)
+		z.bp_layout["shaft"] = {"origin": Vector2i(0, 0), "rot": 0, "flip": false}
+		z.bp_layout["rope"] = {"origin": Vector2i(1, 0), "rot": 0, "flip": false}
+		z._check_gate2()
+		z._bp_sync()
+		_check("%s branch: the door gives a lodestone in the Gatehouse" % branch, z.gate2_open and int(z.inv.get("lodestone", 0)) == 1, "lodestone %s" % z.inv.get("lodestone", 0))
+		z._craft(6 if branch == "magnet" else 7)
+		z._bp_sync()
+		_check("%s branch: the lodestone becomes the %s" % [branch, branch], int(z.inv.get(branch, 0)) == 1)
+		# walk back to the cache's entrance: Gatehouse, north pass, workshop, south-west, north, west, Pit Pull or Metal Cache
+		var back: Array = ["gap:S", "gap:S"] if branch == "magnet" else ["gap:S", "gap:W"]
+		if branch == "magnet":
+			back += ["gap:W", "gap:N", "gap:W", "gap:W"]
+		for step in back:
+			run_step(z, step)
+		var solution: String = side_solution(branch)
+		var cache: String = "r10" if branch == "magnet" else "r9"
+		_check("%s branch: reached the %s" % [branch, cache], z.cur == cache, "in %s" % z.cur)
+		for d in solution:
+			if d == "M" or d == "U":
+				z._use_tool("magnet" if d == "M" else "repulsor")
+			else:
+				z._move(d)
+		goto_cell(z, Vector2i(3, 4))
+		z._interact()
+		var chest: Dictionary = side_chest(cache)
+		for i in chest["solution"]:
+			z._panel_press(i)
+		var reward: String = str(chest["item"])
+		_check("%s branch: the cache chest gives a %s" % [branch, reward], int(z.inv.get(reward, 0)) >= 1, "%s %s" % [reward, z.inv.get(reward, 0)])
+		z.queue_free()
+
+	# a wooden crate that fills the pit does not open the way: the metal crate still blocks the corridor
+	var zp = ZONE.new()
+	root.add_child(zp)
+	zp.cur = "r10"
+	zp.rooms["r10"] = zp._fresh_room("r10")
+	zp.rooms["r10"]["tiles"][Vector2i(7, 4)] = "."
+	zp.rooms["r10"]["boxes"][Vector2i(11, 6)] = true  # the wooden crate on the plate, so the gate is open
+	zp.pos = Vector2i(8, 4)
+	_check("a wooden crate in the pit leaves the metal crate blocking the way to the chest", plan(zp, Vector2i(3, 4)).is_empty())
+	zp.queue_free()
+
+
+func side_solution(branch: String) -> String:
+	var side: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json"))
+	return side["r10" if branch == "magnet" else "r9"]["solution"]
+
+
+func side_chest(cache: String) -> Dictionary:
+	var side: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json"))
+	return side[cache]["chest"]
 
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.

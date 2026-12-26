@@ -809,7 +809,7 @@ def main():
             continue
         make().to_png(path)
         manifest[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
-    build_player().to_png(OUT / "player.png")
+    # player.png is made by tools/pack_import.py from the Tiny Dungeon hero (gen_art no longer draws the hero)
     MANIFEST.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     ASSETS.write_text(json.dumps(assets, indent=1), encoding="utf-8")
     print(f"wrote {len(TILES)} images under {OUT}, and assets.json")

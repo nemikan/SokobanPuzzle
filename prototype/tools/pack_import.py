@@ -107,6 +107,48 @@ def recolour(tile, stops):
     return out
 
 
+HERO_TILE = 85  # the Tiny Dungeon hero (front view); E/W/N are built from it, see README
+PLAYER_ROWS = ["S", "W", "E", "N"]  # row order of player.png, as zone.gd reads it
+FRAMES = ["idle", "walkA", "walkB", "pushA", "pushB"]  # column order
+
+
+def hero_sheet(hero):
+    """5 columns (idle, walk A, walk B, push A, push B) by 4 rows (S, W, E, N) of 16px frames.
+
+    The pack's hero faces the viewer only, so W is a mirror of S, E reuses S with a lean to the right,
+    and N is S darkened (the back of the head is not drawn). Walk frames bob up one pixel, and push frames
+    lean into the direction of the push.
+    """
+    sheet = Image.new("RGBA", (80, 64), (0, 0, 0, 0))
+
+    def shift(img, dx, dy):
+        out = Image.new("RGBA", img.size, (0, 0, 0, 0))
+        out.paste(img, (dx, dy), img)
+        return out
+
+    s_base = hero
+    rows = {
+        "S": {"idle": s_base, "walkA": shift(s_base, 0, -1), "walkB": s_base, "pushA": shift(s_base, 0, 0), "pushB": shift(s_base, 0, -1)},
+        "W": {},
+        "E": {},
+        "N": {},
+    }
+    w_base = hero.transpose(Image.FLIP_LEFT_RIGHT)
+    rows["W"] = {"idle": w_base, "walkA": shift(w_base, 0, -1), "walkB": w_base, "pushA": shift(w_base, -1, 0), "pushB": shift(w_base, -1, -1)}
+    rows["E"] = {"idle": s_base, "walkA": shift(s_base, 0, -1), "walkB": s_base, "pushA": shift(s_base, 1, 0), "pushB": shift(s_base, 1, -1)}
+    n_base = Image.new("RGBA", hero.size, (0, 0, 0, 0))
+    for x in range(16):
+        for y in range(16):
+            r, g, b, a = s_base.getpixel((x, y))
+            if a:
+                n_base.putpixel((x, y), (int(r * 0.7), int(g * 0.7), int(b * 0.7), a))
+    rows["N"] = {"idle": n_base, "walkA": shift(n_base, 0, -1), "walkB": n_base, "pushA": shift(n_base, 0, 0), "pushB": shift(n_base, 0, -1)}
+    for r, d in enumerate(PLAYER_ROWS):
+        for c, f in enumerate(FRAMES):
+            sheet.paste(rows[d][f], (c * 16, r * 16), rows[d][f])
+    return sheet
+
+
 def main():
     sheet = Image.open(SRC / "Tilemap" / "tilemap.png").convert("RGBA")
     (ART / "pack_source").mkdir(parents=True, exist_ok=True)
@@ -142,7 +184,9 @@ def main():
         tile_at(sheet, 90).save(ART / "pack_source" / "tiny_dungeon_090.png")
     assets_path.write_text(json.dumps(assets, indent=1), encoding="utf-8")
     # The import is not in generated.json, so gen_art.py skips these names and never overwrites them.
-    print("imported", ", ".join(sorted(list(IMPORTS) + list(ITEM_IMPORTS))))
+    hero = tile_at(sheet, HERO_TILE)
+    hero_sheet(hero).save(ART / "player.png")
+    print("imported", ", ".join(sorted(list(IMPORTS) + list(ITEM_IMPORTS))), "and player.png")
 
 
 if __name__ == "__main__":

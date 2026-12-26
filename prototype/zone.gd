@@ -1247,6 +1247,7 @@ const Tools := preload("res://prototype/game/tools.gd")
 const Describe := preload("res://prototype/game/describe.gd")
 const BackpackScreen := preload("res://prototype/game/backpack_screen.gd")
 const SaveGame := preload("res://prototype/game/save_game.gd")
+const ChestPanel := preload("res://prototype/game/chest_panel.gd")
 const PlayHud := preload("res://prototype/game/play_hud.gd")
 const SEQ_COLORS := [Color(0.9, 0.3, 0.3), Color(0.35, 0.55, 1.0), Color(0.35, 0.85, 0.4), Color(0.95, 0.8, 0.3)]
 # Each colour also has a shape (circle, square, triangle, diamond), so the order works without colour.
@@ -1369,65 +1370,7 @@ func _draw_sequence_clue(font: Font) -> void:
 
 
 func _draw_panel(font: Font) -> void:
-	var kind: String = ROOMS[panel_room]["chest"]["type"]
-	var hist := _panel_history(panel_room)
-	var st = _panel_state(panel_room, hist)
-	var box := Rect2(ORIGIN + Vector2(200, 100), Vector2(368, 340))
-	_panel(box)
-	var titles := {"lights": "Light panel", "rotate": "Pipe panel", "sequence": "Colour panel", "toggle_chain": "Switch panel", "count_match": "Counter panel"}
-	draw_string(font, box.position + Vector2(20, 32), titles[kind], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, TEXT_C)
-	var bo := box.position + Vector2(44, 56)
-	if kind == "count_match":
-		# the display shows the running total; each button adds its step (mod 10)
-		draw_rect(Rect2(bo + Vector2(60, 0), Vector2(160, 56)), Color(0.05, 0.05, 0.1))
-		draw_rect(Rect2(bo + Vector2(60, 0), Vector2(160, 56)), HUD_EDGE, false, 2.0)
-		draw_string(font, bo + Vector2(60, 40), str(int(st)), HORIZONTAL_ALIGNMENT_CENTER, 160, 36, EXIT_C)
-		var target: int = int(ROOMS[panel_room]["chest"]["start"][0])
-		draw_string(font, bo + Vector2(60, 80), "target %d" % target, HORIZONTAL_ALIGNMENT_CENTER, 160, 14, MUTED_C)
-		for k in 3:
-			var br := Rect2(bo + Vector2(k * 96, 110), Vector2(80, 64))
-			draw_rect(br, Color(0.3, 0.27, 0.5))
-			draw_rect(br, HUD_EDGE, false, 2.0)
-			if k == panel_cursor:
-				draw_rect(br.grow(3), Color.WHITE, false, 2.0)
-			draw_string(font, br.position + Vector2(0, 40), "+%d" % int(ROOMS[panel_room]["chest"]["start"][1 + k]), HORIZONTAL_ALIGNMENT_CENTER, 80, 22, TEXT_C)
-		draw_string(font, box.position + Vector2(20, 292), "Each button adds its step to the display. Make it show the target.", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
-	elif kind == "sequence":
-		for k in 4:
-			var rr := Rect2(bo + Vector2(k * 76, 60), Vector2(64, 64))
-			draw_rect(rr, SEQ_COLORS[k])
-			_draw_glyph(k, rr.get_center(), 18.0)
-			draw_rect(rr, HUD_EDGE, false, 2.0)
-			if k == panel_cursor:
-				draw_rect(rr.grow(3), Color.WHITE, false, 2.0)
-		for k in int(st):
-			_draw_glyph(int(ROOMS[panel_room]["chest"]["start"][k]), bo + Vector2(k * 76 + 32, 160), 9.0)
-		draw_string(font, box.position + Vector2(20, 240), "Press the colours in the order the room gives.", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
-	else:
-		for i in 9:
-			var r := i / 3
-			var c := i % 3
-			var rr := Rect2(bo + Vector2(c * 72, r * 72), Vector2(64, 64))
-			if kind == "lights" or kind == "toggle_chain":
-				draw_rect(rr, Color(0.9, 0.78, 0.3) if st[i] == 1 else Color(0.18, 0.15, 0.3))
-			else:
-				draw_rect(rr, Color(0.2, 0.18, 0.3))
-				var centre := rr.get_center()
-				var dirs := [Vector2(0, -1), Vector2(1, 0)]
-				for dv in dirs:
-					var v: Vector2 = dv.rotated(int(st[i]) * PI / 2.0)
-					draw_line(centre, centre + v * 26.0, Color(0.95, 0.8, 0.3), 6.0)
-			draw_rect(rr, HUD_EDGE, false, 2.0)
-			if i == panel_cursor:
-				draw_rect(rr.grow(3), Color.WHITE, false, 2.0)
-		var hints := {"lights": "A press flips a light and its neighbours.", "rotate": "A press turns a pipe a quarter turn. Connect the light.", "toggle_chain": "A press flips its row and the row below it."}
-		var hint: String = hints.get(kind, "")
-		draw_string(font, box.position + Vector2(20, 306), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
-	draw_string(font, box.position + Vector2(20, 326), "Arrows move · E press · Z undo · R reset · Esc close", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
-
-
-# ---------- undo / reset ----------
-
+	ChestPanel.draw(self, font)
 func _undo() -> void:
 	if undo_stack.is_empty():
 		_show("Nothing to undo.")
@@ -1469,6 +1412,11 @@ var placeholder_tex: Texture2D = null
 var ui_stone: Texture2D = null  # nine-patch frame, stone (art/tiles/ui_stone.png)
 var ui_wood: Texture2D = null  # nine-patch frame, wood
 var _ui_font: Font = null  # Press Start 2P (OFL), see fonts/OFL.txt
+
+
+# The pixel font, or the default if it has not loaded yet (so nothing is drawn with a null font).
+func _font() -> Font:
+	return _ui_font if _ui_font != null else ThemeDB.fallback_font
 
 
 func _load_art() -> void:
@@ -1705,7 +1653,7 @@ func _draw_metal_crate(rect: Rect2) -> void:
 
 
 func _draw() -> void:
-	var font := _ui_font
+	var font := _font()
 	draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.07, 0.06, 0.10))
 	if rooms.is_empty():
 		draw_string(font, Vector2(48, 60), "Missing prototype/rooms.json", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, WARN_C)
@@ -1716,7 +1664,7 @@ func _draw() -> void:
 	draw_rect(Rect2(ORIGIN - Vector2(8, 8), Vector2(COLS * TILE + 16, ROWS * TILE + 16)), OUTLINE)
 
 	var tint := _room_tint(cur)
-	_draw_sequence_clue(_ui_font)
+	_draw_sequence_clue(_font())
 	for p in tiles:
 		var rect := Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE))
 		_draw_map_tile(p, tiles[p], rect, tiles, tint)
@@ -1941,21 +1889,22 @@ func _inspect() -> void:
 
 
 func _draw_tooltip(info: Dictionary, at: Vector2) -> void:
+	# the same stone frame, text colours and line spacing as the item card
 	if info.is_empty():
 		return
-	var font := _ui_font
+	var font := _font()
 	var w := 300.0
+	var name_s: String = info.get("name", "")
 	var line_s: String = info.get("line", "")
 	var nudge_s: String = info.get("nudge", "")
-	var h_line := font.get_multiline_string_size(line_s, HORIZONTAL_ALIGNMENT_LEFT, w, 14).y
-	var h_nudge := 0.0
-	if nudge_s != "":
-		h_nudge = font.get_multiline_string_size(nudge_s, HORIZONTAL_ALIGNMENT_LEFT, w, 13).y + 8.0
-	var box := Rect2(at, Vector2(w + 20.0, 46.0 + h_line + h_nudge))
+	var lines := PlayHud.wrap_lines(font, line_s, w, 16).size()
+	var nudge_lines := PlayHud.wrap_lines(font, nudge_s, w, 16).size() if nudge_s != "" else 0
+	var h := 40.0 + lines * 16 * PlayHud.LEADING + nudge_lines * 16 * PlayHud.LEADING + (12.0 if nudge_lines > 0 else 0.0) + 14.0
+	var box := Rect2(at, Vector2(w + 24.0, h))
 	box.position.x = clampf(box.position.x, 4.0, 1280.0 - box.size.x - 4.0)
 	box.position.y = clampf(box.position.y, 4.0, 720.0 - box.size.y - 4.0)
-	_panel(box)
-	draw_string(font, box.position + Vector2(10, 22), info.get("name", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
-	draw_multiline_string(font, box.position + Vector2(10, 42), line_s, HORIZONTAL_ALIGNMENT_LEFT, w, 14, -1, TEXT_C)
+	PlayHud.frame(self, box, ui_stone)
+	PlayHud.paragraph(self, font, box.position + Vector2(14, 30), name_s, w, 16, Color(0.93, 0.77, 0.38), 1)
+	PlayHud.paragraph(self, font, box.position + Vector2(14, 56), line_s, w, 16, Color(0.94, 0.92, 0.88), 4)
 	if nudge_s != "":
-		draw_multiline_string(font, box.position + Vector2(10, 42 + h_line + 8.0), nudge_s, HORIZONTAL_ALIGNMENT_LEFT, w, 13, -1, MUTED_C)
+		PlayHud.paragraph(self, font, box.position + Vector2(14, 56 + lines * 16 * PlayHud.LEADING + 12.0), nudge_s, w, 16, Color(0.78, 0.75, 0.86), 3)

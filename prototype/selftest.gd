@@ -312,6 +312,7 @@ func _process(_delta: float) -> bool:
 	hint_checks()
 	hero_checks()
 	save_checks()
+	panel_checks()
 	return true
 
 
@@ -1059,3 +1060,23 @@ func hero_checks() -> void:
 	root.add_child(zc)
 	_check("the active hero's sheet loads", zc.player_tex != null and zc.player_tex != zc.placeholder_tex, "active %s" % str(zc.player_tex))
 	zc.queue_free()
+
+
+# Every chest panel's title and instruction fit inside the panel, at its width and with three lines at most.
+func panel_checks() -> void:
+	var PlayHud := preload("res://prototype/game/play_hud.gd")
+	var ChestPanel := preload("res://prototype/game/chest_panel.gd")
+	var zc = ZONE.new()
+	root.add_child(zc)
+	var too_long := []
+	var width: float = ChestPanel.BOX.size.x - 56.0
+	for k in ChestPanel.HINTS:
+		var lines: Array = PlayHud.wrap_lines(zc._ui_font, ChestPanel.HINTS[k], width, 16)
+		if lines.size() > 3:
+			too_long.append("%s (%d lines)" % [k, lines.size()])
+	for k in ChestPanel.TITLES:
+		if zc._ui_font.get_string_size(ChestPanel.TITLES[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x > width:
+			too_long.append("title " + k)
+	_check("every chest panel title and instruction fits its panel", too_long.is_empty(), "too long: %s" % str(too_long))
+	zc.queue_free()
+

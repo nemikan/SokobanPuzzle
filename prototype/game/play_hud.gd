@@ -77,7 +77,7 @@ static func banner(z, font: Font, room_name: String) -> void:
 	if z.banner_time <= 0.0:
 		return
 	var a := clampf(z.banner_time, 0.0, 1.0)
-	var text_w: float = z._ui_font.get_string_size(room_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var text_w: float = z._font().get_string_size(room_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 	var r := Rect2(16, 16, text_w + 44.0, 56)
 	frame(z, r, z.ui_stone, Color(1, 1, 1, a))
 	z.draw_string(font, r.position + Vector2(22, 38), room_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(GOLD.r, GOLD.g, GOLD.b, a))
@@ -123,19 +123,21 @@ static func _bar(z, font: Font) -> void:
 	z.draw_rect(Rect2(0, BAR_Y, COL_X, 144), BAR_BG)
 	# tool slots, centred in the left part of the bar; the icon when crafted, a dark silhouette when not
 	var n: int = z.USE_TOOLS.size()
-	var total := (n - 1) * SLOT_STEP + SLOT
+	var step := minf(SLOT_STEP, (BAR_SLOT_AREA - 8.0) / float(maxi(n, 1)))  # shrinks to fit up to ten slots
+	var slot := step - 8.0
+	var total := (n - 1) * step + slot
 	var x0 := 16.0 + (BAR_SLOT_AREA - total) * 0.5
 	for i in n:
 		var tool: String = z.USE_TOOLS[i]
 		var have := int(z.inv.get(tool, 0)) > 0
-		var r := Rect2(x0 + i * SLOT_STEP, BAR_Y + 20, SLOT, SLOT)
+		var r := Rect2(x0 + i * step, BAR_Y + 20, slot, slot)
 		frame(z, r, z.ui_wood, Color.WHITE if have else Color(0.6, 0.6, 0.6, 1.0))
 		var tex: Texture2D = z.item_tex.get(tool, z.placeholder_tex)
 		if have:
 			z.draw_texture_rect(tex, r.grow(-8), false)
 		else:
 			z.draw_texture_rect(tex, r.grow(-8), false, Color(0.5, 0.5, 0.56, 0.45))
-		z.draw_string(font, r.position + Vector2(4, SLOT + 16), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD if have else MUTED)
+		z.draw_string(font, r.position + Vector2(4, slot + 16), str((i + 1) % 10), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD if have else MUTED)
 	# dialogue box: a message when there is one, else the room's hint; four lines at most
 	var dr := Rect2(540, BAR_Y + 8, COL_X - 556, 128)
 	frame(z, dr, z.ui_stone)

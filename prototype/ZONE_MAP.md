@@ -92,6 +92,11 @@ East Thicket shortcut (built): r5 has a pocket passage at (1,6) from the north, 
 Magnet Glove, used from (5,5) facing south, parks the metal crate at (5,7) in the niche. The west pocket then opens
 onto the south corridor: 8 moves from the west entrance to (6,7), down from 12. Without the magnet the room is as
 before, and its crate solution is unchanged. The edit is kept in build_rooms.py (HAND_PATCHES) so a rebuild keeps it.
+Resin and the Oil Dispenser (built, first use only): the South Creek chest (r6) holds Resin, in place of a Pyre
+Crystal. At the workbench, Resin makes the Oil Dispenser (key 8). Using it on bare floor in front of the player turns
+that cell to ice until the room is reset: crates slide across it and stop at the first cell that isn't oiled. Two
+charges per room. The main-route use is still to do: a place where oiled floor is the way past something.
+
 North Pass badge (built): the Repulsor Badge is a third way past the r4 boulder. The metal crate at (8,5) is pushed
 west into the column with the badge (from (9,5)), then climbed north from (7,6), each time the player steps in
 behind it. When the crate reaches the boulder, both are smashed and the north exit opens. The chest moved to the

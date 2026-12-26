@@ -213,7 +213,7 @@ def check_crate_room(rid, room, rows, chests):
 # presses on a dark board, so the stored solution (the same presses) always clears it.
 CHEST_ITEM_BY_ROOM = {
     "r0": "shaft", "r1": "lodestone", "r2": "head", "r3": "shaft",
-    "r4": "rope", "r5": "pyre", "r6": "pyre", "r7": "pyre",
+    "r4": "rope", "r5": "pyre", "r6": "resin", "r7": "pyre",
 }
 
 

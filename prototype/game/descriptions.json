@@ -30,6 +30,8 @@
 		"rope": {"name": "Coiled Rope", "line": "Strong coiled rope.", "nudge": "Many tools need rope."},
 		"pyre": {"name": "Pyre Crystal", "line": "A fire crystal. Warm to the touch.", "nudge": "Keep it next to a tool in the bag to change that tool."},
 		"lodestone": {"name": "Lodestone", "line": "A magnetic stone.", "nudge": "Check the workbench recipes."},
+		"resin": {"name": "Resin", "line": "A sticky amber resin.", "nudge": "The workbench can turn it into an Oil Dispenser."},
+		"oil": {"name": "Oil Dispenser", "line": "Oils the floor in front of you until the room is reset.", "nudge": "Face bare floor and press its key. Crates slide across oiled floor, like ice. It has two charges per room."},
 		"hammer": {"name": "Heavy Hammer", "line": "Breaks boulders.", "nudge": "Face a boulder and press its key."},
 		"saw": {"name": "Hand Saw", "line": "Cuts logs.", "nudge": "Face a log and press its key."},
 		"cutter": {"name": "Precision Cutter", "line": "Snips vines.", "nudge": "Face a vine and press its key."},

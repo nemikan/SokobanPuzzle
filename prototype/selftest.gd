@@ -300,6 +300,7 @@ func _process(_delta: float) -> bool:
 	lodestone_replays()
 	east_thicket_checks()
 	north_pass_checks()
+	oil_checks()
 	describe_checks()
 	return true
 
@@ -677,6 +678,36 @@ func north_pass_checks() -> void:
 	_check("the metal crate smashes the boulder", zb.rooms["r4"]["tiles"].get(Vector2i(7, 0), "") == "." and not zb.rooms["r4"]["boxes"].has(Vector2i(7, 1)))
 	_check("the North Pass exit opens to the Gatehouse", zb.cur == "r7", "in %s" % zb.cur)
 	zb.queue_free()
+
+
+# Oil Dispenser: a safe first use on a plain floor in an empty room. Two oiled cells let a crate slide.
+func oil_checks() -> void:
+	var z = ZONE.new()
+	root.add_child(z)
+	z.ROOMS["oiltest"] = {"name": "Oil test", "spawn": Vector2i(4, 4), "hint": "", "rows": [
+		"################", "#..............#", "#..............#", "#..............#", "#..............#",
+		"#..............#", "#..............#", "#..............#", "################"], "chest": {}, "pieces": []}
+	z.cur = "oiltest"
+	z.rooms["oiltest"] = z._fresh_room("oiltest")
+	z.pos = Vector2i(4, 4)
+	z.facing = "E"
+	z.inv["oil"] = 1
+	z.rooms["oiltest"]["boxes"] = {Vector2i(3, 4): true}
+	z._use_tool("oil")
+	_check("the Oil Dispenser oils the floor in front of the player", z.rooms["oiltest"]["tiles"][Vector2i(5, 4)] == "i")
+	z._move("E")
+	z._use_tool("oil")
+	_check("a second charge oils the next cell", z.rooms["oiltest"]["tiles"][Vector2i(6, 4)] == "i")
+	z._use_tool("oil")
+	_check("a room has two charges: a third is refused", z.rooms["oiltest"]["tiles"][Vector2i(7, 4)] == "." and z.rooms["oiltest"]["oil_left"] == 0)
+	goto_cell(z, Vector2i(2, 3))
+	z._move("S")
+	z._move("E")  # the crate at (3,4) is pushed onto (4,4)
+	z._move("E")  # the crate goes onto oiled floor at (5,4) and slides over (6,4)
+	_check("the crate slides across the oiled floor and stops past it", z.rooms["oiltest"]["boxes"].has(Vector2i(7, 4)) and not z.rooms["oiltest"]["boxes"].has(Vector2i(5, 4)), "boxes %s" % str(z.rooms["oiltest"]["boxes"].keys()))
+	z.rooms["oiltest"] = z._fresh_room("oiltest")
+	_check("a room reset clears the oil and refills the charges", z.rooms["oiltest"]["tiles"][Vector2i(5, 4)] == "." and z.rooms["oiltest"]["oil_left"] == 2)
+	z.queue_free()
 
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.

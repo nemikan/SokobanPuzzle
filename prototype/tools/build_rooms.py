@@ -80,7 +80,15 @@ MAZE_ROOMS = {
            "hint": "All three routes meet here. The bag board opens the door."},
 }
 
-HAND_PATCHES = {"r5": {6: "#.###.##.####.##"}}
+HAND_PATCHES = {
+    "r5": {6: "#.###.##.####.##"},
+    # r4 (North Pass): the chest moves to the north corner (3,1), a metal crate sits at (8,5), the column is open to
+    # (7,6) so a repulsor can push the crate up it into the boulder, and the west pocket gets a second way to the
+    # column through (4,5) and (6,5), so it stays reachable once the wooden crate sits on its plate.
+    "r4": {1: "#.#C..........##", 2: "#.#.###.#####.##", 3: "#.#...#.#.....##", 5: "#.......m...#.##", 6: "###.###.##b...##"},
+}
+# chests that stay shut until their room's crate is solved
+CHEST_NEEDS_ROOM = {"r4"}
 
 MAZE_SEEDS = {"r3": 3, "r4": 5, "r5": 8, "r6": 13, "r7": 21}
 
@@ -438,6 +446,8 @@ def main():
             out[rid]["rows"] = rows
     for rid in out:
         out[rid]["chest"] = make_panel(rid)
+        if rid in CHEST_NEEDS_ROOM:
+            out[rid]["chest"]["needs_room"] = True
         if out[rid]["chest"]["type"] == "sequence":
             pass  # the lock order is shown in the room itself (zone.gd _draw_sequence_clue), not in the hint
     OUT.write_text(json.dumps(out, indent=1), encoding="utf-8")

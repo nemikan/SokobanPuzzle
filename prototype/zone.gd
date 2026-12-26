@@ -674,6 +674,9 @@ func _interact() -> void:
 		if collected.has(cur + ":chest"):
 			_show("The chest is empty.")
 			return
+		if ROOMS[cur]["chest"].get("needs_room", false) and not _solved(cur):
+			_show("The chest is locked. Solve the crate in this room first.")
+			return
 		panel_open = true
 		panel_room = cur
 		panel_cursor = 0
@@ -702,7 +705,11 @@ func _use_tool(tool: String) -> void:
 	var t: String = r["tiles"].get(target, "#")
 	if tool in Tools.LODESTONE_TOOLS:
 		# a lodestone can drop a crate into a pit: the crate fills the pit, as a push does
-		var free := func(p: Vector2i) -> bool: return _is_interior(p) and (_floor(r, p) or r["tiles"].get(p, "#") == "h") and not r["boxes"].has(p)
+		# a repulsor can also drive a metal crate into the boulder: both are smashed (the boulder sits on an edge cell)
+		var free := func(p: Vector2i) -> bool:
+			if tool == "repulsor" and r["tiles"].get(p, "#") == "o":
+				return true
+			return _is_interior(p) and (_floor(r, p) or r["tiles"].get(p, "#") == "h") and not r["boxes"].has(p)
 		var mv := Tools.lodestone_move(tool, pos, DIR_VEC[facing], r["boxes"], free)
 		if mv.is_empty():
 			_show("The %s finds no crate it can move there." % ITEM_NAMES[tool])
@@ -710,7 +717,10 @@ func _use_tool(tool: String) -> void:
 		_snapshot()
 		var kind: Variant = r["boxes"][mv["from"]]
 		r["boxes"].erase(mv["from"])
-		if r["tiles"].get(mv["to"], "#") == "h":
+		if r["tiles"].get(mv["to"], "#") == "o":
+			r["tiles"][mv["to"]] = "."
+			_show("The metal crate smashes the boulder. Both are gone.")
+		elif r["tiles"].get(mv["to"], "#") == "h":
 			r["tiles"][mv["to"]] = "."
 			_show("The crate drops into the pit and fills it.")
 		else:

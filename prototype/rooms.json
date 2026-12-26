@@ -183,15 +183,15 @@
    7,
    7
   ],
-  "hint": "A crate here. A boulder blocks the north.",
+  "hint": "A boulder blocks the north. Something heavy might break it. The chest opens when the crate here is solved.",
   "rows": [
    "################",
-   "#.#...........##",
-   "#.#.###C#####.##",
+   "#.#C..........##",
+   "#.#.###.#####.##",
    "#.#...#.#.....##",
    "#.###.#.#.##...#",
-   "#...#.#.....#.##",
-   "###.######b...##",
+   "#.......m...#.##",
+   "###.###.##b...##",
    "#.....p.....#.##",
    "################"
   ],
@@ -212,7 +212,8 @@
     1,
     0,
     2
-   ]
+   ],
+   "needs_room": true
   }
  },
  "r5": {

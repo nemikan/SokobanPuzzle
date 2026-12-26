@@ -12,7 +12,7 @@ Pessimistic rules, so a pass here means the real game is winnable too:
   - a bag-board tool is assumed placeable whenever it is owned (the bag-door fit is checked by selftest).
 
 Ways into r7 (the Gatehouse), each open for good once passed:
-  - north boulder (r4): Heavy Hammer or Rope Ladder,
+  - north boulder (r4): Heavy Hammer, Rope Ladder, or the Repulsor Badge (it drives a metal crate into the boulder),
   - east vines (r5): Precision Cutter, Tether Hook, or the fire-augmented Hand Saw,
   - south log (r6): Hand Saw or Tether Hook.
 Ending: reach r7 and own at least one bag-board tool (hammer, saw or cutter).
@@ -48,7 +48,7 @@ CHEST_IDS = list(CHESTS)
 
 
 def obstacle_open(tools, aug):
-    return ("hammer" in tools or "ladder" in tools) or \
+    return ("hammer" in tools or "ladder" in tools or "repulsor" in tools) or \
            ("cutter" in tools or "tether" in tools or ("saw" in tools and aug)) or \
            ("saw" in tools or "tether" in tools)
 

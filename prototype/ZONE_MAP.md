@@ -92,7 +92,12 @@ East Thicket shortcut (built): r5 has a pocket passage at (1,6) from the north, 
 Magnet Glove, used from (5,5) facing south, parks the metal crate at (5,7) in the niche. The west pocket then opens
 onto the south corridor: 8 moves from the west entrance to (6,7), down from 12. Without the magnet the room is as
 before, and its crate solution is unchanged. The edit is kept in build_rooms.py (HAND_PATCHES) so a rebuild keeps it.
-The r4 Repulsor Badge shortcut is still to do.
+North Pass badge (built): the Repulsor Badge is a third way past the r4 boulder. The metal crate at (8,5) is pushed
+west into the column with the badge (from (9,5)), then climbed north from (7,6), each time the player steps in
+behind it. When the crate reaches the boulder, both are smashed and the north exit opens. The chest moved to the
+corner at (3,1) and opens only once the wooden crate on the plate is solved. The west pocket gets a second way to
+the column (through (4,5) and (6,5)), so the Metal Cache is still reachable after the plate crate is placed.
+Route check: every craft route still gets its parts (the rope comes from the chest, which needs the crate solved).
 
 Step 4 notes (still to build): r5 has a metal crate at (5,7) that only walls off a west pocket (x1 to x4 of row 7),
 which holds no chest and has no link. That pocket is the candidate for a Magnet Glove shortcut once it connects

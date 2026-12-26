@@ -52,8 +52,24 @@ def interior(p):
 LETTER = {(0, -1): "N", (0, 1): "S", (-1, 0): "W", (1, 0): "E"}
 
 
+def ice_cells(room):
+    return {(x, y) for y, row in enumerate(room["rows"]) for x, ch in enumerate(row) if ch == "i"}
+
+
+def slide_end(beyond, step, walls, boxes, ice):
+    """Where a crate that was pushed onto `beyond` finally stops. Only ice makes it keep moving."""
+    dest = beyond
+    while dest in ice:
+        nxt = (dest[0] + step[0], dest[1] + step[1])
+        if nxt in walls or nxt in boxes or not interior(nxt):
+            break
+        dest = nxt
+    return dest
+
+
 def solve(room):
     walls, plates, boxes0 = parse(room)
+    ice = ice_cells(room)
     start_player = room["spawn"]
     if not plates:
         return None
@@ -80,7 +96,8 @@ def solve(room):
                 beyond = (nxt[0] + dx, nxt[1] + dy)
                 if beyond in walls or beyond in boxes or not interior(beyond):
                     continue
-                nb = frozenset((boxes - {nxt}) | {beyond})
+                landing = slide_end(beyond, (dx, dy), walls, boxes - {nxt}, ice)
+                nb = frozenset((boxes - {nxt}) | {landing})
                 new_state = (nxt, nb)
                 np = pushes + 1
             else:

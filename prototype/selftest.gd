@@ -103,6 +103,13 @@ func run_step(z, step: String) -> bool:
 		for d in solutions[rid]:
 			z._move(d)
 		return true
+	if step.begins_with("check:"):
+		# the room's crate puzzle must read as solved in the game itself
+		var rid: String = step.substr(6)
+		if not z._solved(rid):
+			failures.append("%s crate puzzle not solved by its solution" % rid)
+			return false
+		return true
 	if step == "chest":
 		# open this room's chest: stand beside it, interact, then press its solution on the light panel
 		if not stand_next_to(z, "C"):
@@ -209,7 +216,7 @@ func _process(_delta: float) -> bool:
 	run_route("hammer", hammer)
 
 	var saw: Array = common + rope + [
-		"obj:W", "I", "C1", "C3", "gap:S",
+		"obj:W", "I", "C1", "C3", "gap:S", "solve:r6", "check:r6",
 		"goto:7,7", "face:S", "T2", "gap:S",
 		"goto:7,3", "solve:r7", "chest", "obj:B", "I", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]

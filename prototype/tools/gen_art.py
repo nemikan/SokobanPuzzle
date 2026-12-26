@@ -415,6 +415,16 @@ def bagboard_tile():
     return floor_with(p)
 
 
+def ice_tile():
+    t = floor_tile(0)
+    t.fill(0, 0, S, S, hexc("#bfe6f2"))
+    t.fill(0, 0, S, 1, hexc("#e8fbff"))
+    t.fill(0, S - 1, S, 1, hexc("#7fb8c9"))
+    t.line(3, 11, 6, 8, hexc("#ffffff"), 1)
+    t.line(9, 13, 12, 10, hexc("#ffffff"), 1)
+    return t
+
+
 def icon_shaft():
     t = Img(S, S)
     t.line(3, 13, 13, 3, HANDLE, 2)
@@ -591,6 +601,7 @@ TILES = [
     ("icon_hammer", icon_hammer),
     ("icon_saw", icon_saw),
     ("icon_cutter", icon_cutter),
+    ("ice", ice_tile),
 ]
 
 

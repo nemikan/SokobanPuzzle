@@ -293,7 +293,18 @@ func _is_interior(p: Vector2i) -> bool:
 
 func _floor(r: Dictionary, p: Vector2i) -> bool:
 	var t: String = r["tiles"].get(p, "#")
-	return t == "." or t == "p"
+	return t == "." or t == "p" or t == "i"
+
+
+func _slide_end(r: Dictionary, start: Vector2i, step: Vector2i) -> Vector2i:
+	# ice keeps a pushed crate moving until the next cell is blocked
+	var dest := start
+	while r["tiles"].get(dest, "#") == "i":
+		var nxt := dest + step
+		if not _is_interior(nxt) or not _floor(r, nxt) or r["boxes"].has(nxt):
+			break
+		dest = nxt
+	return dest
 
 
 func _snapshot() -> void:
@@ -401,10 +412,11 @@ func _move(d: String) -> void:
 		var beyond: Vector2i = target + DIR_VEC[d]
 		if _is_interior(beyond) and _floor(r, beyond) and not r["boxes"].has(beyond):
 			_snapshot()
+			var landing := _slide_end(r, beyond, DIR_VEC[d])
 			r["boxes"].erase(target)
-			r["boxes"][beyond] = true
+			r["boxes"][landing] = true
 			_start_anim(pos)
-			box_anim = {"from": target, "to": beyond}
+			box_anim = {"from": target, "to": landing}
 			pos = target
 			if _solved(cur):
 				_show("Crates solved.")
@@ -933,6 +945,8 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 			_spr("bagboard", rect, tint)
 		"x":
 			_spr("exit", rect, tint)
+		"i":
+			_spr("ice", rect, tint)
 		"C":
 			_spr(floor_name, rect, tint)
 			var opened: bool = collected.has(cur + ":chest")

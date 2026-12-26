@@ -71,7 +71,7 @@ MAZE_ROOMS = {
            "hint": "A maze. Solve the crate for a Pyre Crystal. A boulder blocks the north exit: face it and press 1 for the Heavy Hammer."},
     "r5": {"name": "East Thicket", "spawn": (1, 4), "gaps": "WEN", "special": [], "chests": ["C"],
            "hint": "A maze. Solve the crate for a Pyre Crystal. Vines cover the east exit: face them and press 3, or 2 if the Hand Saw is fire-augmented."},
-    "r6": {"name": "South Creek", "spawn": (7, 1), "gaps": "NSW", "special": [], "chests": ["C"],
+    "r6": {"name": "South Creek", "spawn": (7, 1), "gaps": "NSW", "special": [], "chests": ["C"], "ice": 2,
            "hint": "A maze. Solve the crate for a Pyre Crystal. A fallen log blocks the south exit: face it and press 2 for the Hand Saw."},
     "r7": {"name": "Gatehouse", "spawn": (7, 3), "gaps": "SWNE", "special": ["B"], "chests": ["C"],
            "hint": "All three routes meet here. Solve the crate to unlock the bag board (B). Fit your crafted tool into its slot to open the door east."},
@@ -80,7 +80,7 @@ MAZE_ROOMS = {
 MAZE_SEEDS = {"r3": 3, "r4": 5, "r5": 8, "r6": 13, "r7": 21}
 
 
-def place_crate_puzzle(rows, spawn, gap_cells, rng, min_steps, tries=4000):
+def place_crate_puzzle(rows, spawn, gap_cells, rng, min_steps, tries=4000, ice_count=0):
     """Put one crate and one plate in a maze so the puzzle is solvable with at least min_steps moves.
     Returns (rows, solution path)."""
     rows = [list(r) for r in rows]
@@ -91,6 +91,11 @@ def place_crate_puzzle(rows, spawn, gap_cells, rng, min_steps, tries=4000):
         trial = [r[:] for r in rows]
         trial[crate[1]][crate[0]] = "b"
         trial[plate[1]][plate[0]] = "p"
+        if ice_count:
+            # ice cells: a crate pushed onto ice slides on, so they change the solution
+            spots = [c for c in free if c not in (crate, plate)]
+            for c in rng.sample(spots, ice_count):
+                trial[c[1]][c[0]] = "i"
         flat = ["".join(r) for r in trial]
         result = solve({"spawn": spawn, "rows": flat})
         if result["steps"] is None or result["steps"] < min_steps:
@@ -288,7 +293,8 @@ def main():
         mrng = random.Random(MAZE_SEEDS[rid])
         rows = build_maze(mrng, list(spec["gaps"]))
         gap_cells = arrive_cells(spec["gaps"])
-        rows, solution, steps = place_crate_puzzle(rows, spec["spawn"], gap_cells, rng, min_steps=6)
+        rows, solution, steps = place_crate_puzzle(rows, spec["spawn"], gap_cells, rng, min_steps=6,
+                                                   ice_count=spec.get("ice", 0))
         if rows[spec["spawn"][1]][spec["spawn"][0]] != ".":
             raise RuntimeError(f"{rid}: spawn {spec['spawn']} is not open floor")
         objects = spec["chests"] + spec["special"]

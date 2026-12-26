@@ -1,47 +1,198 @@
 {
-	"_about": "Tooltip and inspect text. Each entry: name (short), line (what it is), nudge (a hint, never the solution). Edit here; no code change needed.",
-	"tiles": {
-		"#": {"name": "Wall", "line": "Solid stone. You cannot pass."},
-		"p": {"name": "Pressure plate", "line": "A plate set into the floor.", "nudge": "A crate resting on it counts as pressed."},
-		"g": {"name": "Gate", "line": "A barred gate.", "nudge": "It opens when this room's crate puzzle is solved."},
-		"d": {"name": "Sealed door", "line": "A door with no lock you can see. It will not open by force.", "nudge": "Something in your bag may open it."},
-		"k": {"name": "Bag door", "line": "A door that answers to your bag.", "nudge": "Arrange your tools in the bag board."},
-		"a": {"name": "Low arch", "line": "A low arch. Crates pass under it; you cannot step under it.", "nudge": "A crate on the arch can be shoved along the floor, but you cannot follow it under."},
-		"o": {"name": "Boulder", "line": "A heavy boulder blocks the way.", "nudge": "Something heavy might break it. A tool that breaks stone may clear it too."},
-		"v": {"name": "Vine", "line": "A thick tangle of vine.", "nudge": "A tool that snips may clear it."},
-		"l": {"name": "Log", "line": "A fallen log across the way.", "nudge": "A tool that cuts wood may clear it."},
-		"T": {"name": "Log piece", "line": "Two cells of one log. It moves as a whole.", "nudge": "Push it along its length or across it."},
-		"L": {"name": "Rolling log", "line": "A log that rolls when pushed.", "nudge": "Push it in a straight line."},
-		"h": {"name": "Pit", "line": "A deep pit. You cannot walk into it.", "nudge": "A crate pushed in can fill it."},
-		"i": {"name": "Ice", "line": "Slick ice. Things pushed onto it keep sliding.", "nudge": "Look for something to stop the slide."},
-		"z": {"name": "Laser", "line": "A laser emitter. Its beam stops crates.", "nudge": "Crates cannot enter the red beam while it is lit."},
-		"s": {"name": "Switch", "line": "A floor switch.", "nudge": "Lasers stay off while a crate rests on it."},
-		"C": {"name": "Chest", "line": "A locked chest with an item inside.", "nudge": "Solve the panel on it to open it."},
-		"W": {"name": "Workbench", "line": "A bench for crafting tools from parts.", "nudge": "Stand next to it and press E."},
-		"B": {"name": "Bag board", "line": "A board that checks how your bag is packed.", "nudge": "Tools placed in the right slots open the door."},
-		"x": {"name": "Exit", "line": "The way out of this zone."}
-	},
-	"boxes": {
-		"crate": {"name": "Crate", "line": "A wooden crate. Walk into it to push it.", "nudge": "Push crates onto plates or into pits."},
-		"metal": {"name": "Metal crate", "line": "Steel-bound crate. Too heavy to push far.", "nudge": "A magnetic tool may move it."}
-	},
-	"items": {
-		"shaft": {"name": "Wooden Shaft", "line": "A straight length of wood. Used in tools.", "nudge": "Check the workbench recipes."},
-		"head": {"name": "Hardened Steel Head", "line": "A steel head for a striking or cutting tool.", "nudge": "Check the workbench recipes."},
-		"rope": {"name": "Coiled Rope", "line": "Strong coiled rope.", "nudge": "Many tools need rope."},
-		"pyre": {"name": "Pyre Crystal", "line": "A fire crystal. Warm to the touch.", "nudge": "Keep it next to a tool in the bag to change that tool."},
-		"lodestone": {"name": "Lodestone", "line": "A magnetic stone.", "nudge": "Check the workbench recipes."},
-		"resin": {"name": "Resin", "line": "A sticky amber resin.", "nudge": "The workbench can turn it into an Oil Dispenser."},
-		"oil": {"name": "Oil Dispenser", "line": "Oils the floor in front of you until the room is reset.", "nudge": "Face bare floor and press its key. Crates slide across oiled floor, like ice. It has two charges per room."},
-		"hammer": {"name": "Heavy Hammer", "line": "Breaks boulders.", "nudge": "Face a boulder and press its key."},
-		"saw": {"name": "Hand Saw", "line": "Cuts logs.", "nudge": "Face a log and press its key."},
-		"cutter": {"name": "Precision Cutter", "line": "Snips vines.", "nudge": "Face a vine and press its key."},
-		"tether": {"name": "Tether Hook", "line": "Hooks a log or vine clear of a gap.", "nudge": "Face the obstacle and press its key."},
-		"ladder": {"name": "Rope Ladder", "line": "Climbs over a boulder or a log.", "nudge": "Face the obstacle and press its key."},
-		"magnet": {"name": "Magnet Glove", "line": "Pulls a crate toward you.", "nudge": "Face the crate and press its key."},
-		"repulsor": {"name": "Repulsor Badge", "line": "Pushes a crate away from you.", "nudge": "Face the crate and press its key."}
-	},
-	"controls": {
-		"inspect": {"name": "Inspect", "line": "Press C to read the tile you stand on or face."}
-	}
+ "_about": "Tooltip and inspect text. Each entry: name (short), line (what it is), nudge (a hint, never the solution). Edit here; no code change needed.",
+ "tiles": {
+  "#": {
+   "name": "Wall",
+   "line": "Solid stone. You cannot pass."
+  },
+  "p": {
+   "name": "Pressure plate",
+   "line": "A plate set into the floor.",
+   "nudge": "A crate resting on it counts as pressed."
+  },
+  "g": {
+   "name": "Gate",
+   "line": "A barred gate.",
+   "nudge": "It opens when this room's crate puzzle is solved."
+  },
+  "d": {
+   "name": "Sealed door",
+   "line": "A door with no lock you can see. It will not open by force.",
+   "nudge": "Something in your bag may open it."
+  },
+  "k": {
+   "name": "Bag door",
+   "line": "A door that answers to your bag.",
+   "nudge": "Arrange your tools in the bag board."
+  },
+  "a": {
+   "name": "Low arch",
+   "line": "A low arch. Crates pass under it; you cannot step under it.",
+   "nudge": "A crate on the arch can be shoved along the floor, but you cannot follow it under."
+  },
+  "o": {
+   "name": "Boulder",
+   "line": "A heavy boulder blocks the way.",
+   "nudge": "Something heavy might break it. A tool that breaks stone may clear it too."
+  },
+  "v": {
+   "name": "Vine",
+   "line": "A thick tangle of vine.",
+   "nudge": "A tool that snips may clear it."
+  },
+  "l": {
+   "name": "Log",
+   "line": "A fallen log across the way.",
+   "nudge": "A tool that cuts wood may clear it."
+  },
+  "T": {
+   "name": "Log piece",
+   "line": "Two cells of one log. It moves as a whole.",
+   "nudge": "Push it along its length or across it."
+  },
+  "L": {
+   "name": "Rolling log",
+   "line": "A log that rolls when pushed.",
+   "nudge": "Push it in a straight line."
+  },
+  "h": {
+   "name": "Pit",
+   "line": "A deep pit. You cannot walk into it.",
+   "nudge": "A crate pushed in can fill it."
+  },
+  "i": {
+   "name": "Ice",
+   "line": "Slick ice. Things pushed onto it keep sliding.",
+   "nudge": "Look for something to stop the slide."
+  },
+  "z": {
+   "name": "Laser",
+   "line": "A laser emitter. Its beam stops crates.",
+   "nudge": "Crates cannot enter the red beam while it is lit."
+  },
+  "s": {
+   "name": "Switch",
+   "line": "A floor switch.",
+   "nudge": "Lasers stay off while a crate rests on it."
+  },
+  "C": {
+   "name": "Chest",
+   "line": "A locked chest with an item inside.",
+   "nudge": "Solve the panel on it to open it."
+  },
+  "W": {
+   "name": "Workbench",
+   "line": "A bench for crafting tools from parts.",
+   "nudge": "Stand next to it and press E."
+  },
+  "B": {
+   "name": "Bag board",
+   "line": "A board that checks how your bag is packed.",
+   "nudge": "Tools placed in the right slots open the door."
+  },
+  "x": {
+   "name": "Exit",
+   "line": "The way out of this zone."
+  },
+  "D": {
+   "name": "Deep gap",
+   "line": "A deep gap. A single crate pushed in is lost.",
+   "nudge": "A fused crate covering both of its cells can wedge across it as a bridge."
+  }
+ },
+ "boxes": {
+  "crate": {
+   "name": "Crate",
+   "line": "A wooden crate. Walk into it to push it.",
+   "nudge": "Push crates onto plates or into pits."
+  },
+  "metal": {
+   "name": "Metal crate",
+   "line": "Steel-bound crate. Too heavy to push far.",
+   "nudge": "A magnetic tool may move it."
+  }
+ },
+ "items": {
+  "shaft": {
+   "name": "Wooden Shaft",
+   "line": "A straight length of wood. Used in tools.",
+   "nudge": "Check the workbench recipes."
+  },
+  "head": {
+   "name": "Hardened Steel Head",
+   "line": "A steel head for a striking or cutting tool.",
+   "nudge": "Check the workbench recipes."
+  },
+  "rope": {
+   "name": "Coiled Rope",
+   "line": "Strong coiled rope.",
+   "nudge": "Many tools need rope."
+  },
+  "pyre": {
+   "name": "Pyre Crystal",
+   "line": "A fire crystal. Warm to the touch.",
+   "nudge": "Keep it next to a tool in the bag to change that tool."
+  },
+  "lodestone": {
+   "name": "Lodestone",
+   "line": "A magnetic stone.",
+   "nudge": "Check the workbench recipes."
+  },
+  "resin": {
+   "name": "Resin",
+   "line": "A sticky amber resin.",
+   "nudge": "The workbench can turn it into an Oil Dispenser."
+  },
+  "glue": {
+   "name": "Glue Pot",
+   "line": "Glues the crate in front of you to the crate behind it.",
+   "nudge": "Face a crate that has another crate directly behind it, and press its key. The two move as one. It has two charges per room."
+  },
+  "oil": {
+   "name": "Oil Dispenser",
+   "line": "Oils the floor in front of you until the room is reset.",
+   "nudge": "Face bare floor and press its key. Crates slide across oiled floor, like ice. It has two charges per room."
+  },
+  "hammer": {
+   "name": "Heavy Hammer",
+   "line": "Breaks boulders.",
+   "nudge": "Face a boulder and press its key."
+  },
+  "saw": {
+   "name": "Hand Saw",
+   "line": "Cuts logs.",
+   "nudge": "Face a log and press its key."
+  },
+  "cutter": {
+   "name": "Precision Cutter",
+   "line": "Snips vines.",
+   "nudge": "Face a vine and press its key."
+  },
+  "tether": {
+   "name": "Tether Hook",
+   "line": "Hooks a log or vine clear of a gap.",
+   "nudge": "Face the obstacle and press its key."
+  },
+  "ladder": {
+   "name": "Rope Ladder",
+   "line": "Climbs over a boulder or a log.",
+   "nudge": "Face the obstacle and press its key."
+  },
+  "magnet": {
+   "name": "Magnet Glove",
+   "line": "Pulls a crate toward you.",
+   "nudge": "Face the crate and press its key."
+  },
+  "repulsor": {
+   "name": "Repulsor Badge",
+   "line": "Pushes a crate away from you.",
+   "nudge": "Face the crate and press its key."
+  }
+ },
+ "controls": {
+  "inspect": {
+   "name": "Inspect",
+   "line": "Press C to read the tile you stand on or face."
+  }
+ }
 }

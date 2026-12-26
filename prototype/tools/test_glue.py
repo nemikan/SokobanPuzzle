@@ -87,7 +87,7 @@ def main():
     results.append(check("no fuse into a wall", g4 is None))
 
     # 5. deep gap: a single crate pushed into it is lost, and the gap stays
-    rows = with_row(3, "#..bd..........#")
+    rows = with_row(3, "#..bD..........#")
     r5 = room(rows, (2, 3))
     lay5 = Layout(r5)
     res5 = step(lay5, start_state(lay5), "E")
@@ -97,7 +97,7 @@ def main():
         results.append(check("the deep gap stays a gap after the crate is lost", (lay5.m_deep >> (3 * COLS + 4)) & 1 == 1))
 
     # 6. a fused crate across two deep cells wedges and becomes a walkable bridge
-    rows = with_row(3, "#.bbdd.........#")
+    rows = with_row(3, "#.bbDD.........#")
     r6 = room(rows, (1, 3), glue=1)
     lay6 = Layout(r6)
     s6 = start_state(lay6)

@@ -9,6 +9,7 @@ For each room that has plates, searches all push sequences from the room's spawn
 Tile rules (zone.gd implements the same rules in _move, _floor and _beam_cells):
   '#' wall, 'b' crate, 'p' plate, 'i' ice (a pushed crate keeps sliding until blocked),
   'h' pit: a crate pushed onto it fills it (the pit becomes floor, the crate is gone); nobody walks in,
+  'D' deep gap: a single crate pushed onto it is lost; a fused crate covering both its cells wedges into a bridge,
   'L' rolling log: a crate pushing it east or west rolls it one tile; pushed north or south it stands
       still and the crate is blocked,
   'T' two-cell log piece (rows mark both cells; the room's "pieces" list gives each piece's anchor and
@@ -105,7 +106,7 @@ class Layout:
                     self.logs.add(p)
                 elif ch == "T":
                     pass  # a piece cell; the piece itself is in room["pieces"]
-                elif ch == "d":
+                elif ch == "D":
                     self.deep.add(p)
                 elif ch == "a":
                     self.arch.add(p)

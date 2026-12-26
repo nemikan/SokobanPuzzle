@@ -141,5 +141,28 @@
   "pieces": [],
   "chest": {},
   "solution": null
+ },
+ "r12": {
+  "name": "Glue Gap",
+  "spawn": [
+   13,
+   7
+  ],
+  "hint": "A deep gap splits the chamber. Something sticky could bind two crates into a bridge.",
+  "rows": [
+   "#############.##",
+   "#.............##",
+   "#.............##",
+   "#############D##",
+   "#############D##",
+   "#............b##",
+   "#............b##",
+   "#.............##",
+   "#############.##"
+  ],
+  "pieces": [],
+  "chest": {},
+  "solution": null,
+  "glue": 1
  }
 }

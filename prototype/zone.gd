@@ -48,6 +48,8 @@ var LINKS := [
 	["r4", "W", "r9", "E", "."],  # side area: the Metal Cache (metal crate on a side plate opens its gate)
 	["r3", "N", "r11", "N", ".", [2, 0], [2, 0]],  # the Oil Arch: a second doorway on the Workshop's north side
 	["r11", "E", "r7", "W", "g", [15, 4], [0, 1]],  # the plate opens the Oil Arch's east door into the Gatehouse
+	["r3", "N", "r12", "S", ".", [13, 0], [13, 8]],  # the Glue Gap: a second north doorway, into the deep-gap chamber
+	["r12", "N", "r7", "N", ".", [13, 0], [13, 0]],  # the Glue Gap leads on to the Gatehouse's north side
 	["r0", "W", "r10", "E", "."],  # side area: Pit Pull (the Magnet Glove drops a metal crate into a pit)
 ]
 

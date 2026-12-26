@@ -200,7 +200,7 @@ func _process(_delta: float) -> bool:
 	run_route("hammer", hammer)
 	var cutter: Array = common + [
 		"obj:W", "I", "C2", "gap:E",
-		"solve:r5", "obj:e", "I", "goto:14,4", "face:E", "T3", "gap:E",
+		"solve:r5", "obj:f", "I", "goto:14,4", "face:E", "T3", "gap:E",
 		"goto:7,3", "solve:r7", "obj:B", "I", "BAG:cutter:0:3,1", "BAGCLOSE", "gap:E",
 	]
 	run_route("cutter", cutter)
@@ -211,22 +211,25 @@ func _process(_delta: float) -> bool:
 	]
 	run_route("saw", saw)
 
-	# Two-tool combinations. Shafts: 2 (Storeroom + Workshop). Heads: 1. Ropes: 2 (Switch Room + East Thicket).
-	# Hammer + Saw: shafts for both, the one head, one rope.
+	# Two-tool combinations. Shafts: 2 (Storeroom + Workshop). Heads: 1. Ropes: 1 (Switch Room).
+	# Hammer + Saw: shafts for both, the one head, the one rope. Checked in both craft orders.
 	var hammer_saw: Array = common + [
 		"obj:W", "I", "C0", "C1", "gap:N",
 		"solve:r4", "obj:f", "I", "goto:7,1", "face:N", "T1", "gap:N",
 		"goto:7,3", "solve:r7", "obj:B", "I", "BAG:hammer:1:0,0", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("hammer+saw", hammer_saw)
-	# Cutter + Saw: needs the East Thicket rope before crafting, because the Cutter and Saw together take both ropes.
-	var cutter_saw: Array = common + [
-		"gap:E", "solve:r5", "obj:e", "I", "gap:W",
-		"obj:W", "I", "C2", "C1", "gap:E",
-		"goto:14,4", "face:E", "T3", "gap:E",
-		"goto:7,3", "solve:r7", "obj:B", "I", "BAG:cutter:0:3,1", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
+	var saw_hammer: Array = common + [
+		"obj:W", "I", "C1", "C0", "gap:N",
+		"solve:r4", "obj:f", "I", "goto:7,1", "face:N", "T1", "gap:N",
+		"goto:7,3", "solve:r7", "obj:B", "I", "BAG:hammer:1:0,0", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
-	run_route("cutter+saw", cutter_saw)
+	run_route("saw+hammer (saw crafted first)", saw_hammer)
+	# Cutter + Saw: both need the one rope, so the second craft is refused and the route cannot reach the exit.
+	var cutter_saw: Array = common + [
+		"obj:W", "I", "C2", "C1",
+	]
+	run_route("cutter+saw", cutter_saw, false)
 	# Hammer + Cutter: both need the one Heavy Head, so only one can be crafted.
 	var hammer_cutter: Array = common + ["obj:W", "I", "C0", "C2"]
 	run_route("hammer+cutter", hammer_cutter, false)

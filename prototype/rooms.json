@@ -115,14 +115,14 @@
    1,
    4
   ],
-  "hint": "A maze. Solve the crate for a Coiled Rope. Vines cover the east exit: face them and press 3, or 2 if the Hand Saw is fire-augmented.",
+  "hint": "A maze. Solve the crate for a Pyre Crystal. Vines cover the east exit: face them and press 3, or 2 if the Hand Saw is fire-augmented.",
   "rows": [
    "################",
    "#...#...#.....##",
    "#.#...#.#.###.##",
    "#...#.#...#...##",
    "#.#########....#",
-   "#.........e.#.##",
+   "#.........f.#.##",
    "########.####.##",
    "#..p.....b....##",
    "################"

@@ -19,15 +19,16 @@ def mask():
 
 def cloak_adventurer():
     hood, face, eyes, tunic, belt, boots, gloves, bedroll = [mask() for _ in range(8)]
-    hood.fill(4, 1, 8, 6, M); hood.set(4, 1, (0, 0, 0, 0)); hood.set(11, 1, (0, 0, 0, 0))
+    hood.fill(4, 1, 8, 4, M); hood.set(4, 1, (0, 0, 0, 0)); hood.set(11, 1, (0, 0, 0, 0))
+    hood.fill(3, 5, 10, 2, M)
     hood.fill(3, 7, 10, 6, M); hood.fill(2, 9, 12, 4, M)
-    face.fill(6, 4, 4, 3, M)
-    eyes.set(7, 5, M); eyes.set(8, 5, M)
+    face.fill(5, 4, 6, 4, M)
+    eyes.set(6, 5, M); eyes.set(9, 5, M)  # two dark eye pixels, spaced apart
     tunic.fill(6, 7, 4, 6, M)
     belt.fill(5, 10, 6, 1, M)
     boots.fill(5, 13, 2, 2, M); boots.fill(9, 13, 2, 2, M)
     gloves.fill(2, 10, 2, 2, M); gloves.fill(12, 10, 2, 2, M)
-    bedroll.fill(4, 6, 8, 2, M)
+    bedroll.fill(3, 12, 10, 1, M)  # a strap of the pack below the belt; the bedroll shows from behind
     return g.finish_icon([
         (hood, hexc("#a83232")), (bedroll, hexc("#c9b27a")), (face, hexc("#f0c078")), (eyes, hexc("#18182e")),
         (tunic, hexc("#7b5030")), (belt, hexc("#3a2418")), (boots, hexc("#3a2418")), (gloves, hexc("#4f301a")),

@@ -1924,21 +1924,22 @@ func _inspect() -> void:
 
 
 func _draw_tooltip(info: Dictionary, at: Vector2) -> void:
+	# the same stone frame, text colours and line spacing as the item card
 	if info.is_empty():
 		return
 	var font := _font()
 	var w := 300.0
+	var name_s: String = info.get("name", "")
 	var line_s: String = info.get("line", "")
 	var nudge_s: String = info.get("nudge", "")
-	var h_line := font.get_multiline_string_size(line_s, HORIZONTAL_ALIGNMENT_LEFT, w, 14).y
-	var h_nudge := 0.0
-	if nudge_s != "":
-		h_nudge = font.get_multiline_string_size(nudge_s, HORIZONTAL_ALIGNMENT_LEFT, w, 13).y + 8.0
-	var box := Rect2(at, Vector2(w + 20.0, 46.0 + h_line + h_nudge))
+	var lines := PlayHud.wrap_lines(font, line_s, w, 16).size()
+	var nudge_lines := PlayHud.wrap_lines(font, nudge_s, w, 16).size() if nudge_s != "" else 0
+	var h := 40.0 + lines * 16 * PlayHud.LEADING + nudge_lines * 16 * PlayHud.LEADING + (12.0 if nudge_lines > 0 else 0.0) + 14.0
+	var box := Rect2(at, Vector2(w + 24.0, h))
 	box.position.x = clampf(box.position.x, 4.0, 1280.0 - box.size.x - 4.0)
 	box.position.y = clampf(box.position.y, 4.0, 720.0 - box.size.y - 4.0)
-	_panel(box)
-	draw_string(font, box.position + Vector2(10, 22), info.get("name", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
-	draw_multiline_string(font, box.position + Vector2(10, 42), line_s, HORIZONTAL_ALIGNMENT_LEFT, w, 14, -1, TEXT_C)
+	PlayHud.frame(self, box, ui_stone)
+	PlayHud.paragraph(self, font, box.position + Vector2(14, 30), name_s, w, 16, Color(0.93, 0.77, 0.38), 1)
+	PlayHud.paragraph(self, font, box.position + Vector2(14, 56), line_s, w, 16, Color(0.94, 0.92, 0.88), 4)
 	if nudge_s != "":
-		draw_multiline_string(font, box.position + Vector2(10, 42 + h_line + 8.0), nudge_s, HORIZONTAL_ALIGNMENT_LEFT, w, 13, -1, MUTED_C)
+		PlayHud.paragraph(self, font, box.position + Vector2(14, 56 + lines * 16 * PlayHud.LEADING + 12.0), nudge_s, w, 16, Color(0.78, 0.75, 0.86), 3)

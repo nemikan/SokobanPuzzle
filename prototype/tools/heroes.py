@@ -56,32 +56,45 @@ def _front():
 
 
 FACE_ROWS = range(4, 10)  # the open faceplate of the front view, rows 4..9
-SKIN_COLS = {(228, 156, 108), (36, 36, 60)}  # warm skin and the eye colour in the front sprite
-HELM_GREYS = [(132, 156, 180), (204, 204, 228), (84, 108, 132)]
+# the front sprite's own colours (sampled from the pack's knight, not approximated)
+SKIN = [(225, 154, 101), (247, 194, 130)]
+EYE = (38, 43, 68)
+HELM_MID = (139, 155, 180)
+HELM_LIGHT = (204, 204, 228)
 
 
-def _is_face(px):
-    r, gg, b, a = px
-    return a and (r, gg, b) in {(252, 204, 132), (228, 156, 108), (36, 36, 60), (60, 36, 60)} and (r > 200 or r < 60) and not (r == 60 and gg == 36 and b == 60)
+def _rgb(img, x, y):
+    return img.getpixel((x, y))[:3]
+
+
+def _face_xs(img, y):
+    return [x for x in range(16) if img.getpixel((x, y))[3] and (_rgb(img, x, y) in SKIN or _rgb(img, x, y) == EYE)]
 
 
 def _recipe_side(front):
-    """Side view from the front sprite: the face and eye move 1 px toward the direction of travel (east),
-    and the far edge of the face is covered by helm grey. Everything else keeps the front's pixels."""
+    """Side view from the front sprite. Only one eye stays, the one nearest the leading edge (east). The trailing
+    third of the face (west) is covered by helm grey. The face then moves 1 px east, and the rest of the sprite stays."""
     out = front.copy()
     for y in FACE_ROWS:
-        row = [front.getpixel((x, y)) for x in range(16)]
-        face_xs = [x for x in range(16) if row[x][3] and (row[x][:3] in [(252, 204, 132), (228, 156, 108), (36, 36, 60)])]
-        if not face_xs:
+        xs = _face_xs(front, y)
+        if not xs:
             continue
-        # cover the far (west) edge of the face with helm grey, then move the face pixels 1 px east
-        west = min(face_xs)
-        for x in face_xs:
+        lo, hi = min(xs), max(xs)
+        cut = lo + (hi - lo + 1) // 3  # the trailing third
+        eyes = [x for x in xs if _rgb(front, x, y) == EYE]
+        keep_eye = max(eyes) if eyes else None
+        for x in xs:
             out.putpixel((x, y), (0, 0, 0, 0))
-        for x in face_xs:
+        for x in xs:
+            if x < cut:
+                continue  # covered by helm
+            r, gg, b = _rgb(front, x, y)
+            if (r, gg, b) == EYE and x != keep_eye:
+                continue  # the far eye goes
             nx = min(15, x + 1)
-            out.putpixel((nx, y), row[x])
-        out.putpixel((west, y), HELM_GREYS[1] + (255,))
+            out.putpixel((nx, y), front.getpixel((x, y)))
+        for x in range(lo, cut):
+            out.putpixel((x, y), HELM_MID + (255,))
     return out
 
 
@@ -89,10 +102,8 @@ def _recipe_back(front):
     """Back view from the front sprite: the open face is filled with helm greys, the belt and everything else stay."""
     out = front.copy()
     for y in FACE_ROWS:
-        for x in range(16):
-            r, gg, b, a = front.getpixel((x, y))
-            if a and (r, gg, b) in {(252, 204, 132), (228, 156, 108), (36, 36, 60)}:
-                out.putpixel((x, y), HELM_GREYS[0] + (255,) if (x + y) % 2 == 0 else HELM_GREYS[1] + (255,))
+        for x in _face_xs(front, y):
+            out.putpixel((x, y), (HELM_LIGHT if (x + y) % 2 == 0 else HELM_MID) + (255,))
     return out
 
 

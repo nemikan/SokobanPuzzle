@@ -307,6 +307,7 @@ func _process(_delta: float) -> bool:
 	hint_checks()
 	hero_checks()
 	panel_checks()
+	gamepad_checks()
 	return true
 
 
@@ -942,5 +943,39 @@ func panel_checks() -> void:
 		if zc._ui_font.get_string_size(ChestPanel.TITLES[k], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x > width:
 			too_long.append("title " + k)
 	_check("every chest panel title and instruction fits its panel", too_long.is_empty(), "too long: %s" % str(too_long))
+	zc.queue_free()
+
+
+# Every action the game uses has a gamepad binding (buttons or sticks), so the controller works on every screen.
+func gamepad_checks() -> void:
+	var zc = ZONE.new()
+	root.add_child(zc)
+	var missing := []
+	for a in ["move_up", "move_down", "move_left", "move_right", "interact", "cancel", "inspect", "inventory", "undo", "reset", "tool_prev", "tool_next", "tool_use", "rotate", "flip", "pickup"]:
+		var pad := false
+		for ev in InputMap.action_get_events(a):
+			if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:
+				pad = true
+		if not pad:
+			missing.append(a)
+	_check("every action has a gamepad binding", missing.is_empty(), "missing %s" % str(missing))
+	zc.queue_free()
+	# simulated controller input: each event is matched against the actions the way the game matches it. A presses
+	# interact, the left stick (past the deadzone) pushes move_left and not inside the deadzone, and the right
+	# trigger uses a tool.
+	var press := InputEventJoypadButton.new()
+	press.button_index = JOY_BUTTON_A
+	press.pressed = true
+	var a_ok := InputMap.event_is_action(press, "interact")
+	var stick := InputEventJoypadMotion.new()
+	stick.axis = JOY_AXIS_LEFT_X
+	stick.axis_value = -1.0
+	var stick_ok := InputMap.event_is_action(stick, "move_left")
+	var dead_ok := absf(InputMap.action_get_deadzone("move_left") - 0.35) < 0.001  # the deadzone is set on the stick actions
+	var trig := InputEventJoypadMotion.new()
+	trig.axis = JOY_AXIS_TRIGGER_RIGHT
+	trig.axis_value = 1.0
+	var rt_ok := InputMap.event_is_action(trig, "tool_use")
+	_check("simulated pad input: A, the stick past its deadzone, and the right trigger match their actions", a_ok and stick_ok and dead_ok and rt_ok, "A %s stick %s deadzone %s RT %s" % [a_ok, stick_ok, dead_ok, rt_ok])
 	zc.queue_free()
 

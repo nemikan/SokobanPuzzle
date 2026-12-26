@@ -138,6 +138,8 @@ static func _bar(z, font: Font) -> void:
 		else:
 			z.draw_texture_rect(tex, r.grow(-8), false, Color(0.5, 0.5, 0.56, 0.45))
 		z.draw_string(font, r.position + Vector2(4, slot + 16), str((i + 1) % 10), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD if have else MUTED)
+		if i == z.tool_sel:
+			z.draw_rect(r.grow(4), GOLD, false, 3.0)  # the tool the bumpers picked, used by the right trigger
 	# dialogue box: a message when there is one, else the room's hint; four lines at most
 	var dr := Rect2(540, BAR_Y + 8, COL_X - 556, 128)
 	frame(z, dr, z.ui_stone)

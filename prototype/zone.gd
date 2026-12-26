@@ -91,6 +91,7 @@ const RECIPES := [
 	{"out": "repulsor", "ins": ["lodestone"], "desc": "pushes a crate away", "line": "Repulsor Badge = Lodestone"},
 	{"out": "oil", "ins": ["resin"], "desc": "floor in front slides like ice", "line": "Oil Dispenser = Resin"},
 	{"out": "glue", "ins": ["resin"], "desc": "joins a crate to the one behind", "line": "Glue Pot = Resin"},
+	{"out": "gale", "ins": ["shaft", "pyre"], "desc": "gusts a crate or log two cells away", "line": "Gale Rune = Wooden Shaft + Pyre Crystal"},
 ]
 
 # Bag board: base shape of each piece, and the slot it must fill (after rotation and placement).

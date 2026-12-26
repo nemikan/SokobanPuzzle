@@ -28,7 +28,7 @@ const ROW_X := 200.0  # every description starts at this x, measured from the ro
 const SHORT := {
 	"hammer": "breaks boulders", "saw": "cuts logs", "cutter": "snips vines", "augment": "burns vines too",
 	"tether": "hooks over gaps", "ladder": "climbs boulders", "magnet": "pulls crates in", "repulsor": "pushes crates away",
-	"oil": "crates slide", "glue": "joins two crates",
+	"oil": "crates slide", "glue": "joins two crates", "gale": "gusts crates away",
 }
 
 

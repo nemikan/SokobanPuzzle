@@ -310,6 +310,7 @@ func _process(_delta: float) -> bool:
 	arch_checks()
 	glue_checks()
 	glue_route_checks()
+	gust_checks()
 	describe_checks()
 	hint_checks()
 	hero_checks()
@@ -888,6 +889,61 @@ func glue_route_checks() -> void:
 	_replay(zc, GLUE_CELLAR_PATH)
 	_check("the Glue Cellar is walked through to its chest (%d moves)" % GLUE_CELLAR_PATH.length(), zc.cur == "r13" and zc.pos == Vector2i(2, 5), "in %s at %s" % [zc.cur, zc.pos])
 	zc.queue_free()
+
+# The Gale Rune's gust, mirroring tools/test_gale.py: each rule has one case here.
+func _gust_room(id: String, row4: String, gale: int, glue: int = 0) -> Object:
+	var z = ZONE.new()
+	root.add_child(z)
+	var base := ["################", "#..............#", "#..............#", "#..............#", "#..............#",
+		"#..............#", "#..............#", "#..............#", "################"]
+	base[4] = row4
+	z.ROOMS[id] = {"name": "Gust test", "spawn": Vector2i(1, 4), "hint": "", "rows": base, "chest": {}, "pieces": [], "glue": glue, "gale": gale}
+	z.cur = id
+	z.rooms[id] = z._fresh_room(id)
+	z.pos = Vector2i(1, 4)
+	z.facing = "E"
+	return z
+
+
+func gust_checks() -> void:
+	var z = _gust_room("gust1", "#..b..........#", 0)
+	_check("gust: no charge, the gust is refused", not z._gust("E"))
+	z.queue_free()
+	z = _gust_room("gust2", "#..b..........#", 1)
+	_check("gust: a crate two cells away moves one cell away, the player stays, the charge is spent", z._gust("E") and z.rooms["gust2"]["boxes"].has(Vector2i(4, 4)) and not z.rooms["gust2"]["boxes"].has(Vector2i(3, 4)) and z.pos == Vector2i(1, 4) and int(z.rooms["gust2"]["gale_left"]) == 0)
+	z.queue_free()
+	z = _gust_room("gust3", "#.bb..........#", 1)
+	_check("gust: a crate next to the player is not moved", not z._gust("E") and z.rooms["gust3"]["boxes"].has(Vector2i(2, 4)))
+	z.queue_free()
+	z = _gust_room("gust4", "#.#..b.........#", 1)
+	_check("gust: a wall stops the gust", not z._gust("E"))
+	z.queue_free()
+	z = _gust_room("gust5", "#.o..b.........#", 1)
+	_check("gust: a boulder stops the gust", not z._gust("E"))
+	z.queue_free()
+	z = _gust_room("gust6", "#.bb............#", 1, 1)
+	z.inv["glue"] = 1
+	z._use_tool("glue")
+	_check("gust: glue fuses the pair for the gust test", int(z.rooms["gust6"]["glue_left"]) == 0)
+	_check("gust: a fused crate stops the gust", not z._gust("E"))
+	z.queue_free()
+	z = _gust_room("gust7", "#..bh.........#", 1)
+	_check("gust: a crate pushed into a pit fills it", z._gust("E") and z.rooms["gust7"]["tiles"][Vector2i(4, 4)] == "." and not z.rooms["gust7"]["boxes"].has(Vector2i(4, 4)))
+	z.queue_free()
+	z = _gust_room("gust8", "#..bD.........#", 1)
+	_check("gust: a crate pushed into a deep gap is lost and the gap stays", z._gust("E") and not z.rooms["gust8"]["boxes"].has(Vector2i(3, 4)) and z.rooms["gust8"]["tiles"][Vector2i(4, 4)] == "D")
+	z.queue_free()
+	z = _gust_room("gust9", "#..L..........#", 1)
+	_check("gust: a rolling log two cells away moves one cell", z._gust("E") and z.rooms["gust9"]["tiles"][Vector2i(4, 4)] == "L" and z.rooms["gust9"]["tiles"][Vector2i(3, 4)] == ".")
+	z.queue_free()
+	z = _gust_room("gust10", "#..b..........#", 2)
+	var two: bool = z._gust("E") and z._gust("E")
+	_check("gust: two charges let the same crate go two cells", two and z.rooms["gust10"]["boxes"].has(Vector2i(5, 4)) and int(z.rooms["gust10"]["gale_left"]) == 0)
+	_check("gust: a third gust is refused with no charges left", not z._gust("E"))
+	z.queue_free()
+	z = _gust_room("gust11", "#...............#", 1)
+	_check("gust: a gust that moves nothing is refused and costs nothing", not z._gust("E") and int(z.rooms["gust11"]["gale_left"]) == 1)
+	z.queue_free()
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.
 # Each check prints one line (ok or FAILED with the reason) after the routes.

@@ -416,7 +416,7 @@ func _fresh_room(id: String) -> Dictionary:
 	for pc in ROOMS[id]["pieces"]:
 		pieces.append({"a": Vector2i(int(pc[0]), int(pc[1])), "o": pc[2]})
 	return {"tiles": tiles, "boxes": boxes, "pieces": pieces, "oil_left": OIL_CHARGES,
-		"fused": [], "glue_left": int(ROOMS[id].get("glue", 0))}
+		"fused": [], "glue_left": int(ROOMS[id].get("glue", 0)), "gale_left": int(ROOMS[id].get("gale", 0))}
 
 
 func _solved(id: String) -> bool:
@@ -991,6 +991,65 @@ func _use_tool(tool: String) -> void:
 		_show("The %s clears the way." % ITEM_NAMES[tool])
 	else:
 		_show("The %s does nothing here." % ITEM_NAMES[tool])
+
+
+# ---------- the Gale Rune's gust (mirrors gust_step in tools/crate_solver.py; test_gale.py has the cases) ----------
+# Looks along the line from the player: the first wooden crate or rolling log two or more cells away moves one cell
+# away from the player. Walls, boulders, metal and fused crates, and anything else solid stop it. The player stays put.
+# Returns true when something moved (only then is a charge spent).
+func _gust(d: String) -> bool:
+	var r: Dictionary = rooms[cur]
+	if int(r.get("gale_left", 0)) < 1:
+		return false
+	var step: Vector2i = DIR_VEC[d]
+	var k := 1
+	var at := Vector2i.ZERO
+	var kind := ""
+	while true:
+		var c: Vector2i = pos + step * k
+		if not _is_interior(c):
+			return false
+		var t: String = r["tiles"].get(c, "#")
+		if r["boxes"].has(c):
+			if k >= 2 and _box_kind(r, c) == "":
+				at = c
+				kind = "crate"
+				break
+			return false
+		if t == "L":
+			if k >= 2:
+				at = c
+				kind = "log"
+				break
+			return false
+		if not (t in [".", "p", "i", "s", "h", "D"]):
+			return false
+		k += 1
+	var dest: Vector2i = at + step
+	var dt: String = r["tiles"].get(dest, "#")
+	if kind == "log":
+		# a rolling log rolls for a crate, not for a player: the gust moves it by hand, onto plain floor only
+		if not _is_interior(dest) or dt != "." or r["boxes"].has(dest) or _has_floor_item(cur, dest):
+			return false
+		_snapshot()
+		r["tiles"][at] = "."
+		r["tiles"][dest] = "L"
+	else:
+		if not _is_interior(dest) or r["boxes"].has(dest) or _has_floor_item(cur, dest) or not (dt in [".", "p", "i", "s", "h", "D"]):
+			return false
+		if _beam_lit(r) and _beam_cells(r).has(dest):
+			return false
+		_snapshot()
+		r["boxes"].erase(at)
+		if dt == "h":
+			r["tiles"][dest] = "."  # a crate fills the pit
+		elif dt == "D":
+			pass  # a single crate dropped into a deep gap is lost; the gap stays
+		else:
+			var landing := _slide_end(r, dest, step) if dt == "i" else dest
+			r["boxes"][landing] = true
+	r["gale_left"] = int(r.get("gale_left", 0)) - 1
+	return true
 
 
 func _craft_preview() -> String:

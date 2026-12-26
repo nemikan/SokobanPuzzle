@@ -29,7 +29,7 @@ import sys
 from collections import deque
 
 PARTS = ("shaft", "head", "rope", "pyre", "lode", "resin")
-TOOLS = ("hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor", "oil", "glue")
+TOOLS = ("hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor", "oil", "glue", "gale")
 RECIPES = {
     "hammer": {"shaft": 1, "head": 1},
     "saw": {"shaft": 1, "rope": 1},
@@ -40,6 +40,8 @@ RECIPES = {
     "repulsor": {"lode": 1},
     "oil": {"resin": 1},
     "glue": {"resin": 1},
+    # the Gale Rune takes a shaft, the part the hammer and the saw also need
+    "gale": {"shaft": 1, "pyre": 1},
 }
 BAG_TOOLS = ("hammer", "saw", "cutter")
 # chest id -> (part, condition on the state)

@@ -27,8 +27,8 @@ The bag door ("k") opens when the bag board is solved.
 | Wooden Shaft | 2 | r0 chest, r3 chest |
 | Hardened Steel Head | 2 | r2 chest, r9 Metal Cache (side area) |
 | Coiled Rope | 2 | r4 chest, r10 Pit Pull (side area) |
-| Pyre Crystal | 4 | r1, r5, r6, r7 chests (not limited in the design) |
-| Lodestone | 1 | second-door cache in r7. It opens only in the Gatehouse, once a shaft and a rope touch in the bag. |
+| Pyre Crystal | 4 | r5, r6, r7 chests, r8 Log Gap (side), and the second Gatehouse door (not limited in the design) |
+| Lodestone | 1 | r1 Storeroom chest (early, before the Workshop). |
 
 ## What each tool opens
 
@@ -69,6 +69,43 @@ Every set of choices, with the route to the ending (E, the bag door):
 Checked on paper: no set of choices leaves the ending unreachable. The worst case is choice 5, where the
 boulder route is lost but the vine route stays. The route through the second door (r7 shortcut at (9,3))
 is optional and needs a shaft and a rope touching in the bag. The ending never depends on it.
+
+## Plan: chests and tools matter more
+
+Decided with nemikan: chests and tools should matter more. The plan, built in pieces, lodestone first.
+
+1. Lodestone: in an early chest (r1, before the Workshop), so the Magnet Glove and the Repulsor Badge are
+   available for most of the run. The second Gatehouse door gives a different reward. Built in the first piece;
+   for now it is a Pyre Crystal, and it moves to a new element in the rewards piece.
+2. Rewards: keep one or two Pyre Crystals and replace the rest with things that do something new. Candidates from
+   the design doc: Resin (Oil Dispenser makes crates slide; Glue Pot joins two crates) and a second element
+   (Gale Rune pushes light things from a distance; Hydro Catalyst). Choose the two that make the best puzzles with
+   ice, pits, logs and lasers.
+3. Each new tool gets a safe first use, at least two real uses in rooms, an icon, a tooltip and a place in the
+   assets file.
+4. Metal crates in at least two main-route rooms, so the Magnet Glove and the Repulsor Badge each open a shortcut or
+   a second way through that the other cannot. Not yet built.
+5. Scarcity holds: no run can have everything, and every set of choices reaches the ending. The route harness and
+   the selftest are extended with each piece.
+
+East Thicket shortcut (built): r5 has a pocket passage at (1,6) from the north, and a niche at (5,6). The
+Magnet Glove, used from (5,5) facing south, parks the metal crate at (5,7) in the niche. The west pocket then opens
+onto the south corridor: 8 moves from the west entrance to (6,7), down from 12. Without the magnet the room is as
+before, and its crate solution is unchanged. The edit is kept in build_rooms.py (HAND_PATCHES) so a rebuild keeps it.
+North Pass badge (built): the Repulsor Badge is a third way past the r4 boulder. The metal crate at (8,5) is pushed
+west into the column with the badge (from (9,5)), then climbed north from (7,6), each time the player steps in
+behind it. When the crate reaches the boulder, both are smashed and the north exit opens. The chest moved to the
+corner at (3,1) and opens only once the wooden crate on the plate is solved. The west pocket gets a second way to
+the column (through (4,5) and (6,5)), so the Metal Cache is still reachable after the plate crate is placed.
+Route check: every craft route still gets its parts (the rope comes from the chest, which needs the crate solved).
+
+Step 4 notes (still to build): r5 has a metal crate at (5,7) that only walls off a west pocket (x1 to x4 of row 7),
+which holds no chest and has no link. That pocket is the candidate for a Magnet Glove shortcut once it connects
+elsewhere. r4 has no metal crate; a Repulsor Badge shortcut there would need one placed and its route checked.
+Each change must keep the room finishable without either tool, and the solver and the route harness must agree.
+
+Built so far: step 1 (the lodestone chest, the Pyre reward at the second door). The route harness reports no dead
+ends with the new placement.
 
 ## Status
 

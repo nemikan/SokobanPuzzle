@@ -231,7 +231,7 @@ func _process(_delta: float) -> bool:
 		"solve:r3", "chest",
 	]
 	# The North Pass chest holds the only rope, so routes that need rope visit it first.
-	var rope: Array = ["gap:N", "chest", "gap:S"]
+	var rope: Array = ["gap:N", "solve:r4", "chest", "gap:S"]
 
 	var hammer: Array = common + [
 		"obj:W", "I", "C0", "gap:N",
@@ -298,6 +298,8 @@ func _process(_delta: float) -> bool:
 	side_checks()
 	motion_checks()
 	lodestone_replays()
+	east_thicket_checks()
+	north_pass_checks()
 	describe_checks()
 	return true
 
@@ -537,7 +539,7 @@ func lodestone_replays() -> void:
 		"solve:r2", "chest", "gap:E",
 		"solve:r3", "chest",
 	]
-	var rope: Array = ["gap:N", "chest", "gap:S"]
+	var rope: Array = ["gap:N", "solve:r4", "chest", "gap:S"]
 	var to_gatehouse: Array = common + rope + [
 		"obj:W", "I", "C0", "gap:N",
 		"goto:7,1", "face:N", "T1", "gap:N",
@@ -553,12 +555,14 @@ func lodestone_replays() -> void:
 			if not run_step(z, step):
 				ok = false
 				break
-		# the Gatehouse door: a shaft and a rope touching in the backpack (no bag board needed)
+		_check("%s branch: the early r1 chest gave the lodestone" % branch, int(z.inv.get("lodestone", 0)) == 1, "lodestone %s" % z.inv.get("lodestone", 0))
+		# the Gatehouse door: a shaft and a rope touching in the backpack (no bag board needed); it gives a Pyre Crystal
 		z.bp_layout["shaft"] = {"origin": Vector2i(0, 0), "rot": 0, "flip": false}
 		z.bp_layout["rope"] = {"origin": Vector2i(1, 0), "rot": 0, "flip": false}
+		var pyres: int = int(z.inv.get("pyre", 0))
 		z._check_gate2()
 		z._bp_sync()
-		_check("%s branch: the door gives a lodestone in the Gatehouse" % branch, z.gate2_open and int(z.inv.get("lodestone", 0)) == 1, "lodestone %s" % z.inv.get("lodestone", 0))
+		_check("%s branch: the second door gives a Pyre Crystal" % branch, z.gate2_open and int(z.inv.get("pyre", 0)) == pyres + 1)
 		z._craft(6 if branch == "magnet" else 7)
 		z._bp_sync()
 		_check("%s branch: the lodestone becomes the %s" % [branch, branch], int(z.inv.get(branch, 0)) == 1)
@@ -605,6 +609,74 @@ func side_solution(branch: String) -> String:
 func side_chest(cache: String) -> Dictionary:
 	var side: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json"))
 	return side[cache]["chest"]
+
+
+# East Thicket: the Magnet Glove parks the metal crate in the niche at (5,6), which opens the west pocket as a
+# shorter way to the south corridor. Without the magnet the room is as before.
+func east_thicket_checks() -> void:
+	var z = ZONE.new()
+	root.add_child(z)
+	z.cur = "r5"
+	z.rooms["r5"] = z._fresh_room("r5")
+	z.pos = Vector2i(1, 4)
+	var before: Array = plan(z, Vector2i(6, 7))
+	_check("the south corridor is reached the long way while the metal crate blocks the pocket", before.size() > 0, "%d moves" % before.size())
+	z.pos = Vector2i(5, 5)
+	z.facing = "S"
+	z.inv["magnet"] = 1
+	z._use_tool("magnet")
+	_check("the Magnet Glove parks the metal crate in the niche", z.rooms["r5"]["boxes"].get(Vector2i(5, 6)) == "metal" and not z.rooms["r5"]["boxes"].has(Vector2i(5, 7)))
+	z.pos = Vector2i(1, 4)
+	var after: Array = plan(z, Vector2i(6, 7))
+	_check("with the crate parked, the pocket is a shorter way to the south corridor", after.size() > 0 and after.size() < before.size(), "%d moves, was %d" % [after.size(), before.size()])
+	z.queue_free()
+
+
+# North Pass: the chest opens only once the crate here is solved, and a Repulsor Badge can drive the metal crate up
+# the column into the boulder, smashing both, and walk out north.
+func north_pass_checks() -> void:
+	var z = ZONE.new()
+	root.add_child(z)
+	z.cur = "r4"
+	z.rooms["r4"] = z._fresh_room("r4")
+	z.pos = Vector2i(3, 2)
+	z.facing = "N"
+	z._interact()
+	_check("the North Pass chest stays locked until its crate is solved", not z.panel_open)
+	z.pos = z.ROOMS["r4"]["spawn"]
+	var solution: String = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/rooms.json"))["r4"]["solution"]
+	for d in solution:
+		z._move(d)
+	_check("the North Pass crate is solved", z._solved("r4"))
+	goto_cell(z, Vector2i(3, 2))
+	z.facing = "N"
+	z._interact()
+	_check("solving the crate opens the North Pass chest", z.panel_open)
+	z.queue_free()
+
+	var zb = ZONE.new()
+	root.add_child(zb)
+	zb.cur = "r4"
+	zb.rooms["r4"] = zb._fresh_room("r4")
+	zb.pos = zb.ROOMS["r4"]["spawn"]
+	zb.inv["repulsor"] = 1
+	var solution_b: String = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/rooms.json"))["r4"]["solution"]
+	for d in solution_b:
+		zb._move(d)
+	goto_cell(zb, Vector2i(9, 5))
+	zb._move("W")  # faces the metal crate at (8,5)
+	zb._use_tool("repulsor")
+	_check("the badge slides the metal crate west into the column", zb.rooms["r4"]["boxes"].get(Vector2i(7, 5)) == "metal")
+	goto_cell(zb, Vector2i(7, 6))
+	# U = the badge, N = a step north; the crate climbs to the boulder, which smashes both
+	for d in "NUNUNUNUNUNN":
+		if d == "U":
+			zb._use_tool("repulsor")
+		else:
+			zb._move(d)
+	_check("the metal crate smashes the boulder", zb.rooms["r4"]["tiles"].get(Vector2i(7, 0), "") == "." and not zb.rooms["r4"]["boxes"].has(Vector2i(7, 1)))
+	_check("the North Pass exit opens to the Gatehouse", zb.cur == "r7", "in %s" % zb.cur)
+	zb.queue_free()
 
 
 # Backpack checks: run only with `-- backpack`, so the default route output stays the same seven lines.

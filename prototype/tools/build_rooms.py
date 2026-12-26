@@ -80,6 +80,16 @@ MAZE_ROOMS = {
            "hint": "All three routes meet here. The bag board opens the door."},
 }
 
+HAND_PATCHES = {
+    "r5": {6: "#.###.##.####.##"},
+    # r4 (North Pass): the chest moves to the north corner (3,1), a metal crate sits at (8,5), the column is open to
+    # (7,6) so a repulsor can push the crate up it into the boulder, and the west pocket gets a second way to the
+    # column through (4,5) and (6,5), so it stays reachable once the wooden crate sits on its plate.
+    "r4": {1: "#.#C..........##", 2: "#.#.###.#####.##", 3: "#.#...#.#.....##", 5: "#.......m...#.##", 6: "###.###.##b...##"},
+}
+# chests that stay shut until their room's crate is solved
+CHEST_NEEDS_ROOM = {"r4"}
+
 MAZE_SEEDS = {"r3": 3, "r4": 5, "r5": 8, "r6": 13, "r7": 21}
 
 
@@ -202,7 +212,7 @@ def check_crate_room(rid, room, rows, chests):
 # Panel rule: pressing a light flips it and its neighbours. A panel starts from a random set of
 # presses on a dark board, so the stored solution (the same presses) always clears it.
 CHEST_ITEM_BY_ROOM = {
-    "r0": "shaft", "r1": "pyre", "r2": "head", "r3": "shaft",
+    "r0": "shaft", "r1": "lodestone", "r2": "head", "r3": "shaft",
     "r4": "rope", "r5": "pyre", "r6": "pyre", "r7": "pyre",
 }
 
@@ -426,8 +436,18 @@ def main():
             "pushes": result["pushes"],
         }
         print(f"{rid}: maze with crate puzzle, gaps {spec['gaps']}, shortest {result['steps']} moves, {result['pushes']} pushes")
+    # hand edits to generated rooms, kept here so a rebuild keeps them. r5 (East Thicket): a pocket passage
+    # from the north at (1,6), and a niche at (5,6) where the Magnet Glove parks the metal crate, so the
+    # pocket can open onto the south corridor (see ZONE_MAP.md, East Thicket shortcut).
+    for rid, row_changes in HAND_PATCHES.items():
+        for y, row in row_changes.items():
+            rows = list(out[rid]["rows"])
+            rows[y] = row
+            out[rid]["rows"] = rows
     for rid in out:
         out[rid]["chest"] = make_panel(rid)
+        if rid in CHEST_NEEDS_ROOM:
+            out[rid]["chest"]["needs_room"] = True
         if out[rid]["chest"]["type"] == "sequence":
             pass  # the lock order is shown in the room itself (zone.gd _draw_sequence_clue), not in the hint
     OUT.write_text(json.dumps(out, indent=1), encoding="utf-8")

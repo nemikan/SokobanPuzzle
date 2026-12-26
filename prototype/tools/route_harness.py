@@ -12,15 +12,15 @@ Pessimistic rules, so a pass here means the real game is winnable too:
   - a bag-board tool is assumed placeable whenever it is owned (the bag-door fit is checked by selftest).
 
 Ways into r7 (the Gatehouse), each open for good once passed:
-  - north boulder (r4): Heavy Hammer or Rope Ladder,
+  - north boulder (r4): Heavy Hammer, Rope Ladder, or the Repulsor Badge (it drives a metal crate into the boulder),
   - east vines (r5): Precision Cutter, Tether Hook, or the fire-augmented Hand Saw,
   - south log (r6): Hand Saw or Tether Hook.
 Ending: reach r7 and own at least one bag-board tool (hammer, saw or cutter).
 
 Chests and their parts (side areas need a tool first):
-  main: r0 shaft, r1 pyre, r2 head, r3 shaft, r4 rope, r5 pyre, r6 pyre, r7 pyre (after r7), r8 pyre (side, free)
+  main: r0 shaft, r1 lodestone, r2 head, r3 shaft, r4 rope, r5 pyre, r6 pyre, r7 pyre (after r7), r8 pyre (side, free)
   r9 head (side): needs the Repulsor Badge; r10 rope (side): needs the Magnet Glove.
-  lodestone: the second-door cache in r7; needs a shaft and a rope held at that time, once.
+  second door (r7): a Pyre Crystal; needs a shaft and a rope held at that time, once.
 
 Run from the project root:  python prototype/tools/route_harness.py
 """
@@ -41,14 +41,14 @@ RECIPES = {
 BAG_TOOLS = ("hammer", "saw", "cutter")
 # chest id -> (part, condition on the state)
 CHESTS = {
-    "r0": "shaft", "r1": "pyre", "r2": "head", "r3": "shaft", "r4": "rope", "r5": "pyre", "r6": "pyre",
+    "r0": "shaft", "r1": "lode", "r2": "head", "r3": "shaft", "r4": "rope", "r5": "pyre", "r6": "pyre",
     "r8": "pyre", "r7": "pyre", "r9": "head", "r10": "rope",
 }
 CHEST_IDS = list(CHESTS)
 
 
 def obstacle_open(tools, aug):
-    return ("hammer" in tools or "ladder" in tools) or \
+    return ("hammer" in tools or "ladder" in tools or "repulsor" in tools) or \
            ("cutter" in tools or "tether" in tools or ("saw" in tools and aug)) or \
            ("saw" in tools or "tether" in tools)
 
@@ -79,10 +79,10 @@ def moves(s):
             p = dict(parts)
             p[CHESTS[cid]] += 1
             out.append(("collect " + cid, rebuild(s, p, tools, s["aug"], s["lode_taken"], s["gate"], s["collected"] | (1 << i))))
-    # the second-door lodestone
+    # the second door in the Gatehouse: a Pyre Crystal, once
     if s["gate"] and not s["lode_taken"] and parts["shaft"] >= 1 and parts["rope"] >= 1:
-        p = dict(parts); p["lode"] += 1
-        out.append(("second door: lodestone", rebuild(s, p, tools, s["aug"], True, s["gate"], s["collected"])))
+        p = dict(parts); p["pyre"] += 1
+        out.append(("second door: pyre", rebuild(s, p, tools, s["aug"], True, s["gate"], s["collected"])))
     # crafting
     for t, ins in RECIPES.items():
         if t in tools:

@@ -1,9 +1,9 @@
 """Generates the prototype's pixel art: a 16x16 tileset, item icons and a player sprite sheet.
 
 All art is drawn here, pixel by pixel, in original colours. Output (in prototype/art/):
-  tiles.png    the tileset (TILE_NAMES order, 8 columns of 16x16 tiles)
+  tiles.png    the tileset, 8 columns of 16x16 tiles, in TILES order
   atlas.json   tile name -> [column, row] in tiles.png
-  player.png   80x64 sheet: 5 columns (idle, walk A, walk B, push A, push B) x 4 rows (down, left, right, up)
+  player.png   80x64 sheet: 5 columns (idle, walk A, walk B, push A, push B) x 4 rows (S, W, E, N)
 
 Pure Python, no image library needed. Run from the project root:  python prototype/tools/gen_art.py
 """
@@ -22,6 +22,10 @@ def hexc(h, a=255):
     return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16), a)
 
 
+def mix(a, b, t):
+    return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3)) + (255,)
+
+
 class Img:
     def __init__(self, w, h):
         self.w, self.h = w, h
@@ -30,6 +34,9 @@ class Img:
     def set(self, x, y, c):
         if 0 <= x < self.w and 0 <= y < self.h:
             self.px[y][x] = c
+
+    def get(self, x, y):
+        return self.px[y][x] if 0 <= x < self.w and 0 <= y < self.h else (0, 0, 0, 0)
 
     def fill(self, x, y, w, h, c):
         for yy in range(y, y + h):
@@ -92,7 +99,7 @@ class Img:
                     self.set(x, y, c)
 
     def outline(self, c):
-        # draw a 1px outline on transparent pixels that touch an opaque one
+        # 1px outline on transparent pixels that touch an opaque one
         src = [row[:] for row in self.px]
         for y in range(self.h):
             for x in range(self.w):
@@ -129,12 +136,13 @@ class Img:
 
 
 # ---- palette (original colours) ----
-FLOOR = [hexc("#d8c79a"), hexc("#cfbb8b"), hexc("#e2d4a8"), hexc("#c9b586")]
-GROUT = hexc("#9c8456")
-SPECK = hexc("#b59f6c")
-LIGHT = hexc("#f1e6c4")
-WALL_TOP = hexc("#9aa7c0")
+FLOOR_BASE = [hexc("#d9c89c"), hexc("#d2be8f"), hexc("#dccd9f"), hexc("#cbb787"), hexc("#d6c393"), hexc("#d0bb8a")]
+SPECK = hexc("#bfa872")
+SPECK_L = hexc("#e9dcb4")
+WALL_CAP = hexc("#a5b1c9")
+WALL_TOP = hexc("#8793ae")
 WALL_FACE = hexc("#4b5470")
+WALL_EDGE = hexc("#6d7898")
 WALL_DARK = hexc("#343b52")
 MORTAR = hexc("#262c40")
 OUTLINE = hexc("#171217")
@@ -149,10 +157,10 @@ WOOD_D = hexc("#6e4420")
 WOOD_L = hexc("#d99a58")
 NAIL = hexc("#3a2410")
 GREEN_EDGE = hexc("#7ddc6a")
-GOLD = hexc("#e8b23a")
-GOLD_D = hexc("#8a5a1a")
-GOLD_L = hexc("#ffd766")
-LOCK = hexc("#f5f0d0")
+GOLD = hexc("#d9a03a")
+GOLD_L = hexc("#f2cb62")
+GOLD_D = hexc("#7a4e14")
+SILVER = hexc("#c9ced8")
 STONE = hexc("#8a8f9c")
 STONE_L = hexc("#b5bac6")
 STONE_D = hexc("#555a66")
@@ -167,55 +175,94 @@ BENCH_T = hexc("#a8733f")
 BOARD = hexc("#6b5aa8")
 BOARD_EDGE = hexc("#c8c0ff")
 SLOT = hexc("#3c3370")
-TUNIC = hexc("#3f9e5a")
-TUNIC_D = hexc("#256b3a")
-SKIN = hexc("#f6d2aa")
-HAT = hexc("#2a7a46")
-HAT_D = hexc("#1d5530")
-BOOT = hexc("#4a3320")
-EYE = hexc("#1a1420")
+GRASS = hexc("#7fae5a")
+GRASS_D = hexc("#557a3c")
+PETAL = hexc("#f2e27a")
+PETAL_R = hexc("#e6707a")
+PEBBLE = hexc("#9a9488")
+PEBBLE_L = hexc("#c7c1b3")
+PEBBLE_D = hexc("#5f5a52")
 STEEL = hexc("#b0b6c4")
 STEEL_D = hexc("#6f7787")
 HANDLE = hexc("#6a4220")
 PYRE = hexc("#f77f26")
 PYRE_L = hexc("#fff3a0")
 BLADE = hexc("#d5dbe6")
+# player: a dark-haired traveller in a blue coat with an orange scarf
+HAIR = hexc("#3b2416")
+HAIR_L = hexc("#6b4428")
+SKIN = hexc("#f2c9a0")
+SKIN_D = hexc("#d9a77c")
+EYE = hexc("#1a1420")
+COAT = hexc("#3f5f8f")
+COAT_L = hexc("#6f8fbf")
+COAT_D = hexc("#2a4166")
+SCARF = hexc("#e0792a")
+PANTS = hexc("#2d2f3f")
+BOOT = hexc("#4a3320")
+BELT = hexc("#2b1d12")
 
 
 def floor_tile(variant):
     t = Img(S, S)
-    base = FLOOR[variant % len(FLOOR)]
+    base = FLOOR_BASE[variant % len(FLOOR_BASE)]
     t.fill(0, 0, S, S, base)
-    # soft top-left highlight and bottom-right shade
-    t.fill(0, 0, S, 1, LIGHT)
-    t.fill(0, S - 1, S, 1, GROUT)
-    t.fill(S - 1, 0, 1, S, GROUT)
-    # speckles that differ per variant
-    seed = [(3, 4), (11, 9), (6, 12), (13, 3), (9, 6)]
-    for i, (x, y) in enumerate(seed):
-        if (i + variant) % 3 == 0:
+    # soft seams: a slightly darker edge that blends into the floor instead of a hard grid line
+    seam = mix(base, (80, 60, 40), 0.18)
+    t.fill(S - 1, 0, 1, S, seam)
+    t.fill(0, S - 1, S, 1, seam)
+    # a little light on the top-left of each tile
+    t.fill(0, 0, S, 1, mix(base, (255, 255, 255), 0.18))
+    # varied speckles and patches per variant
+    spots = [(3, 4), (11, 9), (6, 12), (13, 3), (9, 6), (2, 13), (12, 12), (5, 2)]
+    for i, (x, y) in enumerate(spots):
+        if (i * 3 + variant) % 4 == 0:
             t.set(x, y, SPECK)
-    if variant == 3:
-        # hairline crack
-        t.line(4, 5, 7, 8, GROUT)
-        t.line(7, 8, 9, 8, GROUT)
+        elif (i + variant) % 5 == 0:
+            t.set(x, y, SPECK_L)
+    if variant % 3 == 2:
+        t.fill(6, 6, 3, 2, mix(base, (120, 100, 70), 0.12))
     return t
 
 
-def wall_face_tile(dark=False):
+def wall_face_tile(west_floor=False, east_floor=False):
+    """A wall with floor in front of it. Floor to the west or east shows an edge highlight, so walls join up."""
     t = Img(S, S)
-    face = WALL_DARK if dark else WALL_FACE
-    t.fill(0, 0, S, S, face)
-    if not dark:
-        t.fill(0, 0, S, 4, WALL_TOP)
-        t.fill(0, 4, S, 1, MORTAR)
-    # brick courses
+    t.fill(0, 0, S, S, WALL_FACE)
+    t.fill(0, 0, S, 3, WALL_TOP)
+    t.fill(0, 3, S, 1, MORTAR)
     for y in (8, 13):
         t.fill(0, y, S, 1, MORTAR)
-    for y, offset in ((5, 0), (9, 8), (14, 4)):
+    for y, offset in ((4, 0), (9, 8), (14, 4)):
         for x in range(offset, S, 8):
-            t.fill(x, y, 1, 4 if y == 5 else 4, MORTAR)
+            t.fill(x, y, 1, 4 if y == 4 else 4, MORTAR)
+    if west_floor:
+        t.fill(0, 0, 1, S, WALL_EDGE)
+    if east_floor:
+        t.fill(S - 1, 0, 1, S, WALL_EDGE)
     t.fill(0, S - 1, S, 1, OUTLINE)
+    return t
+
+
+def wall_block_tile():
+    t = Img(S, S)
+    t.fill(0, 0, S, S, WALL_DARK)
+    for y in (4, 9, 14):
+        t.fill(0, y, S, 1, MORTAR)
+    for y, offset in ((0, 4), (5, 0), (10, 8)):
+        for x in range(offset, S, 8):
+            t.fill(x, y, 1, 4, MORTAR)
+    return t
+
+
+def wall_cap_tile():
+    """A wall with floor above it: a lit top edge, so the block reads as solid."""
+    t = Img(S, S)
+    t.fill(0, 0, S, S, WALL_FACE)
+    t.fill(0, 0, S, 2, WALL_CAP)
+    t.fill(0, 2, S, 1, WALL_TOP)
+    t.fill(0, 9, S, 1, MORTAR)
+    t.fill(0, S - 2, S, 2, WALL_DARK)
     return t
 
 
@@ -241,7 +288,7 @@ def exit_tile():
     t = floor_tile(2)
     t.circle(8, 8, 6, EXIT_D)
     t.circle(8, 8, 4, EXIT)
-    t.circle(7, 7, 1, LIGHT)
+    t.circle(7, 7, 1, (255, 255, 255, 255))
     return t
 
 
@@ -259,14 +306,51 @@ def crate_tile(on_plate=False):
 
 
 def chest_tile(opened=False):
+    """A treasure chest: domed lid, metal band, lock. The item icon is drawn above it by the game."""
     t = Img(S, S)
     body = STONE_D if opened else GOLD
     lid = STONE if opened else GOLD_L
-    t.fill(2, 6, 12, 8, body)
-    t.fill(2, 3, 12, 4, lid)
-    t.fill(2, 9, 12, 1, GOLD_D if not opened else STONE_D)
-    t.fill(7, 7, 2, 3, LOCK)
-    t.rect_outline(2, 3, 12, 11, OUTLINE)
+    # shadow on the floor
+    t.fill(2, 13, 12, 2, mix((216, 200, 156, 255), (0, 0, 0, 255), 0.25))
+    # body
+    t.fill(2, 8, 12, 6, body)
+    t.fill(2, 13, 12, 1, GOLD_D if not opened else STONE_D)
+    # domed lid
+    t.fill(3, 5, 10, 3, lid)
+    t.fill(2, 7, 12, 1, lid)
+    t.fill(4, 4, 8, 1, lid)
+    # metal band and lock
+    t.fill(2, 8, 12, 1, GOLD_D if not opened else STONE_D)
+    t.fill(7, 8, 2, 3, SILVER)
+    t.set(7, 10, GOLD_D)
+    t.outline(OUTLINE)
+    return t
+
+
+def decor_pebble():
+    t = Img(S, S)
+    t.circle(5, 10, 2, PEBBLE)
+    t.set(4, 9, PEBBLE_L)
+    t.circle(10, 6, 1, PEBBLE)
+    t.set(9, 5, PEBBLE_L)
+    t.set(6, 12, PEBBLE_D)
+    return t
+
+
+def decor_grass():
+    t = Img(S, S)
+    for x, h in ((5, 4), (7, 6), (9, 4)):
+        t.line(x, 13, x + (1 if x == 7 else 0), 13 - h, GRASS, 1)
+        t.set(x, 13 - h, GRASS_D)
+    return t
+
+
+def decor_flower():
+    t = Img(S, S)
+    t.line(8, 13, 8, 9, GRASS_D, 1)
+    t.circle(8, 8, 2, PETAL)
+    t.set(7, 7, PETAL_R)
+    t.set(8, 8, GOLD)
     return t
 
 
@@ -396,48 +480,65 @@ def icon_cutter():
 # ---- player sprite ----
 
 def player_frame(direction, step, pushing):
-    """direction: down, left, right, up. step: -1, 0, 1 leg offset. pushing: arms forward."""
+    """direction: S, W, E or N. step: -1, 0 or 1 (leg offset). pushing: arms forward."""
     p = Img(S, S)
     # boots and legs
     p.fill(5 + step, 13, 2, 2, BOOT)
     p.fill(9 - step, 13, 2, 2, BOOT)
-    # tunic
-    p.fill(4, 8, 8, 6, TUNIC)
-    p.fill(4, 8, 8, 1, TUNIC_D)
-    p.fill(4, 12, 8, 1, TUNIC_D)
+    # trousers
+    p.fill(5, 11, 6, 3, PANTS)
+    # coat
+    p.fill(4, 7, 8, 5, COAT)
+    p.fill(4, 7, 2, 5, COAT_L)
+    p.fill(10, 7, 2, 5, COAT_D)
+    p.fill(4, 11, 8, 1, COAT_D)
+    p.fill(5, 12, 6, 1, BELT)
+    # scarf
+    p.fill(5, 6, 6, 2, SCARF)
     # arms
     if pushing:
-        if direction == "left":
+        if direction == "W":
             p.fill(1, 9, 3, 2, SKIN)
-        elif direction == "right":
+        elif direction == "E":
             p.fill(12, 9, 3, 2, SKIN)
         else:
-            p.fill(4, 9, 8, 2, TUNIC_D)
+            p.fill(4, 9, 8, 2, COAT_D)
     else:
-        p.fill(3, 9, 1, 3, TUNIC_D)
-        p.fill(12, 9, 1, 3, TUNIC_D)
-    # head
-    p.circle(8, 5, 4, SKIN)
-    # hat (covers the top of the head)
-    p.fill(4, 1, 8, 3, HAT)
-    p.fill(3, 3, 10, 1, HAT_D)
-    if direction != "up":
-        if direction == "down":
-            p.set(6, 6, EYE)
-            p.set(10, 6, EYE)
-        elif direction == "left":
-            p.set(5, 6, EYE)
-        elif direction == "right":
-            p.set(11, 6, EYE)
+        p.fill(3, 8, 1, 4, COAT_D)
+        p.fill(12, 8, 1, 4, COAT_D)
+        p.set(3, 11, SKIN)
+        p.set(12, 11, SKIN)
+    # head and hair
+    p.circle(8, 4, 4, SKIN)
+    p.fill(4, 0, 8, 3, HAIR)
+    p.fill(3, 2, 1, 3, HAIR)
+    p.fill(12, 2, 1, 3, HAIR)
+    p.set(6, 1, HAIR_L)
+    if direction == "N":
+        # back of the head: all hair
+        p.fill(4, 2, 8, 4, HAIR)
     else:
-        p.fill(4, 3, 8, 3, HAT_D)
+        p.fill(4, 2, 1, 2, HAIR)
+        p.fill(11, 2, 1, 2, HAIR)
+        if direction == "S":
+            p.fill(6, 4, 2, 2, EYE)
+            p.fill(9, 4, 2, 2, EYE)
+            p.set(6, 4, (255, 255, 255, 255))
+            p.set(9, 4, (255, 255, 255, 255))
+            p.set(8, 6, SKIN_D)
+        elif direction == "W":
+            p.fill(5, 4, 2, 2, EYE)
+            p.set(5, 4, (255, 255, 255, 255))
+        elif direction == "E":
+            p.fill(9, 4, 2, 2, EYE)
+            p.set(9, 4, (255, 255, 255, 255))
     p.outline(OUTLINE)
     return p
 
 
 def build_player():
     sheet = Img(S * 5, S * 4)
-    dirs = ["down", "left", "right", "up"]
+    dirs = ["S", "W", "E", "N"]
     for row, d in enumerate(dirs):
         frames = [
             (0, False),
@@ -447,8 +548,7 @@ def build_player():
             (0, True),
         ]
         for col, (step, pushing) in enumerate(frames):
-            f = player_frame(d, step, pushing)
-            sheet.paste(f, col * S, row * S)
+            sheet.paste(player_frame(d, step, pushing), col * S, row * S)
     return sheet
 
 
@@ -457,8 +557,14 @@ TILES = [
     ("floor1", lambda: floor_tile(1)),
     ("floor2", lambda: floor_tile(2)),
     ("floor3", lambda: floor_tile(3)),
-    ("wall_face", lambda: wall_face_tile(False)),
-    ("wall_block", lambda: wall_face_tile(True)),
+    ("floor4", lambda: floor_tile(4)),
+    ("floor5", lambda: floor_tile(5)),
+    ("wall_face", lambda: wall_face_tile(False, False)),
+    ("wall_face_w", lambda: wall_face_tile(True, False)),
+    ("wall_face_e", lambda: wall_face_tile(False, True)),
+    ("wall_face_we", lambda: wall_face_tile(True, True)),
+    ("wall_block", wall_block_tile),
+    ("wall_cap", wall_cap_tile),
     ("gate", lambda: gate_tile(False)),
     ("bagdoor", lambda: gate_tile(True)),
     ("plate", plate_tile),
@@ -472,6 +578,9 @@ TILES = [
     ("log", log_tile),
     ("bench", bench_tile),
     ("bagboard", bagboard_tile),
+    ("decor_pebble", decor_pebble),
+    ("decor_grass", decor_grass),
+    ("decor_flower", decor_flower),
     ("icon_shaft", icon_shaft),
     ("icon_head", icon_head),
     ("icon_rope", icon_rope),

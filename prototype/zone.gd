@@ -129,7 +129,7 @@ const BOARD_C := Color(0.44, 0.34, 0.66)
 const PLAYER_C := Color(0.22, 0.62, 0.36)
 const PLAYER_HAT := Color(0.16, 0.42, 0.24)
 const SKIN_C := Color(0.96, 0.82, 0.66)
-const HUD_BG := Color(0.10, 0.12, 0.30, 0.94)
+const HUD_BG := Color(0.10, 0.12, 0.30, 1.0)
 const HUD_EDGE := Color(0.92, 0.92, 1.0)
 const TEXT_C := Color(0.97, 0.96, 0.92)
 const MUTED_C := Color(0.66, 0.66, 0.74)
@@ -772,9 +772,13 @@ func _hash(p: Vector2i) -> int:
 
 
 func _panel(rect: Rect2) -> void:
+	# opaque, so nothing shows through the panel
 	draw_rect(rect, HUD_BG)
 	draw_rect(rect, HUD_EDGE, false, 3.0)
-	draw_rect(rect.grow(-4), Color(0.3, 0.34, 0.6, 0.9), false, 1.0)
+	draw_rect(rect.grow(-4), Color(0.45, 0.5, 0.8, 1.0), false, 1.0)
+	# notched corners give the panel a pixel-frame look
+	for c in [rect.position, Vector2(rect.end.x - 6, rect.position.y), Vector2(rect.position.x, rect.end.y - 6), rect.end - Vector2(6, 6)]:
+		draw_rect(Rect2(c, Vector2(6, 6)), Color(0, 0, 0, 0))
 
 
 func _room_tint(id: String) -> Color:
@@ -787,12 +791,39 @@ func _room_tint(id: String) -> Color:
 	return Color(1, 1, 1)
 
 
+func _wall_name(p: Vector2i, tiles: Dictionary) -> String:
+	var below: bool = tiles.get(p + Vector2i(0, 1), "#") != "#"
+	var above: bool = tiles.get(p + Vector2i(0, -1), "#") != "#"
+	var west: bool = tiles.get(p + Vector2i(-1, 0), "#") != "#"
+	var east: bool = tiles.get(p + Vector2i(1, 0), "#") != "#"
+	if below:
+		if west and east:
+			return "wall_face_we"
+		if west:
+			return "wall_face_w"
+		if east:
+			return "wall_face_e"
+		return "wall_face"
+	if above:
+		return "wall_cap"
+	return "wall_block"
+
+
+func _decor_name(p: Vector2i, room_id: String) -> String:
+	# small, walkable decoration on plain floor only; never on edges or objects
+	if _is_edge(p) or _hash(p) % 13 != 0:
+		return ""
+	match room_id:
+		"r3", "r4", "r5", "r6":
+			return "decor_grass" if (_hash(p) >> 4) % 2 == 0 else "decor_flower"
+	return "decor_pebble"
+
+
 func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint: Color) -> void:
-	var floor_name := "floor%d" % (_hash(p) % 4)
+	var floor_name := "floor%d" % (_hash(p) % 6)
 	match t:
 		"#":
-			var below: String = tiles.get(p + Vector2i(0, 1), "#")
-			_spr("wall_face" if below != "#" else "wall_block", rect, tint)
+			_spr(_wall_name(p, tiles), rect, tint)
 			return
 		"p":
 			_spr("plate", rect, tint)
@@ -820,12 +851,33 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 			var key := "%s:%d:%d" % [cur, p.x, p.y]
 			var opened: bool = collected.has(key)
 			_spr("chest_open" if opened else "chest", rect, tint)
-			_draw_icon(CHEST_ITEM[t], Rect2(rect.position + Vector2(12, 12), Vector2(24, 24)))
+			# the item sits above the chest, so the player can read what it holds
+			var bob := 0.0 if opened else sin(Time.get_ticks_msec() / 400.0 + p.x) * 1.5
+			_draw_icon(CHEST_ITEM[t], Rect2(rect.position + Vector2(13, -2 + bob), Vector2(22, 22)))
 		_:
 			_spr(floor_name, rect, tint)
+			var deco := _decor_name(p, cur)
+			if deco != "":
+				_spr(deco, rect, tint)
 	# shadow along the top of a floor cell that sits under a wall
 	if tiles.get(p + Vector2i(0, -1), ".") == "#" and t != "#":
-		draw_rect(Rect2(rect.position, Vector2(TILE, 10)), Color(0, 0, 0, 0.28))
+		draw_rect(Rect2(rect.position, Vector2(TILE, 10)), Color(0, 0, 0, 0.26))
+
+
+func _draw_motes(tint: Color) -> void:
+	# drifting dust motes for ambience; they never cover the floor for long
+	var t := Time.get_ticks_msec() / 1000.0
+	var col := Color(1.0, 0.96, 0.8, 0.35)
+	if tint.g > tint.r:
+		col = Color(0.85, 1.0, 0.8, 0.35)
+	elif tint.b > tint.g:
+		col = Color(0.9, 0.82, 1.0, 0.35)
+	for i in 12:
+		var hx := _hash(Vector2i(i, 7))
+		var speed := 6.0 + float(i % 3) * 3.0
+		var x := ORIGIN.x + float(hx % (COLS * TILE)) + sin(t + i) * 4.0
+		var y := ORIGIN.y + fposmod(float((hx >> 5) % (ROWS * TILE)) - t * speed, float(ROWS * TILE))
+		draw_rect(Rect2(x, y, 2, 2), col)
 
 
 func _draw_icon(item: String, r: Rect2) -> void:
@@ -858,6 +910,7 @@ func _draw() -> void:
 	for p in tiles:
 		var rect := Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE))
 		_draw_map_tile(p, tiles[p], rect, tiles, tint)
+	_draw_motes(tint)
 
 	# vignette: darker edges give the room a lit centre
 	for i in 6:
@@ -880,32 +933,31 @@ func _draw() -> void:
 	var bob := -sin(_ease() * PI) * 3.0 if anim_t < 1.0 else 0.0
 	_draw_player(ORIGIN + pf + Vector2(TILE, TILE) * 0.5 + Vector2(0, bob), col)
 
-	# HUD
+	# HUD: while the backpack is open its overlay replaces the side panel, so nothing repeats
 	var hx := 840.0
 	draw_string(font, Vector2(48, 56), "Zone 1 · %s" % ROOMS[cur]["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, TEXT_C)
-	# backpack is always on screen; I opens it for moving items
-	_panel(Rect2(hx - 16, 84, 400, 336))
-	draw_string(font, Vector2(hx, 108), "Backpack · press I to organise", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
-	_draw_bp_grid(Vector2(hx, 122), 40.0)
-	_draw_bp_items(Vector2(hx, 122), 40.0, font, false)
-	var y := 306.0
-	draw_string(font, Vector2(hx, y), "Tools (face the obstacle, press key)", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TEXT_C)
-	y += 26.0
-	for i in TOOLS.size():
-		var tool: String = TOOLS[i]
-		var have := int(inv.get(tool, 0)) > 0
-		var col2: Color = TEXT_C if have else MUTED_C
-		draw_string(font, Vector2(hx, y), "%d  %s  %s" % [i + 1, ITEM_NAMES[tool], "ready" if have else "not crafted"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, col2)
-		y += 24.0
-	if aug_saw:
-		draw_string(font, Vector2(hx, y), "Hand Saw is fire-augmented (also burns vines)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOOD_C)
-		y += 22.0
-	if _solved(cur):
-		draw_string(font, Vector2(hx, 446), "Crates solved", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C)
-	_panel(Rect2(hx - 16, 600, 400, 92))
-	draw_string(font, Vector2(hx, 628), "Move: arrows / WASD", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-	draw_string(font, Vector2(hx, 650), "I backpack · E use · 1-3 tools", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-	draw_string(font, Vector2(hx, 672), "Z undo · R reset room", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+	if not bp_open:
+		_panel(Rect2(hx - 16, 84, 400, 336))
+		draw_string(font, Vector2(hx, 108), "Backpack · press I to organise", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
+		_draw_bp_grid(Vector2(hx, 122), 40.0)
+		_draw_bp_items(Vector2(hx, 122), 40.0, font, false)
+		var y := 306.0
+		draw_string(font, Vector2(hx, y), "Tools (face the obstacle, press key)", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TEXT_C)
+		y += 26.0
+		for i in TOOLS.size():
+			var tool: String = TOOLS[i]
+			var have := int(inv.get(tool, 0)) > 0
+			var col2: Color = TEXT_C if have else MUTED_C
+			draw_string(font, Vector2(hx, y), "%d  %s  %s" % [i + 1, ITEM_NAMES[tool], "ready" if have else "not crafted"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, col2)
+			y += 24.0
+		if aug_saw:
+			draw_string(font, Vector2(hx, y), "Hand Saw is fire-augmented (also burns vines)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOOD_C)
+		if _solved(cur):
+			draw_string(font, Vector2(hx, 446), "Crates solved", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C)
+		_panel(Rect2(hx - 16, 600, 400, 92))
+		draw_string(font, Vector2(hx, 628), "Move: arrows / WASD", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+		draw_string(font, Vector2(hx, 650), "I backpack · E use · 1-3 tools", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
+		draw_string(font, Vector2(hx, 672), "Z undo · R reset room", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
 
 	draw_multiline_string(font, Vector2(48, 560), ROOMS[cur]["hint"], HORIZONTAL_ALIGNMENT_LEFT, 760.0, 18, -1, TEXT_C)
 	if message_time > 0.0:

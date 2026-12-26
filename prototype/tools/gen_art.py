@@ -278,9 +278,13 @@ def gate_tile(bag=False):
 
 
 def plate_tile():
+    # a square pressure pad: blue frame, light centre, corner rivets. Square reads apart from the round switch.
     t = floor_tile(1)
-    t.ring(8, 8, 5, PLATE_RING)
-    t.circle(8, 8, 2, PLATE_IN)
+    t.fill(2, 2, 12, 12, OUTLINE)
+    t.fill(3, 3, 10, 10, PLATE_RING)
+    t.fill(5, 5, 6, 6, PLATE_IN)
+    for x, y in ((3, 3), (12, 3), (3, 12), (12, 12)):
+        t.set(x, y, GOLD_L)
     return t
 
 
@@ -395,23 +399,28 @@ def log_tile():
 
 
 def bench_tile():
+    # a workbench with a hammer and a saw lying on top, so it reads as a place to craft
     p = Img(S, S)
-    p.fill(1, 5, 14, 3, BENCH_T)
-    p.fill(2, 8, 2, 6, BENCH)
-    p.fill(12, 8, 2, 6, BENCH)
-    p.fill(5, 2, 3, 2, STEEL)
-    p.fill(10, 2, 2, 2, GOLD)
+    p.fill(1, 6, 14, 3, BENCH_T)
+    p.fill(2, 9, 2, 5, BENCH)
+    p.fill(12, 9, 2, 5, BENCH)
+    p.fill(3, 2, 5, 3, STEEL)       # hammer head
+    p.fill(6, 4, 1, 2, BENCH)       # hammer handle
+    p.fill(10, 2, 4, 3, STEEL_D)    # saw blade
+    p.fill(10, 5, 2, 1, BENCH)      # saw handle
     p.outline(OUTLINE)
     return floor_with(p)
 
 
 def bagboard_tile():
+    # a violet board with three cut-out slots, each with a bright edge, so it reads as a board of spaces
     p = Img(S, S)
     p.fill(1, 2, 14, 12, BOARD)
     p.rect_outline(1, 2, 14, 12, BOARD_EDGE)
+    p.rect_outline(0, 1, 16, 14, OUTLINE)
     for x in (3, 7, 11):
-        p.fill(x, 6, 3, 3, SLOT)
-    p.set(4, 6, BOARD_EDGE)
+        p.fill(x, 6, 3, 4, SLOT)
+        p.rect_outline(x, 6, 3, 4, BOARD_EDGE)
     return floor_with(p)
 
 
@@ -644,10 +653,12 @@ def laser_tile():
 
 
 def switch_tile():
-    # a floor switch: a gold ring on the floor, a crate on it turns the lasers off
+    # a floor switch: a round gold dish with a lever standing up from it. Round and tall, so it is not a plate.
     t = floor_tile(1)
-    t.ring(8, 8, 5, hexc("#e0b43a"))
-    t.circle(8, 8, 2, hexc("#fff1a8"))
+    t.circle(8, 10, 4, GOLD_D)
+    t.circle(8, 10, 3, GOLD)
+    t.line(8, 10, 8, 3, STEEL, 2)
+    t.circle(8, 3, 2, GOLD_L)
     return t
 
 

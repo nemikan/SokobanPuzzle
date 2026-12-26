@@ -5,8 +5,8 @@ extends Node2D
 ## Layer 5: a bag board. Fit your crafted tool into its slot to open the final door.
 ## Room layouts come from prototype/rooms.json (built and verified by prototype/tools/build_rooms.py).
 
-const TILE := 48
-const ORIGIN := Vector2(48, 88)
+const TILE := 64  # 4x the 16px art: whole-pixel scale
+const ORIGIN := Vector2(0, 0)
 const COLS := 16
 const ROWS := 9
 const STEP_DELAY := 0.12
@@ -217,12 +217,17 @@ var anim_t := 1.0
 var player_from := Vector2i(2, 4)
 var box_anim := {}
 var buffered_dir := ""  # one turn pressed during a step, applied when the step ends
+var banner_time := 0.0  # room name banner: counts down from 3 seconds after you enter a room
+var banner_room := ""
 var hover_cell := Vector2i(-1, -1)  # room cell under the mouse, for the tooltip (-1 when off the room)
 var hover_bp := ""  # item under the mouse in the full backpack
 const ANIM_TIME := 0.12
 
 
 func _ready() -> void:
+	# the game is laid out at 1280x720 and scaled up to the window; keep the 16:9 shape with borders if needed
+	get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+	get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	get_window().content_scale_size = Vector2i(1280, 720)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_load_art()
@@ -491,6 +496,10 @@ func _show(text: String) -> void:
 
 func _process(delta: float) -> void:
 	_bp_sync()
+	if cur != banner_room:
+		banner_room = cur
+		banner_time = 3.0
+	banner_time = maxf(0.0, banner_time - delta)
 	hover_cell = _room_cell_at(get_viewport().get_mouse_position())
 	if not bp_open:
 		hover_bp = ""
@@ -1157,6 +1166,7 @@ const PuzzlePanels := preload("res://prototype/game/puzzle_panels.gd")
 const Backpack := preload("res://prototype/game/backpack.gd")
 const Tools := preload("res://prototype/game/tools.gd")
 const Describe := preload("res://prototype/game/describe.gd")
+const PlayHud := preload("res://prototype/game/play_hud.gd")
 const SEQ_COLORS := [Color(0.9, 0.3, 0.3), Color(0.35, 0.55, 1.0), Color(0.35, 0.85, 0.4), Color(0.95, 0.8, 0.3)]
 # Each colour also has a shape (circle, square, triangle, diamond), so the order works without colour.
 const SEQ_NAMES := ["red circle", "blue square", "green triangle", "gold diamond"]
@@ -1629,41 +1639,10 @@ func _draw() -> void:
 	var pf := (Vector2(player_from).lerp(Vector2(pos), _ease()) * TILE).round()
 	_draw_player(ORIGIN + pf + Vector2(TILE, TILE) * 0.5, col)
 
-	# HUD: while the backpack is open its overlay replaces the side panel, so nothing repeats
-	var hx := 840.0
-	draw_string(font, Vector2(48, 56), "Zone 1 · %s" % ROOMS[cur]["name"], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, TEXT_C)
+	# play screen: backpack column and bottom bar; the banner fades over the top wall
 	if not bp_open:
-		_panel(Rect2(hx - 16, 84, 400, 440))
-		draw_string(font, Vector2(hx, 108), "Backpack · press I to organise", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
-		_draw_bp_grid(Vector2(hx, 122), BP_SIDE_CELL)
-		_draw_bp_items(Vector2(hx, 122), BP_SIDE_CELL, font, false)
-		var y := 366.0  # below the 10-row grid, which ends at about y 342 with 22 px cells
-		draw_string(font, Vector2(hx, y), "Tools (face the obstacle, press key)", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, TEXT_C)
-		y += 24.0
-		for i in USE_TOOLS.size():
-			var tool: String = USE_TOOLS[i]
-			var have := int(inv.get(tool, 0)) > 0
-			var col2: Color = TEXT_C if have else MUTED_C
-			draw_string(font, Vector2(hx, y), "%d  %s  %s" % [i + 1, ITEM_NAMES[tool], "ready" if have else "not crafted"], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, col2)
-			y += 17.0
-		if aug_saw:
-			draw_string(font, Vector2(hx, y), "Hand Saw is fire-augmented (also burns vines)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOOD_C)
-		elif _saw_powered():
-			draw_string(font, Vector2(hx, y), "Hand Saw is fire-powered by a Pyre Crystal beside it", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOOD_C)
-		if DOOR2_CELL.has(cur) and not gate2_open:
-			draw_multiline_string(font, Vector2(hx, 500), "Second door: a Wooden Shaft touching a Coiled Rope in the bag opens it.", HORIZONTAL_ALIGNMENT_LEFT, 380.0, 13, 2, MUTED_C)
-		if _solved(cur):
-			draw_string(font, Vector2(hx, 540), "Crates solved", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOOD_C)
-		_panel(Rect2(hx - 16, 600, 400, 92))
-		draw_string(font, Vector2(hx, 628), "Move: arrows / WASD", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-		draw_string(font, Vector2(hx, 650), "I backpack · E use · C inspect", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-		draw_string(font, Vector2(hx, 672), "Z undo · R reset room", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED_C)
-
-	# hint and message sit under the backpack overlay, so they are hidden while it is open
-	if not bp_open:
-		draw_multiline_string(font, Vector2(48, 560), ROOMS[cur]["hint"], HORIZONTAL_ALIGNMENT_LEFT, 760.0, 18, -1, TEXT_C)
-		if message_time > 0.0:
-			draw_multiline_string(font, Vector2(48, 676), message, HORIZONTAL_ALIGNMENT_LEFT, 760.0, 18, 2, WARN_C)
+		PlayHud.draw(self, font)
+	PlayHud.banner(self, font, "%s" % ROOMS[cur]["name"])
 
 	if not (bp_open or bag_open or panel_open or menu_open or won) and hover_cell != Vector2i(-1, -1):
 		var hinfo := _cell_info(hover_cell)

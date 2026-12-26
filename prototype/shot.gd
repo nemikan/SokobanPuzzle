@@ -14,6 +14,10 @@ func _process(_delta: float) -> bool:
 	frames += 1
 	if frames == 1:
 		var args := OS.get_cmdline_user_args()
+		for a in args:
+			if a.begins_with("size:"):
+				var wh := a.substr(5).split("x")
+				DisplayServer.window_set_size(Vector2i(int(wh[0]), int(wh[1])))
 		zone = ZONE.new()
 		root.add_child(zone)
 		if args.size() >= 1:

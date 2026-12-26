@@ -488,12 +488,12 @@ func motion_checks() -> void:
 	# the last frame of a step is only a fraction of a frame long, so it moves less; it is skipped
 	for i in range(1, xs.size()):
 		var d: float = xs[i] - xs[i - 1]
-		if absf(d) < 2.0:
+		if absf(d) < 2.0 * z.TILE / 48.0:
 			continue
 		if first:
 			last = d
 			first = false
-		elif absf(d - last) > 1.0:
+		elif absf(d - last) > 1.0 * z.TILE / 48.0:  # the tolerance is in 48px tiles; scale it to the current tile size
 			steps_even = false
 	for i in range(1, xs.size()):
 		if xs[i] == xs[i - 1] and i % 8 != 0:
@@ -522,9 +522,9 @@ func motion_checks() -> void:
 	var crate_even := true
 	for i in range(1, cx.size()):
 		var d: float = cx[i] - cx[i - 1]
-		if absf(d) < 2.0:
+		if absf(d) < 2.0 * zc.TILE / 48.0:
 			continue  # the last, fractional frame
-		if absf(d - (cx[1] - cx[0])) > 1.0:
+		if absf(d - (cx[1] - cx[0])) > 1.0 * zc.TILE / 48.0:
 			crate_even = false
 	_check("a pushed crate moves at the player's speed", cx.size() > 2 and crate_even, "deltas %s" % str(cx))
 	zc.queue_free()

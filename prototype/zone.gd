@@ -21,11 +21,9 @@ const BP_FULL_CELL := 54.0  # square size in the full backpack view (I): 10 cell
 
 const DIR_VEC := {"N": Vector2i(0, -1), "S": Vector2i(0, 1), "W": Vector2i(-1, 0), "E": Vector2i(1, 0)}
 const DIR_ACTION := {"N": "move_up", "S": "move_down", "W": "move_left", "E": "move_right"}
-const GAP := {"N": Vector2i(7, 0), "S": Vector2i(7, 8), "W": Vector2i(0, 4), "E": Vector2i(15, 4)}
-const ARRIVE := {"N": Vector2i(7, 1), "S": Vector2i(7, 7), "W": Vector2i(1, 4), "E": Vector2i(14, 4)}
 # Second door (layer 5b): a sealed cell in the Gatehouse, opened by the bag arrangement (see _gate2_pattern).
 # It is set in code, not in rooms.json, so the generated layout stays as build_rooms.py writes it.
-const DOOR2_CELL := {"r7": Vector2i(9, 3)}
+const DOOR2_CELL := {"r7": Vector2i(11, 9)}
 
 # Each link: room A, A's side, room B, B's side, and the blocker on A's side of the gap.
 # "g" gate (opens when the room's crates are solved), "o" boulder (Heavy Hammer),
@@ -47,9 +45,9 @@ var LINKS := [
 	["r5", "S", "r8", "N", "."],  # side area: the Log Gap (a two-cell log across a pit gap)
 	["r4", "W", "r9", "E", "."],  # side area: the Metal Cache (metal crate on a side plate opens its gate)
 	["r3", "N", "r11", "N", ".", [2, 0], [2, 0]],  # the Oil Arch: a second doorway on the Workshop's north side
-	["r11", "E", "r7", "W", "g", [15, 4], [0, 1]],  # the plate opens the Oil Arch's east door into the Gatehouse
-	["r3", "N", "r12", "S", ".", [13, 0], [13, 8]],  # the Glue Gap: a second north doorway, into the deep-gap chamber
-	["r12", "N", "r7", "N", ".", [13, 0], [13, 0]],  # the Glue Gap leads on to the Gatehouse's north side
+	["r11", "E", "r7", "W", "g", [15, 4], [0, 2]],  # the plate opens the Oil Arch's east door into the Gatehouse
+	["r3", "N", "r12", "S", ".", [19, 0], [13, 8]],  # the Glue Gap: a second north doorway, into the deep-gap chamber
+	["r12", "N", "r7", "N", ".", [13, 0], [18, 0]],  # the Glue Gap leads on to the Gatehouse's north side
 	["r12", "W", "r13", "E", ".", [0, 5], [15, 5]],  # the Glue Cellar: a side chest past two deep cells
 	["r13", "S", "r14", "N", ".", [10, 8], [4, 0]],  # the Gust Island: the Glue Cellar's pocket leads south to a gust puzzle
 	["r0", "W", "r10", "E", "."],  # side area: Pit Pull (the Magnet Glove drops a metal crate into a pit)
@@ -369,10 +367,20 @@ func _setup_actions() -> void:
 	Controls.add_bindings()
 
 
+# The middle cell of a side, by the room's own size: (7, 0) on the north side of a 16 by 9 room, (10, 0) at 21 by 12.
+func _gap(id: String, side: String) -> Vector2i:
+	var s := _room_size(id)
+	match side:
+		"N": return Vector2i((s.x - 1) / 2, 0)
+		"S": return Vector2i((s.x - 1) / 2, s.y - 1)
+		"W": return Vector2i(0, (s.y - 1) / 2)
+		_: return Vector2i(s.x - 1, (s.y - 1) / 2)
+
+
 # A doorway is a cell on a room's edge. The middle of each side is the default one (its key is room + side);
 # any other cell on a side has its own key, room + side + "@x,y", so one side can hold several doorways.
 func _door_key(room: String, side: String, cell: Vector2i) -> String:
-	if cell == GAP[side]:
+	if cell == _gap(room, side):
 		return room + side
 	return "%s%s@%d,%d" % [room, side, cell.x, cell.y]
 
@@ -383,28 +391,28 @@ func _build_links() -> void:
 		var da: String = link[1]
 		var b: String = link[2]
 		var db: String = link[3]
-		var ca: Vector2i = GAP[da] if link.size() < 6 else Vector2i(int(link[5][0]), int(link[5][1]))
-		var cb: Vector2i = GAP.get(db, Vector2i.ZERO) if link.size() < 7 else Vector2i(int(link[6][0]), int(link[6][1]))
+		var ca: Vector2i = _gap(a, da) if link.size() < 6 else Vector2i(int(link[5][0]), int(link[5][1]))
+		var cb: Vector2i = (_gap(b, db) if b != "" else Vector2i.ZERO) if link.size() < 7 else Vector2i(int(link[6][0]), int(link[6][1]))
 		var ka := _door_key(a, da, ca)
 		blockers[ka] = link[4]
-		if ca != GAP[da]:
+		if ca != _gap(a, da):
 			extra_doors[a] = extra_doors.get(a, []) + [ca]
 		if b != "":
 			var kb := _door_key(b, db, cb)
 			exits[ka] = {"to": b, "dir": db, "arrive": cb - DIR_VEC[db]}
 			exits[kb] = {"to": a, "dir": da, "arrive": ca - DIR_VEC[da]}
 			blockers[kb] = "."
-			if cb != GAP[db]:
+			if cb != _gap(b, db):
 				extra_doors[b] = extra_doors.get(b, []) + [cb]
 
 
 # true when cell c lies on the edge that faces side d
-func _is_side_cell(c: Vector2i, d: String) -> bool:
+func _is_side_cell(id: String, c: Vector2i, d: String) -> bool:
 	match d:
 		"N": return c.y == 0
-		"S": return c.y == _rows() - 1
+		"S": return c.y == _rows(id) - 1
 		"W": return c.x == 0
-		_: return c.x == _cols() - 1
+		_: return c.x == _cols(id) - 1
 
 
 func _fresh_room(id: String) -> Dictionary:
@@ -428,12 +436,12 @@ func _fresh_room(id: String) -> Dictionary:
 				ch = "."
 			tiles[p] = ch
 	for d in DIR_VEC:
-		var g: Vector2i = GAP[d]
+		var g := _gap(id, d)
 		tiles[g] = blockers.get(_door_key(id, d, g), "#")
 	for cell in extra_doors.get(id, []):
 		var side := ""
 		for d in DIR_VEC:
-			if _is_side_cell(cell, d):
+			if _is_side_cell(id, cell, d):
 				side = d
 		tiles[cell] = blockers.get(_door_key(id, side, cell), "#")
 	if DOOR2_CELL.has(id) and not gate2_open:
@@ -1698,9 +1706,10 @@ func _draw_sequence_clue(font: Font) -> void:
 	var ch: Dictionary = ROOMS[cur]["chest"]
 	if ch.get("type", "") != "sequence" or collected.has(cur + ":chest"):
 		return
-	draw_string(font, Vector2(420, 52), "Lock order:", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
+	var left := (_gap(cur, "N").x + 1) * TILE + 36.0  # clear of the doorway in the middle of the north side
+	draw_string(font, Vector2(left, 36), "Lock order:", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
 	for i in ch["start"].size():
-		var c := Vector2(540 + i * 52, 42)
+		var c := Vector2(left + 196 + i * 30, 26)
 		_draw_glyph(int(ch["start"][i]), c, 12.0)
 
 

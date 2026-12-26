@@ -66,6 +66,7 @@ static func write(z, slot: int = 0) -> String:
 		"version": VERSION,
 		"saved_at": Time.get_datetime_string_from_system(),
 		"room": str(z.ROOMS[z.cur]["name"]),
+		"layouts": _layouts(z),
 		"state": _enc(capture(z)),
 	}
 	var text := JSON.stringify(file)
@@ -95,11 +96,32 @@ static func load_slot(z, slot: int = 0) -> String:
 	var state = _decode_state(got["file"].get("state", null))
 	if state == null:
 		return _reason_text("damaged")
+	# a room whose layout changed since the save starts fresh; the items, tools and opened chests are kept
+	var changed := []
+	if typeof(state.get("rooms")) == TYPE_DICTIONARY:
+		var saved_layouts = got["file"].get("layouts", {})
+		var now := _layouts(z)
+		for id in state["rooms"].keys():
+			if typeof(saved_layouts) != TYPE_DICTIONARY or saved_layouts.get(id, "") != now.get(id, ""):
+				state["rooms"].erase(id)
+				changed.append(id)
+		if changed.has(state.get("cur")) and z.ROOMS.has(state["cur"]):
+			state["pos"] = z.ROOMS[state["cur"]]["spawn"]
 	var problem := _check(z, state)
 	if problem != "":
 		return _reason_text(problem)
 	apply(z, state)
+	for id in changed:
+		z._return_room_items(id)
 	return ""
+
+
+# A short fingerprint of every room's layout, stored with a save to notice rooms that were redesigned since.
+static func _layouts(z) -> Dictionary:
+	var out := {}
+	for id in z.ROOMS:
+		out[id] = ("\n".join(PackedStringArray(z.ROOMS[id]["rows"])) + str(z.ROOMS[id]["pieces"])).md5_text()
+	return out
 
 
 static func capture(z) -> Dictionary:
@@ -275,7 +297,7 @@ static func _check(z, s: Dictionary) -> String:
 			return "damaged"
 	if typeof(s["cur"]) != TYPE_STRING or not z.ROOMS.has(s["cur"]):
 		return "damaged"
-	if not _in_zone(z, s["pos"]):
+	if not _in_room(z, s["cur"], s["pos"]):
 		return "damaged"
 	for f in ["inv", "collected", "panels", "bag_rot", "bag_placed", "bp_layout", "floor_items", "rooms"]:
 		if typeof(s[f]) != TYPE_DICTIONARY:
@@ -293,10 +315,10 @@ static func _check(z, s: Dictionary) -> String:
 		if typeof(r) != TYPE_DICTIONARY or typeof(r.get("tiles")) != TYPE_DICTIONARY or typeof(r.get("boxes")) != TYPE_DICTIONARY:
 			return "damaged"
 		for p in r["tiles"]:
-			if not _in_zone(z, p):
+			if not _in_room(z, id, p):
 				return "damaged"
 		for p in r["boxes"]:
-			if not _in_zone(z, p):
+			if not _in_room(z, id, p):
 				return "damaged"
 		# tool charges are any "<name>_left" count in the room, so a new tool needs no change here
 		for key in r:
@@ -306,13 +328,13 @@ static func _check(z, s: Dictionary) -> String:
 			if typeof(r["fused"]) != TYPE_ARRAY:
 				return "damaged"
 			for f in r["fused"]:
-				if typeof(f) != TYPE_DICTIONARY or not _in_zone(z, f.get("a")) or not ["H", "V"].has(f.get("o")):
+				if typeof(f) != TYPE_DICTIONARY or not _in_room(z, id, f.get("a")) or not ["H", "V"].has(f.get("o")):
 					return "damaged"
 	return ""
 
 
-static func _in_zone(z, p) -> bool:
-	return typeof(p) == TYPE_VECTOR2I and p.x >= 0 and p.y >= 0 and p.x < z._cols() and p.y < z._rows()
+static func _in_room(z, id: String, p) -> bool:
+	return typeof(p) == TYPE_VECTOR2I and p.x >= 0 and p.y >= 0 and p.x < z._cols(id) and p.y < z._rows(id)
 
 
 # ---------- encoding ----------

@@ -3,23 +3,25 @@
   "name": "Crate Hall",
   "spawn": [
    2,
-   4
+   5
   ],
-  "hint": "The beam stops crates. A pit can be filled.",
+  "hint": "A crate fills the pit. The beam stops crates until one sits on the switch.",
   "rows": [
-   "################",
-   "#......#.......#",
-   "#...s..#.p.#...#",
-   "#..#..bh.......#",
-   "#......#.......#",
-   "#......#......z#",
-   "#..b..b#......p#",
-   "#..C...#.......#",
-   "################"
+   "#####################",
+   "#C...##......##.....#",
+   "#..#.##.....b.#.p...#",
+   "##.b..#.....b.#....##",
+   "###...#....#..z.....#",
+   "#..#b.h...........#.#",
+   "##.#..#.......#..#.##",
+   "##....#..p.#..##....#",
+   "##....#....#.s#.....#",
+   "##....#...#...#....##",
+   "##....##.##.###.#.#.#",
+   "#####################"
   ],
-  "solution": "SSEESENNNNENWSSSSSENNNWNEEENESSNWWWNNWWWSEENESWSEEESENSSWSEEEEE",
-  "shortest_moves": 63,
-  "pushes": 29,
+  "solution": "SSEENNENNWNNWWSSESEWNWNNEESSESNWWSESEWNNESWSEEENESSWSENNNNEEEEWNNESESSNNWWSESESNWNNESWSSESNWNNESWSSESNWNEEESENNN",
+  "pushes": 30,
   "chest": {
    "type": "lights",
    "item": "shaft",
@@ -46,24 +48,26 @@
  "r1": {
   "name": "Storeroom",
   "spawn": [
-   2,
-   4
+   1,
+   5
   ],
-  "hint": "Crates and plates. Solve the room to pass.",
+  "hint": "Crates and plates in two stores. Solve both to open the way south.",
   "rows": [
-   "################",
-   "#p....#.###....#",
-   "#.......#.b.##.#",
-   "#............#.#",
-   "#...C..........#",
-   "#....#.........#",
-   "#..#.#p..#.b.#.#",
-   "#.#.#.........##",
-   "################"
+   "#####################",
+   "#.#..#..##.###..#...#",
+   "##..b.b.##.###....b.#",
+   "###.....##.#.b.....##",
+   "#....#...#.#.##.b...#",
+   "#.p#....#.....##....#",
+   "##...#.#....###..p#.#",
+   "#....#...#.###.##...#",
+   "#.....p.##.#........#",
+   "#....#..##.##.....#.#",
+   "##.#.#.#C#.#..p...p.#",
+   "#####################"
   ],
-  "solution": "NEEEEEEENESEESEENNNWWWSSESWWWWEESSSENENWWWWWNENWWSSNNWWWWSWNN",
-  "shortest_moves": 61,
-  "pushes": 23,
+  "solution": "NEENNNESESEENNWSWWSNEESWWSNEESNWWSSNNEESSWWSNEESNWWSSNNEESSESSWNWWNNNEESSNNWWSSSWSWNNNEENEESSEENENEEENNEENEESSNNWWSENESWSENESSSSSSNNNNNNNNESSSESWNWSEESSSSSWWWWNNEENEENNWWSSSSWSENNNNWNENNWWSENESS",
+  "pushes": 48,
   "chest": {
    "type": "count_match",
    "item": "lodestone",
@@ -82,24 +86,26 @@
  "r2": {
   "name": "Switch Room",
   "spawn": [
-   7,
+   10,
    1
   ],
-  "hint": "Three crates on three plates.",
+  "hint": "The beam stops crates. A crate on the switch turns it off. Every plate needs a crate.",
   "rows": [
-   "################",
-   "#.###....#.C...#",
-   "#.#...#.......##",
-   "##...##b...bb..#",
-   "#.......p......#",
-   "#p.............#",
-   "#........#..#..#",
-   "#.p.#.#........#",
-   "################"
+   "#####################",
+   "#.....#.##.##.#..####",
+   "#b....s.##.##..b....#",
+   "#p.......#.##..b..###",
+   "#pz#.....#.#.b......#",
+   "##.#...#.....#....#.#",
+   "#.....#..#.#....#.###",
+   "#......###.#....##..#",
+   "#.bb.....#.#...p....#",
+   "#..#.##.##.##.#....##",
+   "#####..#C#.##....p.p#",
+   "#####################"
   ],
-  "solution": "SSSSNNNEEEESNESSWWWEEEESWWWWWWWWWWEEEEESWWWWWNWS",
-  "shortest_moves": 48,
-  "pushes": 26,
+  "solution": "SSSSWWNNWNWWNWWWWSESEESSSSWWWSSENWNENEESSWENNWWSEWWSSENENENWWWSEESEENNSSWNNENNSSWNNENWNESWWNWWSNEESWEESEEEESEEEESEENNNNESSSSSSNNWWWNNENESSSESSSNWWSSEEENNWNNWSWSENNNNNNENESSSESWNWSWSSESNWNNESWSSESESENNWWWNNESWSWSSEENEESENWWWSE",
+  "pushes": 52,
   "chest": {
    "type": "rotate",
    "item": "head",
@@ -138,23 +144,25 @@
   "name": "Workshop",
   "spawn": [
    1,
-   4
+   5
   ],
-  "hint": "A bench here. Something to craft.",
+  "hint": "A bench here. Something to craft. The chest opens up once every plate holds a crate.",
   "rows": [
-   "################",
-   "#C....#.......##",
-   "##.##b#.###.#.##",
-   "#...#p#.#.....##",
-   "#.#.#.#.#.##...#",
-   "#.....#.#.W.#.##",
-   "#.#####.###.#.##",
-   "#.......#.....##",
-   "################"
+   "#####################",
+   "#....#..#...#.......#",
+   "##.#..#.#W..#.....#.#",
+   "##......#....#.#..#.#",
+   "#..#......#.....###.#",
+   "#........##.........#",
+   "###..#.....#.#.###..#",
+   "#..##.##.#...p#.#..##",
+   "#..b..b..#..#p..b...#",
+   "#......p##....#.b##.#",
+   "#..##p.###....#.b.gC#",
+   "#####################"
   ],
-  "solution": "NENNEEES",
-  "shortest_moves": 8,
-  "pushes": 1,
+  "solution": "EEEEESEESSWWSWWNWSWWNNESESEEENWSWWNWWSEEEENWWSWWNNESWSEEENESENEENNEESEENNEEEEEESSSWWWWESSEWNNEENENNWWWWWWSSESEESSENWNWWNWWSSSEENWWNNENNEEEEEESSSWWWEENENNWWWWWWSSWSSEENSWWNNENNEEEEEESSSWWWW",
+  "pushes": 27,
   "chest": {
    "type": "lights",
    "item": "shaft",
@@ -180,24 +188,26 @@
  "r4": {
   "name": "North Pass",
   "spawn": [
-   7,
-   7
+   10,
+   10
   ],
-  "hint": "A boulder blocks the north. Something heavy might break it. Solve the crate to open the chest.",
+  "hint": "A boulder blocks the north. Something heavy might break it. The chest waits behind the crates.",
   "rows": [
-   "################",
-   "#.#C..........##",
-   "#.#.###.#####.##",
-   "#.#...#.#.....##",
-   "#.###.#.#.##...#",
-   "#.......m...#.##",
-   "###.###.##b...##",
-   "#.....p.....#.##",
-   "################"
+   "#####################",
+   "#C.g....##.###......#",
+   "#..#.p..##.m..#bb.###",
+   "####.....#....#.....#",
+   "#.....#p##.##.#....##",
+   "#..##.#....#....#.#.#",
+   "#..#.h.###.#.p#.p...#",
+   "#.b......#.##.#..####",
+   "##..b.##...##.......#",
+   "#..#.b#.##.##..#.#.##",
+   "#.#.....##.##....##.#",
+   "#####################"
   ],
-  "solution": "EEEENNWSESWWWW",
-  "shortest_moves": 14,
-  "pushes": 5,
+  "solution": "NNWWNWWWWWSWNNNWNEEEWWSSSEEESWSSENNNNNNWNESSSSWWWSEESENNNNSSWWWNNNEENEENESWWWSWWSSSEENENNNSSSSEEESEENNNNNEEESSEENNEENNWWSNESWSNESWSSNENESWWSSSNNWWSSSEENNEENSWWNNNEEESWSSWSWSWSSEENNNWNNNNEESWNWSSSSESWWSWNN",
+  "pushes": 46,
   "chest": {
    "type": "sequence",
    "item": "rope",
@@ -212,31 +222,32 @@
     1,
     0,
     2
-   ],
-   "needs_room": true
+   ]
   }
  },
  "r5": {
   "name": "East Thicket",
   "spawn": [
    1,
-   4
+   5
   ],
-  "hint": "Vines block the east. Something can cut them.",
+  "hint": "Vines block the east. Something can cut them. A metal crate plugs the short way.",
   "rows": [
-   "################",
-   "#...#...#.C...##",
-   "#.#...#.#.###.##",
-   "#...#.#...#...##",
-   "#.#########....#",
-   "#...........#.##",
-   "#.###.##.####.##",
-   "#....m...p.b..##",
-   "################"
+   "#####################",
+   "#Cg....###.#...#....#",
+   "####...###.#...#.b.##",
+   "#...#.#....#.#.#.b..#",
+   "#.....bpbb...#.#.#..#",
+   "#..#.....#....m...#.#",
+   "#......#.#........###",
+   "##..#..#.......##..##",
+   "#.....#.....#..#..#.#",
+   "#...p...##...###....#",
+   "#......p##...p.#..p.#",
+   "#####################"
   ],
-  "solution": "SEEEEEEEEEENEESSSWWW",
-  "shortest_moves": 20,
-  "pushes": 2,
+  "solution": "NEEESEEENWENESNEESWWEESSSWWNNSSEENNNNWWWSNEESWSWWSWWNNESSSSNNNEEENNWSESSSSWSSWWWNNENNNNESSSWSWSSEENENENNNWESSSWSSWWWNESEENNENNNWWNWSSWWSSSEEEWNWWNNEESSNNNEEESSSWSWWEENENEENEEEEENENNNNEESSWENNWWSSSSESWWWWWEEENENNNNESESWNWSSSWSWWNWWSSNEEEEENESSNWWWSWWWSNNEEEEEESSNNWWWSWWWSSNNNEEEEEESSSNNNWWWSWWWSSWSEENWNNNEEEEEESSSWSE",
+  "pushes": 52,
   "chest": {
    "type": "toggle_chain",
    "item": "pyre",
@@ -260,24 +271,26 @@
  "r6": {
   "name": "South Creek",
   "spawn": [
-   7,
+   10,
    1
   ],
-  "hint": "Ice and a fallen log block the south.",
+  "hint": "Crates slide on ice. The creek needs filling, and a fallen log blocks the south.",
   "rows": [
-   "################",
-   "#.#...........##",
-   "#i###.#######.##",
-   "#C#...#..bpi..##",
-   "#...###.###.####",
-   "#...#.....#...##",
-   "#####.#.#.###.##",
-   "#.......#.....##",
-   "################"
+   "#####################",
+   "#.p...#i.....#.....i#",
+   "#.i#b#.i......#.#b.##",
+   "#.ipi##.i..#.b...b..#",
+   "##.....#....#..##.#.#",
+   "#..#.bb.i....#..i...#",
+   "#.......###..ii.#.#.#",
+   "#hhhhhhhh##hhhhhhhhh#",
+   "#.......#....p#...#.#",
+   "#.C.....#.....#.....#",
+   "#...........#.......#",
+   "#####################"
   ],
-  "solution": "EEEEEESSWWSSEESSWWWWNNWWNNEE",
-  "shortest_moves": 28,
-  "pushes": 1,
+  "solution": "SSSSWWWSWWWNNNWWNNEESSWSWSSEEENEWWNSEENWWWNWNNEESSSESSWNENWSSWWNNNEESWESEEEENEESWWWWSWNENWSSWWWNNSSEENENWWNWWNNESWSESEENNNWESSSSEEEEEEESEEENNNEEEWWNNEESSWWWSSEEEEENNWWSNEESSWWWWEENNNNWWSSEWNNEESSSNEESSWWNNWWWSSNWNEEEESSWWSWENEENNWWWWWNWWSSSEESNWNWNNEESESESESWNNNWWNWWSSSEESSSESWNWWSSENWNEE",
+  "pushes": 53,
   "chest": {
    "type": "lights",
    "item": "resin",
@@ -304,24 +317,26 @@
  "r7": {
   "name": "Gatehouse",
   "spawn": [
-   7,
-   3
+   10,
+   5
   ],
-  "hint": "All three routes meet here. The bag board opens the door.",
+  "hint": "Every route meets here. The bag board opens the door once all the crates are placed.",
   "rows": [
-   "################",
-   "#...#.....BC..##",
-   "#.#.#.#######.##",
-   "#.#.#.p.b.....##",
-   "#.#.#.######...#",
-   "#...#.......#.##",
-   "#.########.##.##",
-   "#.............##",
-   "################"
+   "#####################",
+   "#...#......##.......#",
+   "#..b.#........#....##",
+   "#...b......p.#..#...#",
+   "#..........#.....#sB#",
+   "#...........z#.##...#",
+   "#..........#........#",
+   "##....#..b...#..#b..#",
+   "#.##.#..##.....p....#",
+   "#..p.p..##.#.#b...###",
+   "#.p...#.##..b.....gC#",
+   "#####################"
   ],
-  "solution": "WWSSEEEEESSEEENNNNWWWWWW",
-  "shortest_moves": 24,
-  "pushes": 2,
+  "solution": "SSSEEEEESSWNENWWWEEEEENSWWNNEEWWWWWSWWSSSEENNWNENEEEEENESWSSWWWWWSSWWNNNSEEEEEEEENNNSWWWWNNWWNWWSWWWWWWWNWNNESESSSSSSNNNNNEEEEEEEESEESSWWSWWWNWWSSSWWWNNNEEEEESWNWWWSWSSSWWNESEENENENENWWWNWSSNEEESSSWWWWEEENENNWWSWSNNEEESSSWWSWWNESWWWNESEENNNNNNNNWSSSSWSENESSSESWNNNNEEESSSWNENNWWSWSSSWENNNNEEESEEENSEENEENNNENEESESSSWWWWWWSWWNNNWNENEESSEESSEEEESESWWW",
+  "pushes": 70,
   "chest": {
    "type": "sequence",
    "item": "pyre",

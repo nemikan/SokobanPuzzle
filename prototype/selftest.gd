@@ -225,7 +225,8 @@ func _process(_delta: float) -> bool:
 	ran = true
 	load_solutions()
 	# saves go to a test folder only: the player's own save is never read or written here
-	SaveGame.dir = "user://test_saves"
+	# one folder per run: two selftests at once would otherwise overwrite each other's saves
+	SaveGame.dir = "user://test_saves_%d" % OS.get_process_id()
 	SaveGame.prompt_on_start = false
 	_clear_saves()
 	# Every chest is opened on the way: r0, r1, r2 and r3 are on the main chain.
@@ -1049,12 +1050,13 @@ func save_checks() -> void:
 	var fresh = ZONE.new()
 	root.add_child(fresh)
 	nodes.append(fresh)
-	SaveGame.write(fresh, 0)
+	var werr := SaveGame.write(fresh, 0)
+	_save_check("fresh game writes its save file", werr == "", werr)
 	var loaded = ZONE.new()
 	root.add_child(loaded)
 	nodes.append(loaded)
 	var err := SaveGame.load_slot(loaded, 0)
-	_save_check("fresh game saves and loads the same", err == "" and SaveGame.capture(loaded) == SaveGame.capture(fresh), err)
+	_save_check("fresh game saves and loads the same", err == "" and SaveGame.capture(loaded) == SaveGame.capture(fresh), err + _field_diff(SaveGame.capture(fresh), SaveGame.capture(loaded)))
 
 	# middle of a crate puzzle (r0): half its solution is played, then saved
 	var mid = ZONE.new()
@@ -1135,6 +1137,14 @@ func save_checks() -> void:
 	_save_check("tests use their own save folder", SaveGame.dir != "user://saves")
 	for n in nodes:
 		n.queue_free()
+	_remove_test_folder()
+
+
+func _remove_test_folder() -> void:
+	_clear_saves()
+	var parent := DirAccess.open("user://")
+	if parent != null:
+		parent.remove(SaveGame.dir.get_file())
 
 
 func _check(name: String, ok: bool, detail: String = "") -> void:

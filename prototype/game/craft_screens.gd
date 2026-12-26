@@ -48,7 +48,7 @@ static func recipe_state(z, i: int) -> Dictionary:
 				return {"state": "ruled", "why": "Ruled out by %s" % z.ITEM_NAMES[other["out"]].split(" ")[-1]}
 	for ing in rec["ins"]:
 		if int(z.inv.get(ing, 0)) < 1:
-			return {"state": "missing", "why": "Needs a %s." % z.ITEM_NAMES[ing]}
+			return {"state": "missing", "why": "Needs %s." % z.ITEM_NAMES[ing]}
 	return {"state": "ready", "why": ""}
 
 
@@ -70,11 +70,14 @@ static func workbench(z, font: Font) -> void:
 	var x := WORK_BOX.position.x + 24.0
 	var w := WORK_BOX.size.x - 48.0
 	z.draw_string(font, Vector2(x, WORK_BOX.position.y + 40), "Workbench", HORIZONTAL_ALIGNMENT_LEFT, w, 24, GOLD)
+	# the rows share the box: ten or more recipes take less height each, so the list never runs off the box
+	var step := minf(56.0, (WORK_BOX.size.y - 80.0 - 16.0) / float(maxi(z.RECIPES.size(), 1)))
+	var row_h := step - 4.0
 	var y := WORK_BOX.position.y + 56.0
 	for i in z.RECIPES.size():
 		var rec: Dictionary = z.RECIPES[i]
 		var st := recipe_state(z, i)
-		var row := Rect2(x, y, w, 52)
+		var row := Rect2(x, y, w, row_h)
 		z.draw_rect(row, Color(0.12, 0.10, 0.18))
 		if i == z.menu_cursor:
 			z.draw_rect(row.grow(2), Color.WHITE, false, 2.0)
@@ -91,15 +94,16 @@ static func workbench(z, font: Font) -> void:
 		var colour := READY if st["state"] == "ready" else (RULED if st["state"] == "ruled" else MISSING)
 		var name_s: String = z.ITEM_NAMES[rec["out"]] if not rec.get("augment", false) else "Hand Saw (fire)"
 		var second: String = SHORT["augment" if rec.get("augment", false) else rec["out"]]
+		second = second.substr(0, 1).to_upper() + second.substr(1)
 		if st["state"] != "ready":
 			second = st["why"]
 		if z.craft_confirm == i:
 			second = "E again: uses a shared part"
 			colour = GOLD
 		var tx := row.position.x + ROW_X
-		z.draw_string(font, Vector2(tx, y + 20), name_s, HORIZONTAL_ALIGNMENT_LEFT, row.end.x - tx - 6.0, 16, GOLD if st["state"] == "ready" else MUTED)
-		z.draw_string(font, Vector2(tx, y + 42), second, HORIZONTAL_ALIGNMENT_LEFT, row.end.x - tx - 6.0, 16, colour)
-		y += 56.0
+		z.draw_string(font, Vector2(tx, y + row_h * 0.38 + 6.0), name_s, HORIZONTAL_ALIGNMENT_LEFT, row.end.x - tx - 6.0, 16, GOLD if st["state"] == "ready" else MUTED)
+		z.draw_string(font, Vector2(tx, y + row_h * 0.38 + 24.0), second, HORIZONTAL_ALIGNMENT_LEFT, row.end.x - tx - 6.0, 16, colour)
+		y += step
 	PlayHud.key_bar(z, font, WORK_KEYS, 656.0)
 
 
@@ -152,7 +156,7 @@ static func bag(z, font: Font) -> void:
 	if z.bag_sel != "":
 		status = "%s, turned %d quarter turns" % [z.ITEM_NAMES[z.bag_sel], int(z.bag_rot.get(z.bag_sel, 0))]
 	else:
-		status = "Pick a tool with 1, 2 or 3."
+		status = "Pick a tool with the bumpers." if z.last_device == "pad" else "Pick a tool with 1, 2 or 3."
 	z.draw_string(font, Vector2(x, BAG_BOX.end.y - 124), status, HORIZONTAL_ALIGNMENT_LEFT, w, 16, TEXT)
 	var door := "The door is open." if z._bag_solved() else "The door is locked. Fit every tool into its slot."
 	PlayHud.paragraph(z, font, Vector2(x, BAG_BOX.end.y - 92), door, w, 16, GOOD if z._bag_solved() else MUTED, 2)

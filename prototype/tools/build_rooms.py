@@ -429,8 +429,7 @@ def main():
     for rid in out:
         out[rid]["chest"] = make_panel(rid)
         if out[rid]["chest"]["type"] == "sequence":
-            order = ", ".join(COLOUR_NAMES[k] for k in out[rid]["chest"]["start"])
-            out[rid]["hint"] += f" The light panel in this room wants the colours in this order: {order}."
+            pass  # the lock order is shown in the room itself (zone.gd _draw_sequence_clue), not in the hint
     OUT.write_text(json.dumps(out, indent=1), encoding="utf-8")
     print(f"wrote {OUT}")
 

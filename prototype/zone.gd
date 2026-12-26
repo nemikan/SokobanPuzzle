@@ -1122,6 +1122,8 @@ const PuzzlePanels := preload("res://prototype/game/puzzle_panels.gd")
 const Backpack := preload("res://prototype/game/backpack.gd")
 const Tools := preload("res://prototype/game/tools.gd")
 const SEQ_COLORS := [Color(0.9, 0.3, 0.3), Color(0.35, 0.55, 1.0), Color(0.35, 0.85, 0.4), Color(0.95, 0.8, 0.3)]
+# Each colour also has a shape (circle, square, triangle, diamond), so the order works without colour.
+const SEQ_NAMES := ["red circle", "blue square", "green triangle", "gold diamond"]
 
 
 func _panel_history(id: String) -> Array:
@@ -1207,6 +1209,37 @@ func _panel_input() -> void:
 		_panel_reset()
 
 
+# A colour's shape, drawn at centre c with half-size s. Shape k belongs to colour k.
+func _draw_glyph(k: int, c: Vector2, s: float) -> void:
+	var col: Color = SEQ_COLORS[k]
+	match k:
+		0:
+			draw_circle(c, s, col)
+			draw_arc(c, s, 0.0, TAU, 24, Color.BLACK, 1.5)
+		1:
+			draw_rect(Rect2(c - Vector2(s, s), Vector2(2 * s, 2 * s)), col)
+			draw_rect(Rect2(c - Vector2(s, s), Vector2(2 * s, 2 * s)), Color.BLACK, false, 1.5)
+		2:
+			var tri := PackedVector2Array([c + Vector2(0, -s), c + Vector2(s, s), c + Vector2(-s, s)])
+			draw_colored_polygon(tri, col)
+			draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), Color.BLACK, 1.5)
+		_:
+			var dia := PackedVector2Array([c + Vector2(0, -s), c + Vector2(s, 0), c + Vector2(0, s), c + Vector2(-s, 0)])
+			draw_colored_polygon(dia, col)
+			draw_polyline(PackedVector2Array([dia[0], dia[1], dia[2], dia[3], dia[0]]), Color.BLACK, 1.5)
+
+
+# The lock order, shown in the room's top margin while the colour lock is shut.
+func _draw_sequence_clue(font: Font) -> void:
+	var ch: Dictionary = ROOMS[cur]["chest"]
+	if ch.get("type", "") != "sequence" or collected.has(cur + ":chest"):
+		return
+	draw_string(font, Vector2(420, 52), "Lock order:", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT_C)
+	for i in ch["start"].size():
+		var c := Vector2(540 + i * 52, 42)
+		_draw_glyph(int(ch["start"][i]), c, 12.0)
+
+
 func _draw_panel(font: Font) -> void:
 	var kind: String = ROOMS[panel_room]["chest"]["type"]
 	var hist := _panel_history(panel_room)
@@ -1235,11 +1268,12 @@ func _draw_panel(font: Font) -> void:
 		for k in 4:
 			var rr := Rect2(bo + Vector2(k * 76, 60), Vector2(64, 64))
 			draw_rect(rr, SEQ_COLORS[k])
+			_draw_glyph(k, rr.get_center(), 18.0)
 			draw_rect(rr, HUD_EDGE, false, 2.0)
 			if k == panel_cursor:
 				draw_rect(rr.grow(3), Color.WHITE, false, 2.0)
 		for k in int(st):
-			draw_rect(Rect2(bo + Vector2(k * 76 + 22, 150), Vector2(20, 20)), SEQ_COLORS[ROOMS[panel_room]["chest"]["start"][k]])
+			_draw_glyph(int(ROOMS[panel_room]["chest"]["start"][k]), bo + Vector2(k * 76 + 32, 160), 9.0)
 		draw_string(font, box.position + Vector2(20, 240), "Press the colours in the order the room gives.", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, MUTED_C)
 	else:
 		for i in 9:
@@ -1489,6 +1523,7 @@ func _draw() -> void:
 	draw_rect(Rect2(ORIGIN - Vector2(8, 8), Vector2(COLS * TILE + 16, ROWS * TILE + 16)), OUTLINE)
 
 	var tint := _room_tint(cur)
+	_draw_sequence_clue(ThemeDB.fallback_font)
 	for p in tiles:
 		var rect := Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE))
 		_draw_map_tile(p, tiles[p], rect, tiles, tint)

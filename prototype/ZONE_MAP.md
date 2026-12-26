@@ -98,4 +98,8 @@ So a run with the Repulsor Badge gets the Metal Cache head, and a run with the M
 lodestone is one part, so a run gets one of the two. The Hammer and the Cutter both need a head, so a run that opens
 the Metal Cache can have both. The side areas are not checked against the main route yet; that is the route check.
 
+Route check: `prototype/tools/route_harness.py` explores every order of collecting, crafting and augmenting, and
+checks that every reachable state can still reach the ending (no drop action, since a dropped part is picked up
+again). It currently reports no dead ends.
+
 Metal crates cannot be pushed by hand, by the player or a crate. Only the Magnet Glove and the Repulsor Badge move them (zone.gd `_move`, crate_solver.py treats 'm' as a solid cell).

@@ -1395,6 +1395,18 @@ func _draw_player(center: Vector2, col: int) -> void:
 		draw_circle(center, 16, Color(0.2, 0.6, 0.35))
 
 
+# A metal crate: grey steel plate with four rivets and a seam. Drawn in code, so no art file is needed.
+func _draw_metal_crate(rect: Rect2) -> void:
+	var body := rect.grow(-2)
+	var steel := Color(0.56, 0.60, 0.66)
+	var edge := Color(0.26, 0.29, 0.34)
+	draw_rect(body, steel)
+	draw_rect(body, edge, false, 2.0)
+	draw_line(body.position + Vector2(0, body.size.y * 0.5), body.position + Vector2(body.size.x, body.size.y * 0.5), edge, 1.0)
+	for c in [Vector2(0.18, 0.18), Vector2(0.82, 0.18), Vector2(0.18, 0.82), Vector2(0.82, 0.82)]:
+		draw_circle(body.position + body.size * c, 2.0, Color(0.86, 0.88, 0.92))
+
+
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.07, 0.06, 0.10))
@@ -1424,7 +1436,11 @@ func _draw() -> void:
 		var draw_at := Vector2(p) * TILE
 		if box_anim.size() > 0 and box_anim["to"] == p:
 			draw_at = Vector2(box_anim["from"]).lerp(Vector2(box_anim["to"]), _ease()) * TILE
-		_spr("crate_on" if tiles[p] == "p" else "crate", Rect2(ORIGIN + draw_at, Vector2(TILE, TILE)))
+		var box_rect := Rect2(ORIGIN + draw_at, Vector2(TILE, TILE))
+		if r["boxes"][p] is String:  # a metal crate: grey steel with rivets, so it reads apart from wood
+			_draw_metal_crate(box_rect)
+		else:
+			_spr("crate_on" if tiles[p] == "p" else "crate", box_rect)
 
 	# player: idle, two walk frames, or two push frames while a crate moves
 	var col := 0

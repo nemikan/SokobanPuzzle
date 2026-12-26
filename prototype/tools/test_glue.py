@@ -119,6 +119,14 @@ def main():
     res7 = step(lay7, res7[0], "E") if res7 else None  # cells (4,3),(5,3): one cell over the pit
     results.append(check("a fused crate with one cell over a pit stays up and moves on", res7 is not None))
 
+    # 8. a glue room: the deep gap is a real barrier, so the room is unsolvable without glue, and solvable with it
+    glue_rows = ["################", "#....####......#", "#....####......#", "#....####......#", "#..bb.DD.bp....#",
+                 "#....####......#", "#....####......#", "#....####......#", "################"]
+    no_glue = solve({"spawn": [1, 4], "rows": glue_rows, "glue": 0})
+    results.append(check("the glue room is unsolvable without glue", no_glue["steps"] is None))
+    with_glue = solve({"spawn": [1, 4], "rows": glue_rows, "glue": 1})
+    results.append(check(f"the glue room is solvable with one glue charge ({with_glue['steps']} moves)", with_glue["steps"] is not None))
+
     print(f"{sum(results)}/{len(results)} checks passed")
     return 0 if all(results) else 1
 

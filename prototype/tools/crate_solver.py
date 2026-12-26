@@ -492,7 +492,7 @@ def solve(room, max_expanded=None):
         expanded += 1
         if max_expanded is not None and expanded > max_expanded:
             break
-        for letter in DIRS:
+        for letter in list(DIRS) + (["n", "s", "w", "e"] if lay.glue else []):
             res = step(lay, state, letter)
             if res is None:
                 continue

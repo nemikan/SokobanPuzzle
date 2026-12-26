@@ -55,3 +55,33 @@ Rules, in tools/crate_solver.py (`push_piece`):
 Game side (zone.gd `_push_piece`): the piece is the `T` tile on each cell plus an entry in the room's `pieces` list.
 The Log Gap is room r8 in `prototype/side_rooms.json` (linked from r5's south edge). Side areas live in that file, not rooms.json, so build_rooms.py does not overwrite them. The player can push a piece too (`_push_piece` in zone.gd, `push_piece` in the solver).
 Tests: `prototype/tools/test_log_piece.py` (solver) and `log_checks()` in `prototype/selftest.gd` (game, also covers r9).
+
+## Room state a save must keep (Glue Pot)
+Everything that changes during play, kept in plain data per room (zone.gd `_fresh_room` builds it, `rooms[id]`
+holds it, and undo copies it):
+- `tiles`: the tile under each cell. Changes: a pit or deep gap filled to floor, a log or piece moved, oil made
+  ice ("i"), a deep gap bridged to floor, and a gate or door opened by the room being solved.
+- `boxes`: each crate cell. Values: `true` (wood), `"metal"`, or `"fused"` for each of the two cells of a fused crate.
+- `fused`: one entry per fused crate, `{"a": Vector2i, "o": "H" or "V"}`: the first cell and the orientation. Its two
+  cells are `a` and `a` plus one step (east for H, south for V).
+- `pieces`: the two-cell log pieces, `{"a", "o"}`.
+- `oil_left`: oil charges left in the room (starts at OIL_CHARGES).
+- `glue_left`: glue charges left in the room (starts at the room's "glue" value, 0 by default).
+A save should store the rooms' `tiles`, `boxes`, `fused`, `pieces`, `oil_left` and `glue_left`, plus each
+room's collected chests and the player's inventory. A deep gap is "D" in the tiles; a lost crate is simply absent
+from `boxes`. `Vector2i` values must be written as [x, y] and read back.
+
+## Room state a save must keep (Glue Pot)
+Everything that changes during play, kept in plain data per room (zone.gd `_fresh_room` builds it, `rooms[id]`
+holds it, and undo copies it):
+- `tiles`: the tile under each cell. Changes: a pit or deep gap filled to floor, a log or piece moved, oil made
+  ice ("i"), a deep gap bridged to floor, and a gate or door opened by the room being solved.
+- `boxes`: each crate cell. Values: `true` (wood), `"metal"`, or `"fused"` for each of the two cells of a fused crate.
+- `fused`: one entry per fused crate, `{"a": Vector2i, "o": "H" or "V"}`: the first cell and the orientation. Its two
+  cells are `a` and `a` plus one step (east for H, south for V).
+- `pieces`: the two-cell log pieces, `{"a", "o"}`.
+- `oil_left`: oil charges left in the room (starts at OIL_CHARGES).
+- `glue_left`: glue charges left in the room (starts at the room's "glue" value, 0 by default).
+A save should store the rooms' `tiles`, `boxes`, `fused`, `pieces`, `oil_left` and `glue_left`, plus each
+room's collected chests and the player's inventory. A deep gap is "D" in the tiles; a lost crate is simply absent
+from `boxes`. `Vector2i` values must be written as [x, y] and read back.

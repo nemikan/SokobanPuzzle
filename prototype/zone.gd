@@ -31,7 +31,7 @@ const DOOR2_CELL := {"r7": Vector2i(9, 3)}
 # "g" gate (opens when the room's crates are solved), "o" boulder (Heavy Hammer),
 # "l" log (Hand Saw), "v" vine (Precision Cutter or fire-augmented Hand Saw),
 # "k" bag door (opens when the bag board is solved), "." open.
-const LINKS := [
+var LINKS := [
 	["r0", "E", "r1", "W", "g"],
 	["r1", "S", "r2", "N", "g"],
 	["r2", "E", "r3", "W", "g"],
@@ -192,6 +192,7 @@ const TOOL_COL := {"hammer": Color(0.5, 0.52, 0.58), "saw": Color(0.56, 0.36, 0.
 
 var rooms := {}
 var exits := {}
+var extra_doors := {}  # room id -> the doorway cells that are not the middle of a side
 var blockers := {}
 var cur := "r0"
 var pos := Vector2i(2, 4)
@@ -320,17 +321,42 @@ func _setup_actions() -> void:
 			InputMap.action_add_event(action, ev)
 
 
+# A doorway is a cell on a room's edge. The middle of each side is the default one (its key is room + side);
+# any other cell on a side has its own key, room + side + "@x,y", so one side can hold several doorways.
+func _door_key(room: String, side: String, cell: Vector2i) -> String:
+	if cell == GAP[side]:
+		return room + side
+	return "%s%s@%d,%d" % [room, side, cell.x, cell.y]
+
+
 func _build_links() -> void:
 	for link in LINKS:
 		var a: String = link[0]
 		var da: String = link[1]
 		var b: String = link[2]
 		var db: String = link[3]
-		blockers[a + da] = link[4]
+		var ca: Vector2i = GAP[da] if link.size() < 6 else Vector2i(int(link[5][0]), int(link[5][1]))
+		var cb: Vector2i = GAP.get(db, Vector2i.ZERO) if link.size() < 7 else Vector2i(int(link[6][0]), int(link[6][1]))
+		var ka := _door_key(a, da, ca)
+		blockers[ka] = link[4]
+		if ca != GAP[da]:
+			extra_doors[a] = extra_doors.get(a, []) + [ca]
 		if b != "":
-			exits[a + da] = {"to": b, "dir": db}
-			exits[b + db] = {"to": a, "dir": da}
-			blockers[b + db] = "."
+			var kb := _door_key(b, db, cb)
+			exits[ka] = {"to": b, "dir": db, "arrive": cb - DIR_VEC[db]}
+			exits[kb] = {"to": a, "dir": da, "arrive": ca - DIR_VEC[da]}
+			blockers[kb] = "."
+			if cb != GAP[db]:
+				extra_doors[b] = extra_doors.get(b, []) + [cb]
+
+
+# true when cell c lies on the edge that faces side d
+func _is_side_cell(c: Vector2i, d: String) -> bool:
+	match d:
+		"N": return c.y == 0
+		"S": return c.y == ROWS - 1
+		"W": return c.x == 0
+		_: return c.x == COLS - 1
 
 
 func _fresh_room(id: String) -> Dictionary:
@@ -353,7 +379,13 @@ func _fresh_room(id: String) -> Dictionary:
 			tiles[p] = ch
 	for d in DIR_VEC:
 		var g: Vector2i = GAP[d]
-		tiles[g] = blockers.get(id + d, "#")
+		tiles[g] = blockers.get(_door_key(id, d, g), "#")
+	for cell in extra_doors.get(id, []):
+		var side := ""
+		for d in DIR_VEC:
+			if _is_side_cell(cell, d):
+				side = d
+		tiles[cell] = blockers.get(_door_key(id, side, cell), "#")
 	if DOOR2_CELL.has(id) and not gate2_open:
 		tiles[DOOR2_CELL[id]] = "d"
 	var pieces: Array = []
@@ -591,12 +623,12 @@ func _move(d: String) -> void:
 		if t == "k":
 			_show("The bag door is locked. Fit your crafted tool into its slot on the bag board (B).")
 			return
-		var key: String = cur + d
+		var key: String = _door_key(cur, d, target)
 		if exits.has(key) and (t == "." or (t == "g" and _solved(cur))):
 			_snapshot()
 			var e: Dictionary = exits[key]
 			cur = e["to"]
-			pos = ARRIVE[e["dir"]]
+			pos = e["arrive"]
 			anim_t = 1.0
 			box_anim = {}
 		return

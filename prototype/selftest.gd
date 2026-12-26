@@ -301,6 +301,7 @@ func _process(_delta: float) -> bool:
 	east_thicket_checks()
 	north_pass_checks()
 	oil_checks()
+	doorway_checks()
 	describe_checks()
 	return true
 
@@ -707,6 +708,28 @@ func oil_checks() -> void:
 	_check("the crate slides across the oiled floor and stops past it", z.rooms["oiltest"]["boxes"].has(Vector2i(7, 4)) and not z.rooms["oiltest"]["boxes"].has(Vector2i(5, 4)), "boxes %s" % str(z.rooms["oiltest"]["boxes"].keys()))
 	z.rooms["oiltest"] = z._fresh_room("oiltest")
 	_check("a room reset clears the oil and refills the charges", z.rooms["oiltest"]["tiles"][Vector2i(5, 4)] == "." and z.rooms["oiltest"]["oil_left"] == 2)
+	z.queue_free()
+
+
+# Two doorways on one side: the middle of r0's north side leads to r1, and the cell (12,0) on the same side leads to
+# r2. Each doorway has its own target and arrival cell.
+func doorway_checks() -> void:
+	var z = ZONE.new()
+	root.add_child(z)
+	z.LINKS.append(["r0", "N", "r1", "N", "."])
+	z.LINKS.append(["r0", "N", "r2", "N", ".", [12, 0], [12, 0]])
+	z._build_links()
+	z.cur = "r0"
+	z.rooms["r0"] = z._fresh_room("r0")
+	z.rooms["r1"] = z._fresh_room("r1")
+	z.rooms["r2"] = z._fresh_room("r2")
+	z.pos = Vector2i(7, 1)
+	z._move("N")
+	_check("the middle doorway on a side leads to its own room", z.cur == "r1" and z.pos == Vector2i(7, 1), "in %s at %s" % [z.cur, z.pos])
+	z.cur = "r0"
+	z.pos = Vector2i(12, 1)
+	z._move("N")
+	_check("a second doorway on the same side leads to a different room", z.cur == "r2" and z.pos == Vector2i(12, 1), "in %s at %s" % [z.cur, z.pos])
 	z.queue_free()
 
 

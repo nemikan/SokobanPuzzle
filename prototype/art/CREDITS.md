@@ -11,3 +11,8 @@
 
 ## Our own art
 Everything else in `tiles/`, `items/` and `player.png` is drawn in tools/gen_art.py and is part of this project.
+
+## Press Start 2P (SIL Open Font License 1.1)
+- Font: Press Start 2P, copyright 2012 The Press Start 2P Project Authors (cody@zone38.net).
+- Used for all in-game text: `prototype/fonts/PressStart2P-Regular.ttf`, licence text in `prototype/fonts/OFL.txt`.
+- Used at whole multiples of its 8px design size (16 and 24).

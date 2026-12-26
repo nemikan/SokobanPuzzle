@@ -85,7 +85,7 @@ static func _used_in(z, focus: String, x: float, y: float, w: float) -> void:
 		for ing in r["ins"]:
 			z.draw_texture_rect(z.item_tex.get(ing, z.placeholder_tex), Rect2(cx, row, 36, 36), false)
 			cx += 40.0
-		z.draw_string(z._ui_font, Vector2(cx, row + 26), "=", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED)
+		z.draw_string(z._font(), Vector2(cx, row + 26), "=", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED)
 		cx += 24.0
 		z.draw_texture_rect(z.item_tex.get(r["out"], z.placeholder_tex), Rect2(cx, row, 36, 36), false)
 		row += 44.0

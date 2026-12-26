@@ -1451,6 +1451,11 @@ var ui_wood: Texture2D = null  # nine-patch frame, wood
 var _ui_font: Font = null  # Press Start 2P (OFL), see fonts/OFL.txt
 
 
+# The pixel font, or the default if it has not loaded yet (so nothing is drawn with a null font).
+func _font() -> Font:
+	return _ui_font if _ui_font != null else ThemeDB.fallback_font
+
+
 func _load_art() -> void:
 	# a missing or unreadable image is drawn as a black and magenta check, so the game still runs
 	placeholder_tex = _placeholder()
@@ -1685,7 +1690,7 @@ func _draw_metal_crate(rect: Rect2) -> void:
 
 
 func _draw() -> void:
-	var font := _ui_font
+	var font := _font()
 	draw_rect(Rect2(Vector2.ZERO, Vector2(1280, 720)), Color(0.07, 0.06, 0.10))
 	if rooms.is_empty():
 		draw_string(font, Vector2(48, 60), "Missing prototype/rooms.json", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, WARN_C)
@@ -1696,7 +1701,7 @@ func _draw() -> void:
 	draw_rect(Rect2(ORIGIN - Vector2(8, 8), Vector2(COLS * TILE + 16, ROWS * TILE + 16)), OUTLINE)
 
 	var tint := _room_tint(cur)
-	_draw_sequence_clue(_ui_font)
+	_draw_sequence_clue(_font())
 	for p in tiles:
 		var rect := Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE))
 		_draw_map_tile(p, tiles[p], rect, tiles, tint)
@@ -1921,7 +1926,7 @@ func _inspect() -> void:
 func _draw_tooltip(info: Dictionary, at: Vector2) -> void:
 	if info.is_empty():
 		return
-	var font := _ui_font
+	var font := _font()
 	var w := 300.0
 	var line_s: String = info.get("line", "")
 	var nudge_s: String = info.get("nudge", "")

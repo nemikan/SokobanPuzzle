@@ -49,70 +49,97 @@ def _to_pil(img):
     return out
 
 
-def side_view():
-    """Facing east, drawn to the front view's proportions: barred helm, open faceplate with one eye, tabard, belt, legs."""
-    helm, bars, face, eye, body, tabard, belt, legs, boots, shield = [_mask() for _ in range(10)]
-    helm.fill(4, 1, 8, 6, M); helm.fill(3, 2, 1, 4, M)
-    bars.fill(6, 2, 1, 4, M); bars.fill(8, 2, 1, 4, M); bars.fill(10, 2, 1, 4, M)
-    face.fill(9, 4, 3, 3, M)
-    eye.set(11, 5, M)
-    body.fill(4, 7, 8, 5, M)
-    tabard.fill(6, 8, 4, 4, M)
-    belt.fill(4, 11, 8, 1, M)
-    legs.fill(5, 12, 2, 3, M); legs.fill(9, 12, 2, 3, M)
-    boots.fill(5, 15, 2, 1, M); boots.fill(9, 15, 2, 1, M)
-    shield.fill(2, 7, 2, 5, M)
-    return _finish([
-        (shield, TABARD), (helm, HELM_L), (bars, BAR), (face, SKIN), (eye, EYE), (body, HELM_M),
-        (tabard, TABARD), (belt, BELT), (legs, HELM_D), (boots, OUTLINE),
-    ])
-
-
-def back_view():
-    """Facing away: the helm from behind with no face, the shoulders, the tabard down the back, the legs."""
-    helm, shoulders, body, tabard, legs, boots = [_mask() for _ in range(6)]
-    helm.fill(4, 1, 8, 6, M)
-    shoulders.fill(2, 7, 12, 2, M)
-    body.fill(4, 9, 8, 3, M)
-    tabard.fill(7, 9, 2, 3, M)
-    legs.fill(5, 12, 2, 3, M); legs.fill(9, 12, 2, 3, M)
-    boots.fill(5, 15, 2, 1, M); boots.fill(9, 15, 2, 1, M)
-    return _finish([
-        (helm, HELM_L), (shoulders, HELM_M), (body, HELM_M), (tabard, TABARD), (legs, HELM_D), (boots, OUTLINE),
-    ])
-
-
 def _front():
     tiles = Image.open(PACK).convert("RGBA")
     x, y = KNIGHT_TILE % 12, KNIGHT_TILE // 12
     return tiles.crop((x * 17, y * 17, x * 17 + 16, y * 17 + 16))
 
 
-def _bob(img):
-    """Moves the upper body up one pixel. Row 0 is empty in every view, so nothing is lost; the legs stay put."""
-    out = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    out.paste(img.crop((0, 1, 16, 12)), (0, 0), img.crop((0, 1, 16, 12)))  # rows 1..11 move to 0..10
-    out.paste(img.crop((0, 12, 16, 16)), (0, 12), img.crop((0, 12, 16, 16)))  # legs unchanged
+FACE_ROWS = range(4, 10)  # the open faceplate of the front view, rows 4..9
+SKIN_COLS = {(228, 156, 108), (36, 36, 60)}  # warm skin and the eye colour in the front sprite
+HELM_GREYS = [(132, 156, 180), (204, 204, 228), (84, 108, 132)]
+
+
+def _is_face(px):
+    r, gg, b, a = px
+    return a and (r, gg, b) in {(252, 204, 132), (228, 156, 108), (36, 36, 60), (60, 36, 60)} and (r > 200 or r < 60) and not (r == 60 and gg == 36 and b == 60)
+
+
+def _recipe_side(front):
+    """Side view from the front sprite: the face and eye move 1 px toward the direction of travel (east),
+    and the far edge of the face is covered by helm grey. Everything else keeps the front's pixels."""
+    out = front.copy()
+    for y in FACE_ROWS:
+        row = [front.getpixel((x, y)) for x in range(16)]
+        face_xs = [x for x in range(16) if row[x][3] and (row[x][:3] in [(252, 204, 132), (228, 156, 108), (36, 36, 60)])]
+        if not face_xs:
+            continue
+        # cover the far (west) edge of the face with helm grey, then move the face pixels 1 px east
+        west = min(face_xs)
+        for x in face_xs:
+            out.putpixel((x, y), (0, 0, 0, 0))
+        for x in face_xs:
+            nx = min(15, x + 1)
+            out.putpixel((nx, y), row[x])
+        out.putpixel((west, y), HELM_GREYS[1] + (255,))
     return out
 
 
-def _frames(base):
-    """idle, walk A (body up 1 px), walk B (body up 1 px as well: no leg change is drawn yet), push A and B.
+def _recipe_back(front):
+    """Back view from the front sprite: the open face is filled with helm greys, the belt and everything else stay."""
+    out = front.copy()
+    for y in FACE_ROWS:
+        for x in range(16):
+            r, gg, b, a = front.getpixel((x, y))
+            if a and (r, gg, b) in {(252, 204, 132), (228, 156, 108), (36, 36, 60)}:
+                out.putpixel((x, y), HELM_GREYS[0] + (255,) if (x + y) % 2 == 0 else HELM_GREYS[1] + (255,))
+    return out
 
-    Push frames are not drawn yet for the front and back views; they use the same bob as the walk.
-    """
-    b = _bob(base)
-    return {"idle": base, "walkA": b, "walkB": base, "pushA": b, "pushB": base}
+
+def _foot(img, left):
+    """Raises one foot (the left or the right) by 1 px; everything above the feet stays where it is."""
+    out = img.copy()
+    xs = range(0, 8) if left else range(8, 16)
+    feet = [(x, y) for x in xs for y in (14, 15) if img.getpixel((x, y))[3]]
+    for x, y in feet:
+        out.putpixel((x, y), (0, 0, 0, 0))
+    for x, y in feet:
+        out.putpixel((x, y - 1), img.getpixel((x, y)))
+    return out
+
+
+def _push(img, dx):
+    """Body shifted 1 px toward the crate; the feet stay on the floor."""
+    out = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    upper = img.crop((0, 0, 16, 14))
+    out.paste(upper, (dx, 0), upper)
+    out.paste(img.crop((0, 14, 16, 16)), (0, 14), img.crop((0, 14, 16, 16)))
+    return out
+
+
+def _frames(front, facing):
+    """Every frame starts from the front sprite's pixels. idle; walk A and B raise the left and right foot;
+    push A and B lean the body 1 px toward the crate, with the feet still on the floor."""
+    idle = front
+    dx = {"E": 1, "W": -1, "S": 0, "N": 0}[facing]
+    return {
+        "idle": idle,
+        "walkA": _foot(idle, left=True),
+        "walkB": _foot(idle, left=False),
+        "pushA": _push(idle, dx) if dx else _push(idle, 0),
+        "pushB": _push(_foot(idle, left=False), dx) if dx else _push(_foot(idle, left=False), 0),
+    }
 
 
 def build_knight():
-    side = _to_pil(side_view())
-    back = _to_pil(back_view())
+    front = _front().convert("RGBA")
+    side = _recipe_side(front)
+    back = _recipe_back(front)
     rows = {
-        "S": _frames(_front()),
-        "W": _frames(side.transpose(Image.FLIP_LEFT_RIGHT)),
-        "E": _frames(side),
-        "N": _frames(back),
+        "S": _frames(front, "S"),
+        "W": _frames(side.transpose(Image.FLIP_LEFT_RIGHT), "W"),
+        "E": _frames(side, "E"),
+        "N": _frames(back, "N"),
     }
     sheet = Image.new("RGBA", (80, 64), (0, 0, 0, 0))
     for r, d in enumerate(["S", "W", "E", "N"]):

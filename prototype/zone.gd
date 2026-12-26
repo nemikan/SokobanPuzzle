@@ -1704,6 +1704,36 @@ func _panel(rect: Rect2) -> void:
 		draw_rect(Rect2(c, Vector2(6, 6)), Color(0, 0, 0, 0))
 
 
+# Wall decoration, drawn in soft colours so it never reads as a puzzle object: a torch with a glow on the face of a
+# wall above the floor, and cracks on some faces. Chosen by position, so it is the same every time.
+func _wall_decor(p: Vector2i, tiles: Dictionary, rect: Rect2) -> void:
+	if tiles.get(p + Vector2i(0, 1), "#") == "#":
+		return
+	var h := _hash(p)
+	if h % 6 == 0:
+		var c := rect.position + Vector2(rect.size.x * 0.5, rect.size.y * 0.42)
+		draw_circle(c, 26.0, Color(1.0, 0.7, 0.3, 0.12))
+		draw_circle(c, 14.0, Color(1.0, 0.7, 0.3, 0.12))
+		draw_rect(Rect2(c + Vector2(-4, 2), Vector2(8, 12)), Color(0.32, 0.26, 0.22))
+		draw_circle(c + Vector2(0, -2), 4.0, Color(1.0, 0.62, 0.2))
+		draw_circle(c + Vector2(0, -4), 2.0, Color(1.0, 0.9, 0.5))
+	elif h % 7 == 3:
+		var a := rect.position + Vector2(rect.size.x * 0.3, rect.size.y * 0.3)
+		draw_line(a, a + Vector2(8, 10), Color(0.12, 0.12, 0.18, 0.7), 2.0)
+		draw_line(a + Vector2(8, 10), a + Vector2(16, 8), Color(0.12, 0.12, 0.18, 0.7), 2.0)
+
+
+# Floor decoration against a wall: a little moss along the foot of the wall. Low contrast, so the floor stays calm.
+func _floor_decor(p: Vector2i, tiles: Dictionary, rect: Rect2) -> void:
+	if tiles.get(p + Vector2i(0, -1), ".") != "#":
+		return
+	if _hash(p) % 3 != 0:
+		return
+	for k in 4:
+		var x := rect.position.x + 6.0 + k * 13.0 + float(_hash(p + Vector2i(k, 0)) % 4)
+		draw_rect(Rect2(x, rect.position.y + 4.0, 4, 3), Color(0.35, 0.55, 0.3, 0.45))
+
+
 # true when no floor-like cell lies within two cells: the wall is deep inside solid rock
 func _wall_is_far(p: Vector2i, tiles: Dictionary) -> bool:
 	for dy in range(-2, 3):
@@ -1714,6 +1744,7 @@ func _wall_is_far(p: Vector2i, tiles: Dictionary) -> bool:
 
 
 func _room_tint(id: String) -> Color:
+	# the side areas each have their own colour: cold for the Glue rooms, rusty for the Metal Cache
 	match id:
 		"r8":
 			return Color(1.0, 0.94, 0.84)
@@ -1773,6 +1804,7 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 			# walls far from any floor are darker, so the eye goes to the playable part of the room
 			var wall_tint := tint * (0.7 if _wall_is_far(p, tiles) else 1.0)
 			_spr(_wall_name(p, tiles), rect, Color(wall_tint.r, wall_tint.g, wall_tint.b, 1.0))
+			_wall_decor(p, tiles, rect)
 			return
 		"p":
 			_spr("plate", rect, tint)
@@ -1831,6 +1863,7 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 			var deco := _decor_name(p, cur)
 			if deco != "":
 				_spr(deco, rect, tint)
+			_floor_decor(p, tiles, rect)
 	# a lit laser beam tints the cells it covers, so the crate rule is visible on the board
 	if t != "#" and _beam_lit(rooms[cur]) and _beam_cells(rooms[cur]).has(p):
 		draw_rect(rect, Color(1.0, 0.2, 0.2, 0.22))

@@ -17,6 +17,11 @@ import gen_art as g  # noqa: E402
 ART = Path(__file__).resolve().parents[1] / "art"
 PACK = Path("C:/Users/nemik/Downloads/kenney_tiny-dungeon/Tilemap/tilemap.png")
 KNIGHT_TILE = 97  # the open-faced knight in the pack (the coordinator's hero 7)
+def hexc_rgb(h):
+    h = h.lstrip("#")
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+
 M = g.MASK
 # the front view's own palette, read from the pack's knight, so every direction matches it
 OUTLINE = g.hexc("#3c243c")
@@ -99,7 +104,19 @@ def _recipe_side(front):
     return out
 
 
-def _recipe_back(front, fill=None):
+def _recolour(img, colour_map):
+    """Swaps exact colours of the pack's sprite for ours (for example the shirt becomes a red cloak)."""
+    out = img.copy()
+    for y in range(16):
+        for x in range(16):
+            px = img.getpixel((x, y))
+            key = px[:3]
+            if px[3] and key in colour_map:
+                out.putpixel((x, y), colour_map[key] + (255,))
+    return out
+
+
+def _recipe_back(front, fill=None, extra=None):
     """Back view from the front sprite: the open face is filled with the hood or helm colours (fill), the belt and
     everything else stay. For the knight the fill is helm grey; the wizard's hat covers the face in its own purples."""
     light, mid = fill if fill else (HELM_LIGHT, HELM_MID)
@@ -107,6 +124,14 @@ def _recipe_back(front, fill=None):
     for y in FACE_ROWS:
         for x in _face_xs(front, y):
             out.putpixel((x, y), (light if (x + y) % 2 == 0 else mid) + (255,))
+    # extra: (rows, colour map) for parts that hide from behind too, such as a beard under the hat
+    if extra:
+        rows, cmap = extra
+        for y in rows:
+            for x in range(16):
+                px = front.getpixel((x, y))
+                if px[3] and px[:3] in cmap:
+                    out.putpixel((x, y), cmap[px[:3]] + (255,))
     return out
 
 
@@ -145,10 +170,12 @@ def _frames(front, facing):
     }
 
 
-def build_hero(tile, back_fill=None):
+def build_hero(tile, back_fill=None, front_map=None, back_extra=None):
     front = _front(tile).convert("RGBA")
+    if front_map:
+        front = _recolour(front, front_map)
     side = _recipe_side(front)
-    back = _recipe_back(front, back_fill)
+    back = _recipe_back(front, back_fill, back_extra)
     rows = {
         "S": _frames(front, "S"),
         "W": _frames(side.transpose(Image.FLIP_LEFT_RIGHT), "W"),
@@ -167,16 +194,25 @@ def build_knight():
 
 
 def build_wizard():
-    # the wizard's hat and robe are purple: its face-from-behind is the hat in the two purples of the pack's sprite
-    return build_hero(84, back_fill=(hexc_rgb("#d176d0"), hexc_rgb("#9b4ca3")))
+    # the wizard's hat and robe are purple: from behind the hat covers the face and the beard, in the two purples
+    beard = {(192, 203, 220): hexc_rgb("#9b4ca3"), (170, 183, 204): hexc_rgb("#7a3a86")}
+    return build_hero(84, back_fill=(hexc_rgb("#d176d0"), hexc_rgb("#9b4ca3")), back_extra=(range(6, 11), beard))
 
 
-def hexc_rgb(h):
-    h = h.lstrip("#")
-    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+# The red cloak: the pack's second adventurer (tile 85) with its blue-grey shirt recoloured to a red cloak.
+CLOAK_MAP = {
+    (192, 203, 220): hexc_rgb("#b03434"),
+    (170, 183, 204): hexc_rgb("#963030"),
+    (139, 155, 180): hexc_rgb("#783028"),
+    (118, 59, 54): hexc_rgb("#5c1e24"),
+}
 
 
-MAIN = {"knight": build_knight, "wizard": build_wizard}
+def build_cloak():
+    return build_hero(85, back_fill=((170, 92, 62), (170, 92, 62)), front_map=CLOAK_MAP)  # solid hair from behind
+
+
+MAIN = {"knight": build_knight, "wizard": build_wizard, "cloak": build_cloak}
 
 if __name__ == "__main__":
     (ART / "heroes").mkdir(parents=True, exist_ok=True)

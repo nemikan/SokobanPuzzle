@@ -40,6 +40,10 @@ var LINKS := [
 	["f1", "N", "r4", "S", "."],
 	["f2", "E", "r5", "W", "."],
 	["f1", "E", "f2", "N", ".", [39, 3], [30, 0]],
+	# the long way round to the Waterworks, past the Gatehouse: the Quarry, then Frost Hollow, down into the Frozen Sluice
+	["r4", "N", "q1", "S", ".", [17, 0], [14, 17]],
+	["q1", "N", "h1", "S", "."],
+	["h1", "N", "r20", "N", ".", [14, 0], [5, 0]],
 	["r3", "S", "r6", "N", "."],
 	["r4", "N", "r7", "S", "o"],
 	["r4", "E", "r5", "N", "."],
@@ -943,6 +947,9 @@ func _move(d: String) -> void:
 			_snapshot()
 			_enter(exits[key])
 		return
+	if t == "O":
+		Wild.roll(self, target, DIR_VEC[d])
+		return
 	if t == "T":
 		# the player pushes a two-cell log piece one step and takes the cell it leaves
 		var pres := _push_piece(r, target, DIR_VEC[d], false)
@@ -1044,6 +1051,7 @@ func _move(d: String) -> void:
 		_start_anim(pos)
 		pos = target
 		_pick_floor_item(cur, target)
+		Wild.slide(self, DIR_VEC[d])
 	elif _wet(t):
 		_show("Too deep to wade. A crate would float here.")
 

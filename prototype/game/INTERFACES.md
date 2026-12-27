@@ -106,7 +106,8 @@ Tiles: `w` flooded channel, `u` dry channel, `~` pool, `V` sluice wheel, `U` bar
 
 ## Outdoor areas (prototype/wild_rooms.json, game/wild.gd)
 Written by `tools/wild_layouts.py`. A room with `"biome"` may be up to 48 by 30 and is drawn by wild.gd. Extra tiles:
-`%` keep wall, `t` tree, `e` stump, `q`/`Q` felled trunk (across, along), `r` brambles, `,` ash, `c` cliff, `H` hung ladder, `y` post.
+`%` keep wall, `t` tree, `e` stump, `q`/`Q` felled trunk (across, along), `r` brambles, `,` ash, `c` cliff, `H` hung ladder, `y` post,
+`O` round boulder, `I` glare ice. The biome (`forest`, `quarry`, `frost`) picks the art in wild.gd's `SKIN`.
 Room state gains `under` (what lies under each trunk) and `entry` (where a reset puts the player). Both are saved with the room.
 `z.wild` and `z.wild_birds` are only for drawing and are never saved.
 

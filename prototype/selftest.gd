@@ -418,6 +418,7 @@ func _process(_delta: float) -> bool:
 	backpack_checks()
 	old_save_checks()
 	wild_checks()
+	ring_checks()
 	log_checks()
 	water_checks()
 	zone_two_checks()
@@ -1188,6 +1189,39 @@ func wild_checks() -> void:
 	g.ObstaclePanel.act(g, "leave")
 	_check("the sickle opens the vine game, and leaving it changes nothing", opened and g.play.is_empty() and g.rooms["f2"]["tiles"][Vector2i(17, 7)] == "v")
 	g.queue_free()
+
+
+# The Quarry and Frost Hollow: the chest and the far door from the near side, the near door from the far side.
+func ring_checks() -> void:
+	var data = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/wild_rooms.json"))
+	for id in ["q1", "h1"]:
+		var z = in_room(id)
+		var name: String = z.ROOMS[id]["name"]
+		play_keys(z, solutions[id])
+		failures.clear()
+		var beside := false
+		for d in ZONE.DIR_VEC:
+			if z.rooms[id]["tiles"].get(z.pos + ZONE.DIR_VEC[d], "") == "C":
+				z._move(d)
+				beside = true
+		z._interact()
+		_check("%s: the way to its chest" % name, beside and z.panel_open, "at %s" % z.pos)
+		z.panel_open = false
+		play_keys(z, data[id]["cross"])
+		z._move("N")
+		var on: String = z.cur
+		_check("%s: and on to the far door" % name, on == ("h1" if id == "q1" else "r20"), "%s %s" % [z.cur, z.pos])
+		z._move("N" if id == "h1" else "S")
+		z._reset_room()
+		play_keys(z, data[id]["back"])
+		z._move("S")
+		_check("%s: the way back from the far door" % name, z.cur == ("r4" if id == "q1" else "q1"), "%s %s" % [z.cur, z.pos])
+		z.queue_free()
+	var w = in_room("r20")
+	w.pos = Vector2i(5, 1)
+	_check("from there the Valve Hall and the Deep Sluice are open", can_walk(w, Vector2i(10, 1)))
+	w._undo()
+	w.queue_free()
 
 
 func _clear_saves() -> void:

@@ -62,6 +62,19 @@ Vines, rock and logs, here and in every other room, open a mini-game (`game/obst
 Every chest is part of its room's puzzle: behind an inner gate, on ground the puzzle opens, or chained to the plates
 (`"chained"` in room_layouts.py). build_rooms.py refuses a layout whose chest can be walked to at the start.
 
+## The Quarry (q1) and Frost Hollow (h1)
+
+A second way to the Waterworks, past the Gatehouse and its bag door: North Pass (r4, a doorway in its north-east corner), the
+Quarry, Frost Hollow, and down into the Frozen Sluice (r20). Neither needs a tool. `tools/ring_layouts.py` searches for the maps and
+stores three proven key strings for each: to the chest, on to the far door, and back from the far door (`ring_checks`).
+
+| Area | The idea | Chest |
+|---|---|---|
+| q1 | Round boulders roll until something stops them. One has to jam in the cut to make a crossing | behind a rockfall that a rolling boulder smashes |
+| h1 | The player slides on glare ice until something stops them | out on the ice |
+
+Still to build: the Ember Caves, between the Quarry and Frost Hollow.
+
 ## Items and recipes
 
 `items.json` is the one list of items and recipes: names, tooltip text, backpack shapes and what combines into what. The

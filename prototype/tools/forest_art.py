@@ -1,4 +1,4 @@
-"""Art for the forest: ground, trees, river plants, brambles, cliffs, felled trunks and small animals.
+"""Art for the outdoor areas. The Quarry (qu_) and Frost Hollow (fr_) are at the end; the rest is the forest: ground, trees, river plants, brambles, cliffs, felled trunks and small animals.
 
 Drawn with gen_art's pixel tools. Writes art/tiles/fo_*.png and adds the names to art/assets.json. Tall things are more than
 16 pixels high and stand on the bottom of their cell. Run from the project root:  python prototype/tools/forest_art.py
@@ -256,6 +256,75 @@ def leaf_flame(f):
     return t
 
 
+def speckled(base, dark, light, seed, n=12):
+    t, rng = Img(16, 16), random.Random(seed)
+    t.fill(0, 0, 16, 16, hexc(base))
+    for _ in range(n):
+        x, y = rng.randrange(15), rng.randrange(1, 16)
+        t.set(x, y, hexc(dark))
+        t.set(x + 1, y - 1, hexc(light))
+    return t
+
+
+def crag(v, w, h, pal, snow=False):
+    """A block of rock: a lit top, a shaded foot, a few cracks. With snow it wears a white cap."""
+    t, rng = Img(w, h), random.Random(300 + v)
+    d, m, l = (hexc(c) for c in pal)
+    top = 2 + v % 3
+    t.poly([(2, h - 1), (1, h // 2), (4, top + 2), (w // 2 - 2 + v, top - 1), (w - 5, top + 1 + v % 2), (w - 2, h // 2 + 1), (w - 2, h - 1)], m)
+    t.poly([(4, top + 2), (w // 2 - 2 + v, top), (w - 6, top + 2), (w - 9, h // 2), (6, h // 2 + 1)], l)
+    t.fill(2, h - 3, w - 4, 3, d)
+    for _ in range(3):
+        x, y = rng.randint(4, w - 7), rng.randint(h // 2, h - 5)
+        t.line(x, y, x + rng.randint(1, 3), y + 3, d)
+    if snow:
+        t.poly([(3, top + 3), (w // 2 - 2 + v, top - 1), (w - 4, top + 2), (w - 6, top + 5), (w // 2, top + 4), (6, top + 6)], hexc("#f4fafc"))
+    t.outline(hexc("#1c1a20"))
+    return t
+
+
+def boulder(turn):
+    t = Img(16, 16)
+    t.circle(8, 8, 6, hexc("#8d7a68"))
+    t.circle(7, 6, 4, hexc("#b09c86"))
+    for x, y in (((5, 5), (10, 9), (7, 12)), ((9, 4), (5, 9), (11, 11)))[turn]:
+        t.fill(x, y, 2, 1, hexc("#5e4f44"))
+        t.set(x + 1, y + 1, hexc("#5e4f44"))
+    t.outline(hexc("#1c1a20"))
+    return t
+
+
+def snow_pine(v):
+    t = Img(20, 25)
+    t.fill(9, 20, 3, 5, BARK_D)
+    for top, half in ((1, 4), (6, 7), (12, 9)):
+        for k in range(8):
+            w = max(1, half * (k + 1) // 8)
+            t.fill(10 - w, top + k, 2 * w, 1, hexc("#2f5a68"))
+            t.fill(10 - w, top + k, max(1, w - (k + v) % 3), 1, hexc("#eef6fa") if k < 4 else hexc("#4b7f8c"))
+    t.outline(hexc("#14202a"))
+    return t
+
+
+def glare():
+    t = Img(16, 16)
+    t.fill(0, 0, 16, 16, hexc("#a9d8ea"))
+    for x, y, n in ((2, 5, 5), (9, 11, 5), (10, 3, 3), (4, 13, 3)):
+        for k in range(n):
+            t.set(x + k, y - k, hexc("#e3f6fc"))
+    t.set(6, 9, hexc("#86bfd6"))
+    t.set(13, 7, hexc("#86bfd6"))
+    return t
+
+
+def ore():
+    t = Img(16, 16)
+    for x, y, c in ((4, 10, "#c9a13f"), (9, 12, "#c9a13f"), (11, 7, "#8b9bb5")):
+        t.fill(x, y, 3, 2, hexc("#6d6258"))
+        t.set(x + 1, y, hexc(c))
+    return t
+
+
 def main():
     made = {f"fo_floor{v}": ground(v) for v in range(6)}
     made |= {f"fo_dense{v}": dense(v) for v in range(3)}
@@ -265,6 +334,14 @@ def main():
     made |= {"fo_tuft": tuft(), "fo_flower0": flower(hexc("#f4f0e6"), hexc("#f0c04a")), "fo_flower1": flower(hexc("#b58be0"), hexc("#f6e08a")),
              "fo_mushroom": mushrooms(), "fo_tree": tree(), "fo_stump": stump(), "fo_trunk_h": trunk(False), "fo_trunk_v": trunk(True), "fo_ash": ash(),
              "fo_paving": paving(), "fo_cliff": cliff(), "fo_ladder": ladder(), "fo_post": post(), "fo_lily": lily(), "fo_reeds": reeds(), "fo_bird0": bird(False), "fo_bird1": bird(True)}
+    made |= {"qu_floor": speckled("#b89468", "#9a7850", "#cdaa7c", 1), "qu_boulder0": boulder(0), "qu_boulder1": boulder(1), "qu_ore": ore(),
+             "fr_floor": speckled("#e4eef3", "#c8dae4", "#ffffff", 2, 9), "fr_ice": glare()}
+    for v in range(3):
+        made[f"qu_dense{v}"] = crag(v, 20, 23, ("#54403a", "#8a6650", "#b98d66"))
+        made[f"fr_dense{v}"] = snow_pine(v)
+    for v in range(2):
+        made[f"qu_bush{v}"] = crag(v, 19, 17, ("#54403a", "#8a6650", "#b98d66"))
+        made[f"fr_bush{v}"] = crag(v, 19, 17, ("#51657a", "#7f9ab0", "#a9c2d2"), True)
     assets = json.loads(ASSETS.read_text(encoding="utf-8"))
     for name, img in made.items():
         img.to_png(OUT / "tiles" / f"{name}.png")

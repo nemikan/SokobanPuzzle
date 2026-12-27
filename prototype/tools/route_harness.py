@@ -43,7 +43,7 @@ V1_CHESTS = {"r0": "shaft", "r1": "lodestone", "r2": "head", "r3": "shaft", "r4"
 def in_reach(rid, tools, forest=True):
     if rid == "r7":
         return bool(tools & INTO_GATEHOUSE)
-    if forest and rid in ("r4", "r5", "r8", "r9") and not tools & OVER:
+    if forest and rid in ("r4", "r5", "r8", "r9", "q1", "h1") and not tools & OVER:
         return False
     return rid not in CHEST_TOOL or CHEST_TOOL[rid] in tools
 

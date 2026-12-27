@@ -94,7 +94,8 @@ def walk(rows, a, b):
 
 
 def main():
-    out = {}
+    path = ROOT / "wild_rooms.json"
+    out = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}  # ring_layouts.py keeps its areas here too
     for rid, room in WILD.items():
         rows = room["rows"]
         w = len(rows[0])

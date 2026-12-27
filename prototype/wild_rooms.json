@@ -118,5 +118,119 @@
   "pieces": [],
   "glue": 1,
   "gale": 1
+ },
+ "q1": {
+  "name": "Rolling Quarry",
+  "biome": "quarry",
+  "spawn": [
+   14,
+   16
+  ],
+  "hint": "Round boulders, a deep cut, and a chest behind a rockfall. What rolls keeps rolling.",
+  "rows": [
+   "##############.###############",
+   "##.##...#.#.#.....##.........#",
+   "#.#....###..#.#.#..##...#....#",
+   "##.#....#......#.....#O.....##",
+   "#....##..........#.....#..O..#",
+   "#.#.....#...#...............##",
+   "#......#.#.................#.#",
+   "#DDDDDD.....DDDDDDD.........##",
+   "#.#..#DDDDDDD.##.#DDDDDDD....#",
+   "##..........#....O......DDDDD#",
+   "#.#......O#..#...............#",
+   "##.O..#........#..#.....#..#.#",
+   "##............#............#.#",
+   "#..#o#...#................#..#",
+   "##.#.#.#.##.#..............#.#",
+   "#..#C#.#.#.##.##.........#...#",
+   "#.#.##...........#...##.#....#",
+   "##############.###############"
+  ],
+  "solution": "WNNNNNWNWNWWSWWWWWWSNEEEESEEESWWWWWNWSSS",
+  "cross": "NNNWWSEEEEEEEESEEENSEENENNWWSWSWWWWWWNNNNNEEENNNNEEENNE",
+  "back": "EEESSESSEEEEEENNWNWSSSSSSSSSSSSSWWWWWWSWW",
+  "pushes": 18,
+  "chest": {
+   "type": "sequence",
+   "item": "lodestone",
+   "also": [
+    "head"
+   ],
+   "start": [
+    1,
+    0,
+    3,
+    2
+   ],
+   "solution": [
+    1,
+    0,
+    3,
+    2
+   ]
+  },
+  "pieces": [],
+  "glue": 1,
+  "gale": 1
+ },
+ "h1": {
+  "name": "Frost Hollow",
+  "biome": "frost",
+  "spawn": [
+   14,
+   16
+  ],
+  "hint": "Glare ice from shore to shore. One step on it, and you go where it takes you.",
+  "rows": [
+   "##############.###############",
+   "#..####.#................##..#",
+   "#.....#..#.#...............#.#",
+   "#.#..........................#",
+   "##I#II#IIIIIIIIIIII#I.IIIIII.#",
+   "#.I.IIIIII#.I#III#I.IIIIII.###",
+   "####III#III#III#I#I#IIIIII.###",
+   "###.IIIIIIIIIIIIIIIIIIIII#####",
+   "###IIIIIIIIIIIIIIIIIII#II#.###",
+   "###.IIIIIIII#I#III#IIII#II.###",
+   "###II#IIIIIIICIIIIIIIIIIIII###",
+   "####II.II#III.IIIIIIIIIIIII###",
+   "#.#I#IIIIIII##II#III#IIIIIII.#",
+   "#.II#I#IIIIIIIIII##IIIIIII#I.#",
+   "#.#..........................#",
+   "#...##...#......#.#...###....#",
+   "#..#..#.###.#...##..##.......#",
+   "##############.###############"
+  ],
+  "solution": "NNNESWNWSW",
+  "cross": "WNWNEENNEEEE",
+  "back": "SSSWSESSEESE",
+  "pushes": 7,
+  "chest": {
+   "type": "toggle_chain",
+   "item": "pyre",
+   "also": [
+    "jar"
+   ],
+   "start": [
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    1,
+    0,
+    1
+   ],
+   "solution": [
+    0,
+    3,
+    6
+   ]
+  },
+  "pieces": [],
+  "glue": 1,
+  "gale": 1
  }
 }

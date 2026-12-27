@@ -1,6 +1,8 @@
 {
  "_about": "Tooltip and inspect text for tiles and crates. Each entry: name (short), line (what it is), nudge (a hint, never the solution). Item text is in items.json.",
  "tiles": {
+  "O": {"name": "Round boulder", "line": "Worn as round as a ball. One push sets it rolling.", "nudge": "It will not stop until something stops it."},
+  "I": {"name": "Glare ice", "line": "Smooth as glass. There is no stopping on it.", "nudge": "Look for what will catch you."},
   "t": {"name": "Pine", "line": "Tall and slim, with a bare trunk.", "nudge": "It would fall straight away from whoever cuts it, and knock down anything like it."},
   "e": {"name": "Stump", "line": "What is left of a pine. You can step on it."},
   "q": {"name": "Felled trunk", "line": "A trunk lying on its side. You can walk along it, but a crate cannot cross it."},

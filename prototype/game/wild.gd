@@ -8,16 +8,81 @@ extends RefCounted
 ##   Torch: fire runs through every bramble that touches, and takes the trees, trunks and wooden crates beside them.
 ##   Grapple: pulls the player along a clear line to the cell before a post or a tree, over water and low growth.
 ##   Rope Ladder: hangs on one cliff cell at a time. Hanging it elsewhere takes it with you.
+## Quarry: 'O' is a round boulder. It rolls until something stops it, fills the cut 'D' it drops into, and smashes a rockfall 'o'.
+## Frost Hollow: 'I' is glare ice, and the player slides across it until something stops them.
 ## Everything that changes is in the room's own data, so undo, reset and saves need nothing extra; z.wild only holds what moves
 ## on screen for a moment.
 
 const REACH := 3
 const LINE := 7
-const WALK := ["q", "Q", "e", "H"]
+const WALK := ["q", "Q", "e", "H", "I"]  # and glare ice, which carries the player on
 const LIES_ON := [".", ",", "~", "w", "u", "r", "i", "h", "q", "Q", "e"]
 const FLIES_OVER := [".", ",", "~", "w", "u", "r", "i", "h", "p", "s", "q", "Q", "e", "D", "j"]
 const FALL_TIME := 0.45
 const BURN_STEP := 0.07
+
+
+# Pictures and colours by biome: the prefix of its art, its ground, and the shade its walls stand in.
+const SKIN := {
+	"forest": {"art": "fo_", "floors": 6, "shade": Color(0.42, 0.56, 0.5)},
+	"quarry": {"art": "qu_", "floors": 1, "shade": Color(0.55, 0.48, 0.46)},
+	"frost": {"art": "fr_", "floors": 1, "shade": Color(0.66, 0.76, 0.84)},
+}
+
+
+static func _skin(z) -> Dictionary:
+	return SKIN[z.ROOMS[z.cur]["biome"]]
+
+
+static func _floor_name(z, h: int) -> String:
+	var skin := _skin(z)
+	return "%sfloor%s" % [skin["art"], str(h % 6) if skin["floors"] > 1 else ""]
+
+
+# The player pushes a boulder and steps into the place it left. tools/ring_layouts.py follows the same rule.
+static func roll(z, at: Vector2i, step: Vector2i) -> void:
+	var r: Dictionary = z.rooms[z.cur]
+	var c := at
+	var end := ""
+	while true:
+		var n: Vector2i = c + step
+		var t: String = r["tiles"].get(n, "#")
+		if not z._is_interior(n) or r["boxes"].has(n) or z._has_floor_item(z.cur, n) or not t in [".", ",", "j", "D", "o"]:
+			break
+		c = n
+		if t == "D" or t == "o":
+			end = t
+			break
+	if c == at:
+		return
+	z._snapshot()
+	r["tiles"][at] = "."
+	r["tiles"][c] = "O" if end == "" else ("j" if end == "D" else ".")
+	var time := 0.055 * Vector2(c - at).length() + 0.06
+	z._start_anim(z.pos)
+	z.pos = at
+	z.wild = {"t": 0.0, "end": time, "falls": [], "burn": {}, "hide": {c: [time, end if end != "" else "."]}, "roll": [at, c]}
+	z.cooldown = maxf(z.cooldown, time)
+	z.Effects.spawn(z, "dust", z._cell_centre(at))
+	if end == "D":
+		z._show("The boulder drops into the cut and jams there.")
+	elif end == "o":
+		z._show("The boulder and the rockfall burst apart.")
+
+
+# Carries the player on over glare ice. Called after a step.
+static func slide(z, step: Vector2i) -> void:
+	var r: Dictionary = z.rooms[z.cur]
+	var far: Vector2i = z.pos
+	while r["tiles"].get(far, "") == "I":
+		var n: Vector2i = far + step
+		if not z._is_interior(n) or not z._can_stand(r, n):
+			break
+		far = n
+	if far != z.pos:
+		z.pos = far
+		z.anim_len = 0.055 * Vector2(far - z.player_from).length() + 0.05
+		z.cooldown = maxf(z.cooldown, z.anim_len)
 
 
 static func is_wild(z, id: String) -> bool:
@@ -195,6 +260,8 @@ static func _seen(z) -> Rect2i:
 static func ground(z, tiles: Dictionary) -> void:
 	var view := _seen(z)
 	_ground(z, tiles, view)
+	if z.ROOMS[z.cur]["biome"] != "forest":
+		return
 	# broad patches of deeper and lighter green lie across the cells, so the meadow has no grid in it
 	for i in 26:
 		var a: int = z._hash(Vector2i(i, 17))
@@ -222,6 +289,15 @@ static func _ground(z, tiles: Dictionary, view: Rect2i) -> void:
 			match t:
 				"~":
 					_river(z, p, rect, tiles, h)
+				"I":
+					z._spr("fr_ice", rect)
+				"O":
+					z._spr(_floor_name(z, h), rect)
+				"j":
+					z.draw_rect(rect, Color(0.16, 0.12, 0.12))
+					z._spr("qu_boulder0", rect.grow(3), Color(0.82, 0.78, 0.76))
+				"D":
+					_cut(z, p, rect, tiles)
 				"q", "Q", "e", "H", "c", "t", "y", "r", "#":
 					var under: String = z.rooms[z.cur].get("under", {}).get(p, ".")
 					if t == "e" or t == "t":
@@ -230,7 +306,13 @@ static func _ground(z, tiles: Dictionary, view: Rect2i) -> void:
 						_river(z, p, rect, tiles, h)
 					elif t == "#":
 						var deep: bool = tiles.get(p + Vector2i(0, -1), "#") == "#" and tiles.get(p + Vector2i(0, 1), "#") == "#"
-						z._spr("fo_floor%d" % (h % 6), rect, Color(0.42, 0.56, 0.5) if deep else Color.WHITE)
+						var iced := 0
+						for d in z.DIR_VEC:
+							iced += int(tiles.get(p + z.DIR_VEC[d], "") == "I")
+						if iced >= 2:
+							z._spr("fr_ice", rect)  # a rock that stands out on the ice
+						else:
+							z._spr(_floor_name(z, h), rect, _skin(z)["shade"] if deep else Color.WHITE)
 					elif t == "c" or t == "H":
 						z._spr("fo_cliff", rect)
 						if t == "H":
@@ -262,17 +344,36 @@ static func _ground(z, tiles: Dictionary, view: Rect2i) -> void:
 				",":
 					z._spr("fo_ash", rect)
 				"p", "C", "o", "v", "l", "g", "s", "W":
-					z._spr("fo_floor%d" % (h % 6), rect)
+					z._spr(_floor_name(z, h), rect)
 					z._draw_map_tile(p, t, rect, tiles, Color.WHITE)
 				_:
 					if tiles.get(p + Vector2i(-1, 0), "") == "%" and tiles.get(p + Vector2i(1, 0), "") == "%":
 						z._spr("fo_paving", rect)  # the way out of the keep
 						continue
-					z._spr("fo_floor%d" % (h % 6), rect)
+					z._spr(_floor_name(z, h), rect)
+					if _skin(z)["art"] == "qu_":
+						if h % 9 == 0:
+							z._spr("qu_ore", rect)
+						continue
+					if _skin(z)["art"] == "fr_":
+						continue
 					_plants(z, p, rect, tiles, h)
 			# the wood throws its shade on the grass south of it
 			if t != "#" and t != "%" and tiles.get(p + Vector2i(0, -1), ".") in ["#", "%"]:
 				z.draw_rect(Rect2(rect.position, Vector2(z.TILE, 14)), Color(0.04, 0.12, 0.10, 0.28))
+
+
+# The cut in the quarry floor: sheer walls going down into the dark, joined up from cell to cell.
+static func _cut(z, p: Vector2i, rect: Rect2, tiles: Dictionary) -> void:
+	z.draw_rect(rect, Color(0.10, 0.07, 0.08))
+	if not tiles.get(p + Vector2i(0, -1), "#") in ["D", "j"]:
+		z.draw_rect(Rect2(rect.position, Vector2(48, 6)), Color(0.80, 0.62, 0.42))
+		z.draw_rect(Rect2(rect.position + Vector2(0, 6), Vector2(48, 15)), Color(0.42, 0.30, 0.26))
+		z.draw_rect(Rect2(rect.position + Vector2(0, 21), Vector2(48, 9)), Color(0.24, 0.17, 0.17))
+	for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+		if not tiles.get(p + d, "#") in ["D", "j"]:
+			var at := Rect2(rect.position + (Vector2(43, 0) if d.x > 0 else (Vector2(0, 43) if d.y > 0 else Vector2.ZERO)), Vector2(48, 5) if d.y > 0 else Vector2(5, 48))
+			z.draw_rect(at, Color(0.55, 0.40, 0.31))
 
 
 static func _torch(z, c: Vector2) -> void:
@@ -369,7 +470,10 @@ static func tall(z, tiles: Dictionary, in_front: bool) -> void:
 					var low: bool = p.y > 0 and tiles.get(p + Vector2i(0, -1), "#") != "#"
 					if low:
 						off.y = 0.0
-					_leaning(z, "fo_bush%d" % ((h >> 7) % 2) if low else "fo_dense%d" % ((h >> 7) % 3), Rect2(rect.position + off, rect.size), sin(wind + p.x * 0.5) * 1.2)
+					_leaning(z, _skin(z)["art"] + ("bush%d" % ((h >> 7) % 2) if low else "dense%d" % ((h >> 7) % 3)), Rect2(rect.position + off, rect.size), sin(wind + p.x * 0.5) * 1.2 if _skin(z)["art"] == "fo_" else 0.0)
+				"O":
+					_shadow(z, rect)
+					z._spr("qu_boulder0", rect)
 				"t":
 					_shadow(z, rect)
 					_leaning(z, "fo_tree", rect, sin(wind * 1.3 + p.x) * 1.6)
@@ -411,6 +515,10 @@ static func _moving(z) -> void:
 		var rect := Rect2(Vector2(c) * z.TILE, Vector2(z.TILE, z.TILE))
 		z.draw_circle(rect.get_center(), 34.0, Color(1.0, 0.6, 0.2, 0.16))
 		_leaning(z, "fo_fire%d" % (int(now * 14.0 + c.x) % 3), rect, sin(now * 20.0 + c.y) * 3.0)
+	if z.wild.has("roll"):
+		var k: float = clampf(now / z.wild["end"], 0.0, 1.0)
+		var at: Vector2 = Vector2(z.wild["roll"][0]).lerp(Vector2(z.wild["roll"][1]), k) * z.TILE
+		z._spr("qu_boulder%d" % (int(now * 14.0) % 2), Rect2(at, Vector2(z.TILE, z.TILE)))
 	if z.wild.has("rope"):
 		var hero: Vector2 = Vector2(z.player_from).lerp(Vector2(z.pos), z._ease()) * z.TILE + Vector2(24, 24)
 		z.draw_line(hero, z._cell_centre(z.wild["rope"]), Color(0.84, 0.72, 0.42), 3.0)
@@ -421,6 +529,28 @@ static func life(z, tiles: Dictionary) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	var view := _seen(z)
 	var size: Vector2 = Vector2(z._room_size(z.cur)) * z.TILE
+	if _skin(z)["art"] == "fr_":
+		# snow, falling at three depths, and a glint that crosses the ice
+		for i in 90:
+			var s: int = z._hash(Vector2i(i, 53))
+			var deep := 1.0 + float(i % 3)
+			var flake := Vector2(fposmod(float(s >> 4) - now * 14.0 * deep + sin(now + i) * 12.0, size.x), fposmod(float(s % 4000) + now * 26.0 * deep, size.y))
+			z.draw_rect(Rect2(flake, Vector2(deep + 1.0, deep + 1.0)), Color(1, 1, 1, 0.45 + 0.15 * deep))
+		return
+	if _skin(z)["art"] == "qu_":
+		# dust drifting over the workings, and a trickle of grit down into the cut
+		for i in 26:
+			var s2: int = z._hash(Vector2i(i, 29))
+			var puff := Vector2(fposmod(float(s2 % 5000) + now * (16.0 + i % 4 * 6.0), size.x), fposmod(float(s2 >> 8) + sin(now * 0.6 + i) * 20.0, size.y))
+			z.draw_circle(puff, 9.0 + i % 3 * 5.0, Color(0.93, 0.80, 0.60, 0.07))
+		for y in range(view.position.y, view.end.y):
+			for x in range(view.position.x, view.end.x):
+				var c := Vector2i(x, y)
+				if tiles.get(c, "#") == "D" and z._hash(c) % 5 == 0:
+					var drop := fposmod(now * 1.3 + z._hash(c) % 10, 3.0)
+					if drop < 1.0:
+						z.draw_rect(Rect2(Vector2(c) * z.TILE + Vector2(20 + z._hash(c) % 9, 4.0 + 38.0 * drop), Vector2(3, 3)), Color(0.80, 0.62, 0.42, 1.0 - drop))
+		return
 	for i in 4:
 		var cloud := Vector2(fposmod(i * 640.0 + now * 11.0, size.x + 600.0) - 300.0, fposmod(i * 410.0 + 120.0, size.y))
 		for k in 4:
@@ -460,7 +590,7 @@ static func life(z, tiles: Dictionary) -> void:
 static func enter(z) -> void:
 	z.wild = {}
 	z.wild_birds = []
-	if not is_wild(z, z.cur):
+	if not is_wild(z, z.cur) or _skin(z)["art"] != "fo_":
 		return
 	for p in z.rooms[z.cur]["tiles"]:
 		if z.rooms[z.cur]["tiles"][p] == "." and z._hash(p + Vector2i(5, 3)) % 37 == 0 and Vector2(p - z.pos).length() > 4.0:

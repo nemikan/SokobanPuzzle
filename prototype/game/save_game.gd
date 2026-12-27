@@ -2,16 +2,12 @@ extends RefCounted
 ## Save and load. Everything that persists lives in one dictionary (see FIELDS); a new field goes there.
 ## The dictionary is written as JSON with tagged values, so Vector2i and dictionary keys survive the round trip.
 ## A save that is missing, damaged or from a newer version is refused before anything changes, so the player
-## keeps the game they are in. Nothing here draws on its own except the start prompt, drawn by draw_prompt().
+## keeps the game they are in. Nothing here draws: the home screen (home_screen.gd) offers Continue and New game.
 ##
-## Slots: slot 0 is the game's save (autosave, F5 and the start prompt use it). Slots 1 and 2 are free for a home
-## screen to use later through write(), load_slot(), slot_info() and delete_slot().
+## Slots: slot 0 is the game's save (autosave, F5 and the home screen use it). Slots 1 and 2 are free to use
+## through write(), load_slot(), slot_info() and delete_slot().
 ##
-## Usage from zone.gd: SaveGame.autosave(self), SaveGame.manual_save(self), SaveGame.manual_load(self),
-## SaveGame.start_prompt_needed(), SaveGame.draw_prompt(self, font), SaveGame.prompt_key(self, keycode).
-
-const Surface := preload("res://prototype/game/surface.gd")
-const PlayHud := preload("res://prototype/game/play_hud.gd")
+## Usage from zone.gd: SaveGame.autosave(self), SaveGame.manual_save(self), SaveGame.manual_load(self).
 
 const VERSION := 1  # bump when the layout changes, and add a step to _upgrade() that reads the old layout
 const SLOTS := 3
@@ -19,15 +15,14 @@ const SLOTS := 3
 # Zone variables that make up a save. A new persistent variable in zone.gd must be listed here.
 const FIELDS := [
 	"cur", "pos", "facing", "rooms", "inv", "collected", "panels", "aug_saw", "gate2_open", "won",
-	"bag_rot", "bag_placed", "bp_layout", "floor_items",
+	"bag_rot", "bag_placed", "bp_layout", "floor_items", "hero",
 ]
 
 # Tests point this at a separate folder so no real save is touched. The game uses the default.
 static var dir := "user://saves"
-# The selftest turns this off, so test zones never open the start prompt.
+# The selftest turns this off, so test zones never open the home screen.
 static var prompt_on_start := true
 
-static var _new_armed := false  # the first N or Y press asks to confirm the new game
 static var _bad := false  # set by _dec when a value does not have the shape the encoder writes
 
 
@@ -46,16 +41,17 @@ static func delete_slot(slot: int) -> void:
 			d.remove("slot_%d.json" % slot)
 
 
-# What a slot holds, without changing any game. {"exists", "ok", "room", "saved_at"}.
+# What a slot holds, without changing any game. {"exists", "ok", "room", "hero", "saved_at"}.
 static func slot_info(slot: int) -> Dictionary:
 	var got := _read_file(slot)
 	if got.get("reason", "") == "missing":
-		return {"exists": false, "ok": false, "room": "", "saved_at": ""}
+		return {"exists": false, "ok": false, "room": "", "hero": "", "saved_at": ""}
 	var f: Dictionary = got.get("file", {})
 	return {
 		"exists": true,
 		"ok": got["ok"],
 		"room": str(f.get("room", "")),
+		"hero": str(f.get("hero", "")),
 		"saved_at": str(f.get("saved_at", "")),
 	}
 
@@ -67,6 +63,7 @@ static func write(z, slot: int = 0) -> String:
 		"version": VERSION,
 		"saved_at": Time.get_datetime_string_from_system(),
 		"room": str(z.ROOMS[z.cur]["name"]),
+		"hero": z.hero,
 		"layouts": _layouts(z),
 		"state": _enc(capture(z)),
 	}
@@ -97,6 +94,9 @@ static func load_slot(z, slot: int = 0) -> String:
 	var state = _decode_state(got["file"].get("state", null))
 	if state == null:
 		return _reason_text("damaged")
+	# saves from before the hero choice have no hero
+	if not state.has("hero"):
+		state["hero"] = z._default_hero
 	# a room whose layout changed since the save starts fresh; the items, tools and opened chests are kept
 	var changed := []
 	if typeof(state.get("rooms")) == TYPE_DICTIONARY:
@@ -139,6 +139,7 @@ static func capture(z) -> Dictionary:
 static func apply(z, s: Dictionary) -> void:
 	for f in FIELDS:
 		z.set(f, s[f])
+	z._set_hero(z.hero)
 	# rebuild any room the save does not hold (a room added later), and fit the zone's own helpers
 	var rooms := {}
 	for id in z.ROOMS:
@@ -156,7 +157,9 @@ static func apply(z, s: Dictionary) -> void:
 	z.buffered_dir = ""
 	z.anim_t = 1.0
 	z.box_anim = {}
-	z.save_prompt = false
+	z.fx = []
+	z.solved_seen = {}  # a loaded room that is already solved must not sparkle again
+	z.home = ""
 	z._bp_sync()
 	z.queue_redraw()
 
@@ -177,85 +180,6 @@ static func manual_save(z) -> void:
 static func manual_load(z) -> void:
 	var err := load_slot(z, 0)
 	z._show(err if err != "" else "Game loaded.")
-
-
-static func start_prompt_needed() -> bool:
-	_new_armed = false
-	return prompt_on_start and has_save(0)
-
-
-# Keyboard and controller share one path. C or Enter (A) continues. N (Y) asks once, and a second press starts
-# a new game, so one slip cannot replace the save.
-static func prompt_key(z, keycode: int) -> void:
-	if keycode == KEY_C or keycode == KEY_ENTER or keycode == KEY_KP_ENTER:
-		_choose_continue(z)
-	elif keycode == KEY_N:
-		_choose_new(z)
-	elif keycode == KEY_ESCAPE:
-		_new_armed = false
-
-
-static func prompt_button(z, button: int) -> void:
-	if button == JOY_BUTTON_A:
-		_choose_continue(z)
-	elif button == JOY_BUTTON_Y:
-		_choose_new(z)
-	elif button == JOY_BUTTON_B:
-		_new_armed = false
-
-
-static func _choose_continue(z) -> void:
-	var err := load_slot(z, 0)
-	if err != "":
-		z.save_prompt = false
-		z._show(err + " Starting a new game.")
-	else:
-		z._show("Continued your saved game.")
-
-
-static func _choose_new(z) -> void:
-	if not _new_armed:
-		_new_armed = true
-		return
-	_new_armed = false
-	z.save_prompt = false
-	z._show("New game. The save is replaced the next time you save.")
-
-
-static func draw_prompt(z, font: Font) -> void:
-	var l = z.layout()
-	z.draw_rect(Rect2(Vector2.ZERO, l.size), Color(0.0, 0.0, 0.0, 0.6))
-	var u := Surface.new(z, l.screen_origin(), l.m)
-	var box := Rect2(Vector2(340, 230), Vector2(600, 260))
-	z._panel(u, box)
-	var o := box.position
-	var info := slot_info(0)
-	u.draw_string(font, o + Vector2(30, 52), "A saved game was found", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, z.TEXT_C)
-	u.draw_string(font, o + Vector2(30, 92), "Last saved in: %s" % info["room"], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, z.MUTED_C)
-	_choice(z, u, font, o + Vector2(30, 140), "A", "Enter", "Continue")
-	_choice(z, u, font, o + Vector2(30, 190), "Y", "N", "New game")
-	if _new_armed:
-		PlayHud.paragraph(u, font, o + Vector2(30, 224), "Press N or Y again to start a new game.", 540.0, 16, z.WARN_C, 2, 1.25)
-	else:
-		PlayHud.paragraph(u, font, o + Vector2(30, 224), "A new game replaces the save when you next save.", 540.0, 16, z.MUTED_C, 2, 1.25)
-
-
-# One choice line: a controller button (its coloured disc) or a keycap, then the words.
-static func _choice(z, u, font: Font, at: Vector2, pad_label: String, keycap: String, text: String) -> void:
-	if z.last_device == "pad":
-		var c := at + Vector2(15, -6)
-		var col: Color = PlayHud.PAD_COLOR.get(pad_label, Color(0.8, 0.8, 0.8))
-		u.draw_circle(c, 15.0, col)
-		u.draw_circle(c, 15.0, Color(0.09, 0.07, 0.10), false, 2.0)
-		u.draw_string(font, c + Vector2(-8, 7), pad_label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.08, 0.06, 0.08))
-		u.draw_string(font, at + Vector2(42, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, z.TEXT_C)
-	else:
-		var w := 26.0 + 12.0 * keycap.length()
-		var r := Rect2(at + Vector2(0, -22), Vector2(w, 30))
-		u.draw_rect(r, Color(0.16, 0.14, 0.22))
-		u.draw_rect(r, Color(0.93, 0.77, 0.38), false, 2.0)
-		u.draw_string(font, r.position + Vector2(8, 22), keycap, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.93, 0.77, 0.38))
-		u.draw_string(font, at + Vector2(w + 14, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, z.TEXT_C)
 
 
 # ---------- reading and checking ----------
@@ -298,7 +222,7 @@ static func _check(z, s: Dictionary) -> String:
 	for f in FIELDS:
 		if not s.has(f):
 			return "damaged"
-	if typeof(s["cur"]) != TYPE_STRING or not z.ROOMS.has(s["cur"]):
+	if typeof(s["hero"]) != TYPE_STRING or typeof(s["cur"]) != TYPE_STRING or not z.ROOMS.has(s["cur"]):
 		return "damaged"
 	if not _in_room(z, s["cur"], s["pos"]):
 		return "damaged"

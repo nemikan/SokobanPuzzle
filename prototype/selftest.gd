@@ -6,6 +6,7 @@ extends SceneTree
 
 const ZONE := preload("res://prototype/zone.gd")
 const SaveGame := preload("res://prototype/game/save_game.gd")
+const HomeScreen := preload("res://prototype/game/home_screen.gd")
 const TRACE := false
 
 var ran := false
@@ -875,7 +876,7 @@ func _write_raw(path: String, text: String) -> void:
 
 
 # Save and load: whole-game round trips in several states, a save in the middle of a room puzzle, a loaded
-# game that still wins, refused files that leave the game unchanged, and the start prompt.
+# game that still wins, refused files that leave the game unchanged, and the home screen.
 func save_checks() -> void:
 	failures.clear()
 	var head: Array = ["solve:r0", "chest", "gap:E", "solve:r1", "chest", "gap:S",
@@ -954,35 +955,7 @@ func save_checks() -> void:
 	_save_check("missing save is refused, game unchanged", err != "" and SaveGame.capture(g) == before, err)
 	_save_check("slot info reports an empty slot", not SaveGame.slot_info(0)["exists"])
 
-	# start prompt: shows when a save exists; C continues it, N starts new
-	SaveGame.write(prog, 0)
-	SaveGame.prompt_on_start = true
-	var pc = ZONE.new()
-	root.add_child(pc)
-	nodes.append(pc)
-	_save_check("start prompt shows when a save exists", pc.save_prompt)
-	SaveGame.prompt_key(pc, KEY_C)
-	_save_check("continue loads the saved game", not pc.save_prompt and SaveGame.capture(pc) == SaveGame.capture(prog), _field_diff(SaveGame.capture(prog), SaveGame.capture(pc)))
-	var pn = ZONE.new()
-	root.add_child(pn)
-	nodes.append(pn)
-	SaveGame.prompt_key(pn, KEY_N)
-	_save_check("one N press only asks to confirm", pn.save_prompt)
-	SaveGame.prompt_key(pn, KEY_N)
-	_save_check("a second N press starts a new game at the first room", not pn.save_prompt and pn.cur == "r0" and pn.pos == pn.ROOMS["r0"]["spawn"])
-	var pa = ZONE.new()
-	root.add_child(pa)
-	nodes.append(pa)
-	pa.last_device = "pad"
-	SaveGame.prompt_button(pa, JOY_BUTTON_A)
-	_save_check("controller A continues the saved game", not pa.save_prompt and SaveGame.capture(pa) == SaveGame.capture(prog))
-	var py = ZONE.new()
-	root.add_child(py)
-	nodes.append(py)
-	SaveGame.prompt_button(py, JOY_BUTTON_Y)
-	SaveGame.prompt_button(py, JOY_BUTTON_Y)
-	_save_check("controller Y twice starts a new game", not py.save_prompt and py.cur == "r0")
-	SaveGame.prompt_on_start = false
+	home_checks(prog)
 	var info := SaveGame.slot_info(0)
 	_save_check("slot info names the saved room", info["exists"] and info["ok"] and info["room"] != "", str(info))
 	_save_check("tests use their own save folder", SaveGame.dir != "user://saves")
@@ -991,6 +964,61 @@ func save_checks() -> void:
 	for n in nodes:
 		n.queue_free()
 	_remove_test_folder()
+
+
+# The home screen: Continue, New game (which asks before replacing a save), the hero choice and Main menu.
+# Leaves prog saved in slot 0.
+func home_checks(prog) -> void:
+	SaveGame.write(prog, 0)
+	var saved := SaveGame.capture(prog)
+	SaveGame.prompt_on_start = true
+	var z = ZONE.new()
+	root.add_child(z)
+	SaveGame.prompt_on_start = false
+	var actions := func() -> Array: return HomeScreen.entries(z).map(func(e): return e[1])
+	_save_check("the home screen opens at the start, with Continue first", z.home == "main" and actions.call() == ["continue", "new", "quit"])
+	HomeScreen.confirm(z)
+	_save_check("Continue loads the saved game", z.home == "" and SaveGame.capture(z) == saved, _field_diff(saved, SaveGame.capture(z)))
+	var file := FileAccess.get_file_as_string(SaveGame.slot_path(0))
+	HomeScreen.open(z)
+	HomeScreen.move(z, 1)
+	HomeScreen.confirm(z)
+	_save_check("New game asks first when there is a save, with Keep chosen", z.home == "replace" and actions.call()[z.home_cursor] == "keep")
+	HomeScreen.confirm(z)
+	_save_check("keeping the save goes back and leaves it as it was", z.home == "main" and FileAccess.get_file_as_string(SaveGame.slot_path(0)) == file)
+	HomeScreen.move(z, 1)
+	HomeScreen.confirm(z)
+	HomeScreen.move(z, 1)
+	HomeScreen.confirm(z)
+	_save_check("Start over leads to the hero choice without touching the save", z.home == "hero" and FileAccess.get_file_as_string(SaveGame.slot_path(0)) == file)
+	HomeScreen.move(z, actions.call().find("wizard") - z.home_cursor)
+	HomeScreen.confirm(z)
+	_save_check("picking a hero starts a new game at the first room", z.home == "" and z.hero == "wizard" and z.cur == "r0" and z.pos == z.ROOMS["r0"]["spawn"] and z.inv.is_empty() and z.collected.is_empty() and z.player_tex == z.hero_tex["wizard"])
+	_save_check("the new game is saved with its hero", SaveGame.slot_info(0)["hero"] == "wizard")
+	prog._set_hero("cloak")
+	SaveGame.write(prog, 0)
+	SaveGame.load_slot(z, 0)
+	_save_check("loading brings back the saved hero", z.hero == "cloak" and z.player_tex == z.hero_tex["cloak"])
+	z._go_home()
+	_save_check("Main menu saves and opens the home screen", z.home == "main" and SaveGame.slot_info(0)["ok"])
+	# a save written before there were heroes
+	var old = JSON.parse_string(FileAccess.get_file_as_string(SaveGame.slot_path(0)))
+	old.erase("hero")
+	old["state"]["__dict"] = old["state"]["__dict"].filter(func(pair): return pair[0] != "hero")
+	_write_raw(SaveGame.slot_path(0), JSON.stringify(old))
+	var err := SaveGame.load_slot(z, 0)
+	_save_check("an older save loads with the default hero", err == "" and z.hero == "knight", err)
+	_write_raw(SaveGame.slot_path(0), "this is not a save")
+	HomeScreen.open(z)
+	HomeScreen.confirm(z)
+	_save_check("a damaged save is reported and the home screen stays", z.home == "main" and z.home_note != "")
+	SaveGame.delete_slot(0)
+	HomeScreen.open(z)
+	_save_check("with no save there is no Continue", actions.call() == ["new", "quit"])
+	HomeScreen.confirm(z)
+	_save_check("New game goes straight to the heroes", z.home == "hero")
+	z.queue_free()
+	SaveGame.write(prog, 0)
 
 
 func _fused_over_deep(z) -> bool:

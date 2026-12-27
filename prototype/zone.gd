@@ -1756,6 +1756,7 @@ const HomeScreen := preload("res://prototype/game/home_screen.gd")
 const ChestPanel := preload("res://prototype/game/chest_panel.gd")
 const CraftScreens := preload("res://prototype/game/craft_screens.gd")
 const Effects := preload("res://prototype/game/effects.gd")
+const Laser := preload("res://prototype/game/laser.gd")
 const Controls := preload("res://prototype/game/controls.gd")
 const PauseMenu := preload("res://prototype/game/pause_menu.gd")
 const PlayHud := preload("res://prototype/game/play_hud.gd")
@@ -2212,9 +2213,6 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 			if deco != "":
 				_spr(deco, rect, tint)
 			_floor_decor(p, tiles, rect)
-	# a lit laser beam tints the cells it covers, so the crate rule is visible on the board
-	if t != "#" and _beam_lit(rooms[cur]) and _beam_cells(rooms[cur]).has(p):
-		draw_rect(rect, Color(1.0, 0.2, 0.2, 0.22))
 	# shadow along the top of a floor cell that sits under a wall
 	if tiles.get(p + Vector2i(0, -1), ".") == "#" and t != "#":
 		draw_rect(Rect2(rect.position, Vector2(TILE, 10)), Color(0, 0, 0, 0.26))
@@ -2363,6 +2361,7 @@ func _draw() -> void:
 			elif hv == 4:
 				draw_rect(rect.grow(-10), Color(1.0, 0.97, 0.9, 0.07))
 	_draw_motes(tint)
+	Laser.draw(self, rooms[cur])  # the beam, its glow, flicker and sparks (game/laser.gd)
 
 	# vignette: darker edges give the room a lit centre
 	# a soft falloff toward the walls: more, fainter steps than before, so the light reads as a pool in the middle

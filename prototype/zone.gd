@@ -1129,10 +1129,7 @@ func _interact() -> void:
 		panel_open = true
 		panel_room = cur
 		panel_cursor = 0
-		if ROOMS[cur]["chest"].get("type", "") == "rotate":
-			_show("A pipe panel locks the chest. Get the water to every drain.")
-		else:
-			_show("A light panel locks the chest. Switch every light off.")
+		_show(PANEL_OPENED.get(ROOMS[cur]["chest"].get("type", ""), "A puzzle locks the chest."))
 		return
 	_show("Nothing to use there.")
 
@@ -1933,6 +1930,15 @@ const SEQ_COLORS := [Color(0.9, 0.3, 0.3), Color(0.35, 0.55, 1.0), Color(0.35, 0
 const SEQ_NAMES := ["red circle", "blue square", "green triangle", "gold diamond"]
 
 
+const PANEL_OPENED := {
+	"lights": "A light panel locks the chest. Switch every light off.",
+	"toggle_chain": "A switch panel locks the chest. Make each row read on, off, on.",
+	"sequence": "A color lock holds the chest. Press the colors in the room's order.",
+	"count_match": "A counter locks the chest. Make it show the target number.",
+	"rotate": "A pipe panel locks the chest. Get the water to every drain.",
+}
+
+
 func _panel_history(id: String) -> Array:
 	if not panels.has(id):
 		panels[id] = []
@@ -1953,7 +1959,7 @@ func _panel_toggle(cells: Array, i: int) -> void:
 	PuzzlePanels.toggle_lights(cells, i)
 
 
-func _panel_press(i: int) -> void:
+func _panel_press(i: int, backward: bool = false) -> void:
 	if not panel_open:
 		return
 	var ch: Dictionary = ROOMS[panel_room]["chest"]
@@ -1961,7 +1967,7 @@ func _panel_press(i: int) -> void:
 		_show("That piece is bolted down.")
 		return
 	var hist := _panel_history(panel_room)
-	hist.append(i)
+	hist.append(i + PipePanel.BACKWARD if backward and ch["type"] == "rotate" else i)
 	if _panel_solved(panel_room, hist):
 		_chest_open(panel_room)
 
@@ -1991,11 +1997,13 @@ func _chest_open(id: String) -> void:
 	SaveGame.autosave(self)
 
 
+# Keys and controller on a chest panel (the actions are listed in game/controls.gd). The cursor wraps at the edges.
 func _panel_input() -> void:
-	if Input.is_action_just_pressed("cancel"):
+	if Input.is_action_just_pressed("panel_leave"):
 		panel_open = false
 		return
-	var kind: String = ROOMS[panel_room]["chest"]["type"]
+	var ch: Dictionary = ROOMS[panel_room]["chest"]
+	var kind: String = ch["type"]
 	var mv := Vector2i.ZERO
 	if Input.is_action_just_pressed("move_up"):
 		mv = Vector2i(0, -1)
@@ -2006,43 +2014,53 @@ func _panel_input() -> void:
 	elif Input.is_action_just_pressed("move_right"):
 		mv = Vector2i(1, 0)
 	if mv != Vector2i.ZERO:
-		if kind == "sequence":
-			panel_cursor = clampi(panel_cursor + mv.x, 0, 3)
-		elif kind == "count_match":
-			panel_cursor = clampi(panel_cursor + mv.x, 0, 2)
-		else:
-			# lights and switches are 3 by 3; a pipe board gives its own size
-			var w := 3
-			var h := 3
-			if kind == "rotate":
-				w = int(ROOMS[panel_room]["chest"]["start"]["w"])
-				h = int(ROOMS[panel_room]["chest"]["start"]["h"])
-			var r := clampi(panel_cursor / w + mv.y, 0, h - 1)
-			var c := clampi(panel_cursor % w + mv.x, 0, w - 1)
-			panel_cursor = r * w + c
-	if Input.is_action_just_pressed("interact") and panel_open:
-		_panel_press(panel_cursor)
-	if Input.is_action_just_pressed("undo") and panel_open:
-		_panel_undo()
-	if Input.is_action_just_pressed("reset") and panel_open:
-		_panel_reset()
+		# gems and counter buttons are one row; lights and switches 3 by 3; a pipe board gives its own size
+		var n := ChestPanel.cell_count(kind, ch["start"])
+		var w := n if kind == "sequence" or kind == "count_match" else 3
+		if kind == "rotate":
+			w = int(ch["start"]["w"])
+		var c := posmod(panel_cursor % w + mv.x, w)
+		var r := posmod(panel_cursor / w + mv.y, n / w)
+		panel_cursor = r * w + c
+	for action in ["press", "back", "undo", "reset"]:
+		if panel_open and Input.is_action_just_pressed("panel_" + action):
+			_panel_do(action)
 
 
-# The mouse on a pipe board: pointing picks a piece, and a left click turns it.
+func _panel_do(action: String) -> void:
+	match action:
+		"press": _panel_press(panel_cursor)
+		"back":
+			if ROOMS[panel_room]["chest"]["type"] == "rotate":
+				_panel_press(panel_cursor, true)
+		"undo": _panel_undo()
+		"reset": _panel_reset()
+		"leave": panel_open = false
+
+
+# The mouse on a chest panel: pointing picks a thing, a left click presses it (a right click turns a pipe the other
+# way), and the prompts under the panel can be clicked too.
 func _panel_mouse(event: InputEventMouse) -> void:
 	var ch: Dictionary = ROOMS[panel_room]["chest"]
-	if ch["type"] != "rotate":
-		return
 	var l := layout()
 	var local: Vector2 = (event.position - l.over_room_origin()) / l.m
-	var cell := ChestPanel.pipe_cell_at(ch["start"], local)
-	if cell < 0:
-		return
+	var cell := ChestPanel.cell_at(ch["type"], ch["start"], local)
 	if event is InputEventMouseMotion:
-		panel_cursor = cell
-	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
-		panel_cursor = cell
-		_panel_press(cell)
+		if cell >= 0:
+			panel_cursor = cell
+	elif event is InputEventMouseButton and event.pressed:
+		var button: int = event.button_index
+		if button != MOUSE_BUTTON_LEFT and button != MOUSE_BUTTON_RIGHT:
+			return
+		last_device = "key"
+		if cell >= 0:
+			panel_cursor = cell
+			if button == MOUSE_BUTTON_LEFT:
+				_panel_do("press")
+			else:
+				_panel_do("back")
+		elif button == MOUSE_BUTTON_LEFT:
+			_panel_do(ChestPanel.key_at(self, _ui_font, ch["type"], local))
 	queue_redraw()
 
 

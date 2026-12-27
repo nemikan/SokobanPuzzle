@@ -182,7 +182,12 @@ static func apply(z, s: Dictionary) -> void:
 	# rebuild any room the save does not hold (a room added later), and fit the zone's own helpers
 	var rooms := {}
 	for id in z.ROOMS:
-		rooms[id] = s["rooms"][id] if s["rooms"].has(id) else z._fresh_room(id)
+		var fresh: Dictionary = z._fresh_room(id)
+		rooms[id] = s["rooms"][id] if s["rooms"].has(id) else fresh
+		# a doorway added since the save is still wall in the saved room: open it
+		for c in fresh["tiles"]:
+			if (c.x == 0 or c.y == 0 or c.x == z._cols(id) - 1 or c.y == z._rows(id) - 1) and rooms[id]["tiles"].get(c, "#") == "#":
+				rooms[id]["tiles"][c] = fresh["tiles"][c]
 	z.rooms = rooms
 	# transient state: never restored, so the player is never stuck in a menu or a drag
 	z.undo_stack = []

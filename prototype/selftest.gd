@@ -1068,6 +1068,7 @@ func old_save_checks() -> void:
 	z.inv.merge({"lodestone": 1, "pyre": 1})
 	z.collected = {"r0:chest": true, "r1:chest": true, "r4:chest": true, "r5:chest": true}
 	z.aug_saw = true
+	z.rooms["r4"]["tiles"][Vector2i(17, 0)] = "#"  # the way to the Quarry was not there yet
 	SaveGame.write(z, 0)
 	var path := SaveGame.slot_path(0)
 	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -1078,6 +1079,7 @@ func old_save_checks() -> void:
 	var err := SaveGame.load_slot(c, 0)
 	_save_check("a version 1 save loads with its items", err == "" and c.cur == "r3" and c.inv.get("saw") == 1 and c.inv.get("pyre") == 1 and c._tool_works("saw", "v"), err)
 	_save_check("and gains the new parts from the chests it had opened", c.inv.get("lodestone") == 2 and c.inv.get("shield") == 1 and c.inv.get("glove") == 1 and c.inv.get("jar") == 1 and c.inv.get("feather") == 1 and c.inv.get("shaft", 0) == 0, str(c.inv))
+	_save_check("and finds the doorways added since", c.rooms["r4"]["tiles"][Vector2i(17, 0)] == ".")
 	SaveGame.write(c, 0)
 	SaveGame.load_slot(c, 0)
 	_save_check("and only once", c.inv.get("lodestone") == 2, str(c.inv))

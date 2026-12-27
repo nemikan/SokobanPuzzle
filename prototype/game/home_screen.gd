@@ -7,6 +7,10 @@ const Surface := preload("res://prototype/game/surface.gd")
 const PlayHud := preload("res://prototype/game/play_hud.gd")
 const SaveGame := preload("res://prototype/game/save_game.gd")
 
+# The game's name, on the title screen and the window. Change it here. The project name in project.godot stays as
+# it is: Godot names the save folder after it, so renaming that would leave existing saves behind.
+const TITLE := "EquipPuzzles"
+
 const TEXT := Color(0.94, 0.92, 0.88)
 const MUTED := Color(0.78, 0.75, 0.86)
 const GOLD := Color(0.93, 0.77, 0.38)
@@ -147,7 +151,7 @@ static func draw(z, font: Font) -> void:
 	var l = z.layout()
 	_hall(z, l)
 	var u := Surface.new(z, l.screen_origin(), l.m)
-	var title := str(ProjectSettings.get_setting("application/config/name", "")).to_upper()
+	var title := TITLE
 	if z.home == "hero":
 		title = "CHOOSE YOUR HERO"
 	var size := 32 if z.home == "hero" else 64

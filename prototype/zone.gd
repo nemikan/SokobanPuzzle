@@ -271,6 +271,7 @@ var _layout_for := Vector2.ZERO
 
 func _ready() -> void:
 	if get_viewport() == get_window():
+		get_window().title = HomeScreen.TITLE
 		get_window().size_changed.connect(_fit_window)
 		_fit_window()
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST

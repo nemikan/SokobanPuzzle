@@ -248,6 +248,8 @@ var pause_open := false
 var pause_cursor := 0
 var pause_view := false  # the Controls list inside the pause menu
 var fx := []  # short feedback effects (see game/effects.gd)
+var bump_t := 1.0  # 0 to 1 over a blocked step; the hero leans toward the blocked cell and springs back
+var bump_dir := Vector2.ZERO
 var solved_seen := {}  # room id -> was it solved last frame, so a solve shows once
 var banner_time := 0.0  # room name banner: counts down from 3 seconds after you enter a room
 var banner_room := ""
@@ -729,6 +731,7 @@ func _show(text: String) -> void:
 
 func _process(delta: float) -> void:
 	Effects.update(self, delta)
+	bump_t = minf(1.0, bump_t + delta / 0.16)
 	if not solved_seen.has(cur):
 		solved_seen[cur] = _solved(cur)  # entering a room does not count as solving it
 	elif _solved(cur) and not solved_seen[cur]:
@@ -804,7 +807,12 @@ func _process(delta: float) -> void:
 		buffered_dir = ""
 	if dir != "":
 		cooldown = STEP_DELAY
+		var before := pos
 		_move(dir)
+		if pos == before and not won and not panel_open and not bag_open:
+			# blocked (a wall, a crate that will not move, a laser): the hero leans into it and springs back
+			bump_t = 0.0
+			bump_dir = Vector2(DIR_VEC[dir])
 	if Input.is_action_just_pressed("pause"):
 		pause_open = true
 		pause_cursor = 0
@@ -2239,7 +2247,8 @@ func _draw() -> void:
 	# drawn on whole pixels and on the floor line: no hop, no bob
 	var art_px := TILE / float(TILE_PX)
 	var pf := (Vector2(player_from).lerp(Vector2(pos), _ease()) * TILE / art_px).round() * art_px
-	_draw_player(ORIGIN + pf + Vector2(TILE, TILE) * 0.5, col)
+	var nudge := bump_dir * sin(bump_t * PI) * 4.0 if bump_t < 1.0 else Vector2.ZERO
+	_draw_player(ORIGIN + pf + Vector2(TILE, TILE) * 0.5 + nudge.round(), col)
 	Effects.draw(self)
 	draw_set_transform(Vector2.ZERO)
 	_draw_sequence_clue(font)

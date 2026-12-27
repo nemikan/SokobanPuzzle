@@ -118,14 +118,15 @@ static func _tool_list(z, u, font: Font, at: Vector2) -> void:
 	u.draw_string(font, at + Vector2(0, -16), "Tools", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED)
 	for k in z.TOOLS.size():
 		var tool: String = z.TOOLS[k]
-		var r := Rect2(at + Vector2(0, k * 84.0), Vector2(230, 76))
+		var r := Rect2(at + Vector2(0, k * 90.0), Vector2(230, 82))
 		u.draw_rect(r, Color(0.12, 0.10, 0.18))
 		if tool == z.bag_sel:
 			u.draw_rect(r.grow(2), GOLD, false, 3.0)
 		u.draw_texture_rect(z.item_tex.get(tool, z.placeholder_tex), Rect2(r.position + Vector2(8, 16), Vector2(40, 40)), false)
 		u.draw_string(font, r.position + Vector2(58, 22), str(k + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
-		PlayHud.paragraph(u, font, r.position + Vector2(84, 22), z.ITEM_NAMES[tool], 140, 16, READY if tool == z.bag_sel else MUTED, 2)
-		u.draw_string(font, r.position + Vector2(58, 68), "placed" if z.bag_placed.has(tool) else "not placed", HORIZONTAL_ALIGNMENT_LEFT, 170, 16, MUTED)
+		PlayHud.paragraph(u, font, r.position + Vector2(78, 22), z.ITEM_NAMES[tool], 146, 16, READY if tool == z.bag_sel else MUTED, 2)
+		# the status sits on its own line under the name, so a two-line name never runs into it
+		u.draw_string(font, r.position + Vector2(58, 76), "placed" if z.bag_placed.has(tool) else "not placed", HORIZONTAL_ALIGNMENT_LEFT, 170, 16, MUTED)
 
 
 static func bag(z, font: Font) -> void:

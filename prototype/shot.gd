@@ -82,9 +82,17 @@ func _process(_delta: float) -> bool:
 			zone.pos = Vector2i(2, 2)
 		if args.has("fx"):
 			const EFX := preload("res://prototype/game/effects.gd")
+			# spawn each effect part-way through its life, so a capture a few frames later still shows it
 			EFX.spawn(zone, "dust", zone._cell_centre(Vector2i(5, 4)))
 			EFX.spawn(zone, "ring", zone._cell_centre(Vector2i(8, 4)))
 			EFX.spawn(zone, "sparkle", zone._cell_centre(Vector2i(11, 4)))
+			# frames can be long in a headless capture, so the effects are held at their chosen point
+			# held at 100 seconds long, so the time into each effect is a fraction of its life: 12%, 18% and 35%
+			for f in zone.fx:
+				f["dur"] = 100.0
+			zone.fx[0]["t"] = 12.0
+			zone.fx[1]["t"] = 18.0
+			zone.fx[2]["t"] = 35.0
 		if args.has("pause"):
 			zone.pause_open = true
 		if args.has("menu"):

@@ -43,32 +43,16 @@ and writes the room files. A doorway with no cell in LINKS sits in the middle of
 Gates ("g") open when the room they sit in is solved. Obstacles ("o", "v", "l") open with the right tool.
 The bag door ("k") opens when the bag board is solved.
 
-## Scarce parts (one run)
+## Items and recipes
 
-| Part | Count in the zone | Where |
-|---|---|---|
-| Wooden Shaft | 2 | r0 chest, r3 chest |
-| Hardened Steel Head | 2 | r2 chest, r9 Metal Cache (side area) |
-| Coiled Rope | 2 | r4 chest, r10 Pit Pull (side area) |
-| Pyre Crystal | 4 | r5, r6, r7 chests, r8 Log Gap (side), and the second Gatehouse door (not limited in the design) |
-| Lodestone | 1 | r1 Storeroom chest (early, before the Workshop). |
+`items.json` is the one list of items and recipes: names, tooltip text, backpack shapes and what combines into what. The
+game reads it through `game/items.gd` (`Items.combine(a, b)` gives the recipe for a pair), and `tools/route_harness.py`
+reads it too. Every recipe is two different parts and one tool, chosen so that a player can guess it from the pictures.
+What each chest holds is `CHEST_ITEMS` in `tools/build_rooms.py`; a chest can hold more than one part.
 
-## What each tool opens
-
-| Tool | Made from | Opens / does |
-|---|---|---|
-| Heavy Hammer | shaft + head | breaks the r4 boulder; a bag-board slot |
-| Hand Saw | shaft + rope | cuts the r6 log; a bag-board slot |
-| Precision Cutter | head + rope | clears the r5 vines; a bag-board slot |
-| Fire-augmented Hand Saw | Hand Saw + pyre | also burns the r5 vines |
-| Tether Hook | rope | clears the r6 log or the r5 vines |
-| Rope Ladder | rope | clears the r4 boulder or the r6 log |
-| Magnet Glove | lodestone | pulls a metal crate |
-| Repulsor Badge | lodestone | pushes a metal crate |
-
-The bag board takes only the three bag-board tools (hammer, saw, cutter). The bag board itself stays locked
-until the Gatehouse crate is solved. The bag door then needs every crafted bag-board tool in its slot, and at
-least one must exist.
+Scarcity: the zone before the bag door has four Wooden Handles in reach of everyone (r0, r3, r8, r7) and three handle tools
+that are not bag-board tools, so there is always one left for a hammer. The route harness checks every set of choices, and
+every state an old save can be in.
 
 ## Choices and the route to the ending
 

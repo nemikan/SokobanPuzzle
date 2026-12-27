@@ -1,7 +1,7 @@
 extends Node2D
 ## Two zones: the first (crate rooms, maze rooms and a bag gatehouse) leads into the second, the Waterworks.
 ## Layer 1: crate puzzles. Layer 2: chests unlock items. Layer 3: tools clear obstacles.
-## Layer 4: permanent workbench crafting and one elemental augment (Pyre Crystal on the Hand Saw).
+## Layer 4: permanent crafting: two parts make one tool (items.json).
 ## Layer 5: a bag board. Fit your crafted tool into its slot to open the final door.
 ## Room layouts come from prototype/rooms.json (built and verified by prototype/tools/build_rooms.py).
 
@@ -24,8 +24,8 @@ const DIR_ACTION := {"N": "move_up", "S": "move_down", "W": "move_left", "E": "m
 const DOOR2_CELL := {"r7": Vector2i(11, 9)}
 
 # Each link: room A, A's side, room B, B's side, and the blocker on A's side of the gap.
-# "g" gate (opens when the room's crates are solved), "o" boulder (Heavy Hammer),
-# "l" log (Hand Saw), "v" vine (Precision Cutter or fire-augmented Hand Saw),
+# "g" gate (opens when the room's crates are solved), "o" boulder (Hammer),
+# "l" log (Axe), "v" vine (Sickle or Torch),
 # "k" bag door (opens when the bag board is solved), "." open.
 var LINKS := [
 	["r0", "E", "r1", "W", "g"],
@@ -62,44 +62,16 @@ var LINKS := [
 
 var ROOMS := {}
 
-const ITEM_NAMES := {
-	"shaft": "Wooden Shaft",
-	"head": "Hardened Steel Head",
-	"rope": "Coiled Rope",
-	"pyre": "Pyre Crystal",
-	"hammer": "Heavy Hammer",
-	"saw": "Hand Saw",
-	"cutter": "Precision Cutter",
-	"lodestone": "Lodestone",
-	"magnet": "Magnet Glove",
-	"repulsor": "Repulsor Badge",
-	"tether": "Tether Hook",
-	"ladder": "Rope Ladder",
-	"resin": "Resin",
-	"oil": "Oil Dispenser",
-	"glue": "Glue Pot",
-	"gale": "Gale Rune",
-	"handle": "Valve Handle",
-}
+# Items and recipes come from items.json (game/items.gd): the one place they are written down.
+const Items := preload("res://prototype/game/items.gd")
+static var ITEM_NAMES: Dictionary = Items.field("name")
 const TOOLS := ["hammer", "saw", "cutter"]
-# Every tool with a use key (1-7), in key order. TOOLS stays the bag board's three slots.
-const USE_TOOLS := ["hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor", "oil", "glue", "gale"]
+# Every tool with a use key, in the order of the tool bar. TOOLS stays the bag board's three slots.
+static var USE_TOOLS: Array = Items.use_order()
 # the Oil Dispenser has this many charges in each room; a reset refills them
 const OIL_CHARGES := 2
 const TOOL_FOR := {"o": "hammer", "l": "saw", "v": "cutter"}
-const RECIPES := [
-	{"out": "hammer", "ins": ["shaft", "head"], "desc": "breaks boulders", "line": "Heavy Hammer = Wooden Shaft + Hardened Steel Head"},
-	{"out": "saw", "ins": ["shaft", "rope"], "desc": "cuts logs", "line": "Hand Saw = Wooden Shaft + Coiled Rope"},
-	{"out": "cutter", "ins": ["head", "rope"], "desc": "snips vines", "line": "Precision Cutter = Hardened Steel Head + Coiled Rope"},
-	{"out": "saw", "ins": ["pyre"], "augment": true, "desc": "your saw also burns vines", "line": "Fire-augment Hand Saw = Pyre Crystal"},
-	{"out": "tether", "ins": ["rope"], "desc": "hooks logs and vines over a gap", "line": "Tether Hook = Coiled Rope"},
-	{"out": "ladder", "ins": ["rope"], "desc": "climbs over boulders and logs", "line": "Rope Ladder = Coiled Rope"},
-	{"out": "magnet", "ins": ["lodestone"], "desc": "pulls a crate toward you", "line": "Magnet Glove = Lodestone"},
-	{"out": "repulsor", "ins": ["lodestone"], "desc": "pushes a crate away", "line": "Repulsor Badge = Lodestone"},
-	{"out": "oil", "ins": ["resin"], "desc": "floor in front slides like ice", "line": "Oil Dispenser = Resin"},
-	{"out": "glue", "ins": ["resin"], "desc": "joins a crate to the one behind", "line": "Glue Pot = Resin"},
-	{"out": "gale", "ins": ["shaft", "pyre"], "desc": "gusts a crate or log two cells away", "line": "Gale Rune = Wooden Shaft + Pyre Crystal"},
-]
+static var RECIPES: Array = Items.recipes()
 
 # Bag board: base shape of each piece, and the slot it must fill (after rotation and placement).
 const BAG_SHAPE := {
@@ -114,69 +86,12 @@ const BAG_TARGET := {
 }
 
 # Backpack: every item you hold gets a spot on a grid. Shapes are the items' footprints.
-const BP_SHAPE := {
-	"shaft": [Vector2i(0, 0), Vector2i(0, 1)],
-	"head": [Vector2i(0, 0)],
-	"rope": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)],
-	"pyre": [Vector2i(0, 0)],
-	"hammer": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0), Vector2i(1, 1)],
-	"saw": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(2, 0)],
-	"cutter": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)],
-	"lodestone": [Vector2i(0, 0), Vector2i(1, 0)],
-	"magnet": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(1, 1)],
-	"repulsor": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(1, 2)],
-	"tether": [Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2)],
-	"ladder": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1)],
-	"resin": [Vector2i(0, 0)],
-	"oil": [Vector2i(0, 0), Vector2i(0, 1)],
-	"glue": [Vector2i(0, 0), Vector2i(1, 0)],
-	"handle": [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)],
-}
-const ITEM_DESC := {
-	"shaft": "Wooden shaft. Used in the Heavy Hammer and Hand Saw.",
-	"head": "Hardened steel head. Used in the Heavy Hammer and Precision Cutter.",
-	"rope": "Coiled rope. Used in the Hand Saw and Precision Cutter.",
-	"pyre": "Pyre Crystal. A fire element. Put it next to the Hand Saw in the bag to fire-power the saw.",
-	"hammer": "Heavy Hammer. Breaks boulders.",
-	"saw": "Hand Saw. Cuts logs.",
-	"cutter": "Precision Cutter. Snips vines.",
-	"lodestone": "Lodestone. A magnetic part. Used in the Magnet Glove or the Repulsor Badge.",
-	"tether": "Tether Hook. Hooks a log or vine clear of a gap.",
-	"ladder": "Rope Ladder. Climbs over a boulder or a log.",
-	"magnet": "Magnet Glove. Pulls a crate toward you.",
-	"repulsor": "Repulsor Badge. Pushes a crate away from you.",
-	"resin": "Resin. A sticky amber part. The workbench makes it into an Oil Dispenser.",
-	"oil": "Oil Dispenser. Oils the floor in front of you: crates slide across it like ice. Two charges per room.",
-	"handle": "Valve Handle. Turns a spindle that has lost its wheel.",
-}
+static var BP_SHAPE: Dictionary = Items.shapes()
 # Each item belongs to one kind; the kind sets the colour behind its cells (part, tool or element).
-const ITEM_KIND := {
-	"shaft": "part", "head": "part", "rope": "part", "lodestone": "part",
-	"pyre": "element",
-	"hammer": "tool", "saw": "tool", "cutter": "tool", "tether": "tool", "ladder": "tool", "magnet": "tool", "repulsor": "tool",
-	"oil": "tool", "glue": "tool", "gale": "tool", "resin": "part", "handle": "part",
-}
+static var ITEM_KIND: Dictionary = Items.field("kind")
 # backgrounds chosen to contrast with the icons: wood on pale grey-green, steel on dark plum, crystal on teal
 const KIND_COL := {"part": Color(0.46, 0.42, 0.38), "tool": Color(0.24, 0.20, 0.30), "element": Color(0.22, 0.46, 0.50)}
-const ITEM_COL := {
-	"shaft": Color(0.62, 0.42, 0.22),
-	"head": Color(0.66, 0.68, 0.74),
-	"rope": Color(0.84, 0.72, 0.42),
-	"pyre": Color(0.96, 0.46, 0.2),
-	"hammer": Color(0.5, 0.52, 0.58),
-	"saw": Color(0.56, 0.36, 0.18),
-	"cutter": Color(0.3, 0.64, 0.32),
-	"lodestone": Color(0.42, 0.44, 0.52),
-	"tether": Color(0.80, 0.66, 0.36),
-	"ladder": Color(0.70, 0.56, 0.30),
-	"magnet": Color(0.36, 0.40, 0.70),
-	"repulsor": Color(0.62, 0.36, 0.66),
-	"resin": Color(0.84, 0.56, 0.2),
-	"oil": Color(0.2, 0.44, 0.48),
-	"glue": Color(0.7, 0.5, 0.3),
-	"gale": Color(0.5, 0.72, 0.8),
-	"handle": Color(0.79, 0.56, 0.2),
-}
+static var ITEM_COL: Dictionary = Items.colours()
 
 # Palette: warm stone floors, cool blue-grey walls, gold accents (original colours for this game).
 const FLOOR_A := Color(0.80, 0.72, 0.56)
@@ -408,6 +323,7 @@ func _setup_actions() -> void:
 		"tool_8": [KEY_8],
 		"tool_9": [KEY_9],
 		"tool_10": [KEY_0],
+		"tool_11": [KEY_MINUS],
 		"rotate": [KEY_F],
 		"flip": [KEY_G],
 		"pickup": [KEY_X],
@@ -949,7 +865,7 @@ func _move(d: String) -> void:
 		_show("The log falls into the gap. The gap is floor now." if pres == "fall" else "You push the log.")
 		return
 	if t == "d":
-		_show("A sealed door. Bind a Wooden Shaft and a Coiled Rope together in the bag to open it.")
+		_show("A sealed door. A handle and a rope are carved on it, side by side.")
 		return
 	if r["boxes"].has(target) and not _wet(t):
 		if _box_kind(r, target) == "fused":
@@ -964,7 +880,7 @@ func _move(d: String) -> void:
 			_show({"bridge": "The fused crate wedges across the deep gap. It is a bridge now.", "fill": "The fused crate drops into the pits and fills them.", "move": "The fused crates move as one."}[fres])
 			return
 		if _box_kind(r, target) == "metal":  # wood crates hold true; a metal crate holds "metal"
-			_show("The metal crate is too heavy to push. A Magnet Glove or Repulsor Badge can move it.")
+			_show("The metal crate is too heavy to push. Iron answers to a lodestone.")
 			return
 		var step: Vector2i = DIR_VEC[d]
 		var beyond: Vector2i = target + step
@@ -1068,7 +984,7 @@ func _interact() -> void:
 		_turn_wheel(target)
 		return
 	if t == "U":
-		_show("A bare spindle. A Valve Handle would turn it.")
+		_show("A bare spindle. It has lost its wheel.")
 		return
 	if t == "B":
 		if not _solved(cur):
@@ -1093,14 +1009,7 @@ func _interact() -> void:
 
 
 func _tool_works(tool: String, t: String) -> bool:
-	return Tools.works(tool, t, aug_saw or _saw_powered())
-
-
-# Adjacency augment: a Pyre Crystal touching the Hand Saw in the bag powers it while they stay together.
-# The workbench augment (permanent, uses up a crystal) still works on its own.
-func _saw_powered() -> bool:
-	_bp_sync()
-	return bp_layout.has("saw") and bp_layout.has("pyre") and Backpack.touching(_bp_cells("saw"), _bp_cells("pyre"))
+	return Tools.works(tool, t, aug_saw)
 
 
 func _use_tool(tool: String) -> void:
@@ -1112,7 +1021,7 @@ func _use_tool(tool: String) -> void:
 	var t: String = r["tiles"].get(target, "#")
 	if tool == "gale":
 		if int(r.get("gale_left", 0)) < 1:
-			_show("The Gale Rune is spent for this room. Reset the room to refill it.")
+			_show("The Feather Fan has worn out its gusts here. Reset the room to refill it.")
 			return
 		if not _gust(facing):
 			_show("The gust finds nothing it can move. A crate or log two cells away is needed.")
@@ -1145,7 +1054,7 @@ func _use_tool(tool: String) -> void:
 			_show("Oil only works on bare floor in front of you.")
 			return
 		if int(r.get("oil_left", OIL_CHARGES)) < 1:
-			_show("The Oil Dispenser is empty for this room. Reset the room to refill it.")
+			_show("The Oil Flask is empty for this room. Reset the room to refill it.")
 			return
 		_snapshot()
 		r["tiles"][target] = "i"
@@ -1184,7 +1093,7 @@ func _use_tool(tool: String) -> void:
 		_show("The %s does nothing here." % ITEM_NAMES[tool])
 
 
-# ---------- the Gale Rune's gust (mirrors gust_step in tools/crate_solver.py; test_gale.py has the cases) ----------
+# ---------- the Feather Fan's gust (mirrors gust_step in tools/crate_solver.py; test_gale.py has the cases) ----------
 # Looks along the line from the player: the first wooden crate or rolling log two or more cells away moves one cell
 # away from the player. Walls, boulders, metal and fused crates, and anything else solid stop it. The player stays put.
 # Returns true when something moved (only then is a charge spent).
@@ -1247,8 +1156,6 @@ func _craft_preview() -> String:
 	# names the recipe that two touching parts in the bag would make at the workbench
 	for rec in RECIPES:
 		var ins: Array = rec["ins"]
-		if ins.size() != 2 or rec.get("augment", false):
-			continue
 		var a: String = ins[0]
 		var b: String = ins[1]
 		if bp_layout.has(a) and bp_layout.has(b) and Backpack.touching(_bp_cells(a), _bp_cells(b)):
@@ -1265,22 +1172,6 @@ func _carried(item: String) -> bool:
 func _craft(i: int) -> void:
 	var rec: Dictionary = RECIPES[i]
 	var out: String = rec["out"]
-	if rec.get("augment", false):
-		if int(inv.get(out, 0)) < 1:
-			_show("You need a Hand Saw before you can augment it.")
-			return
-		if aug_saw:
-			_show("The Hand Saw is already fire-augmented.")
-			return
-		if int(inv.get("pyre", 0)) < 1:
-			_show("You need a Pyre Crystal to augment the Hand Saw.")
-			return
-		inv["pyre"] = int(inv["pyre"]) - 1
-		aug_saw = true
-		menu_open = false
-		_show("Fire-augmented the Hand Saw. It now also burns vines. Augments are permanent too.")
-		SaveGame.autosave(self)
-		return
 	if int(inv.get(out, 0)) > 0:
 		_show("You already crafted the %s." % ITEM_NAMES[out])
 		return
@@ -1301,7 +1192,7 @@ func _craft(i: int) -> void:
 
 
 # Workbench: a two-part recipe also needs its two parts to touch in the bag. The craft rule itself
-# (parts used up, crafting permanent, augment) stays in _craft.
+# (parts used up, crafting permanent) stays in _craft.
 # A workbench craft: a recipe that is not ready says why; a craft that uses up a shared part asks once more.
 func _try_craft(i: int) -> void:
 	var st: Dictionary = CraftScreens.recipe_state(self, i)
@@ -1379,7 +1270,7 @@ func _set_hero(id: String) -> void:
 
 func _craft_from_bench(i: int) -> void:
 	var rec: Dictionary = RECIPES[i]
-	if not rec.get("augment", false) and rec["ins"].size() == 2 and int(inv.get(rec["out"], 0)) < 1:
+	if int(inv.get(rec["out"], 0)) < 1:
 		var both_held := true
 		for ing in rec["ins"]:
 			if int(inv.get(ing, 0)) < 1:
@@ -1460,7 +1351,7 @@ func _check_gate2() -> void:
 	gate2_open = true
 	_apply_doors()
 	inv["pyre"] = int(inv.get("pyre", 0)) + 1
-	_show("The second door grinds open. A Pyre Crystal lies in the cache behind it.")
+	_show("The second door grinds open. An Ember Crystal lies in the cache behind it.")
 
 
 func _apply_doors() -> void:
@@ -1824,15 +1715,24 @@ func _panel_reset() -> void:
 	_show("Panel reset.")
 
 
+# Everything a room's chest holds: its main item and whatever lies beside it.
+func _chest_items(id: String) -> Array:
+	var chest: Dictionary = ROOMS[id]["chest"]
+	return [chest["item"]] + chest.get("also", [])
+
+
 func _chest_open(id: String) -> void:
 	if collected.has(id + ":chest"):
 		return
-	var item: String = ROOMS[id]["chest"]["item"]
+	var found: Array = _chest_items(id)
 	collected[id + ":chest"] = true
 	Effects.spawn(self, "sparkle", _cell_centre(_find_tile(id, "C")))
-	inv[item] = int(inv.get(item, 0)) + 1
+	var names := []
+	for item in found:
+		inv[item] = int(inv.get(item, 0)) + 1
+		names.append(ITEM_NAMES[item])
 	panel_open = false
-	_show("The chest opens. Found the %s." % ITEM_NAMES[item])
+	_show("The chest opens. Found: %s." % ", ".join(PackedStringArray(names)))
 	SaveGame.autosave(self)
 
 
@@ -1955,7 +1855,7 @@ func _undo() -> void:
 	won = false
 	_apply_doors()
 	_reconcile_floor_items()
-	_show("Undone. Crafting, augments and collected items stay.")
+	_show("Undone. Crafting and collected items stay.")
 
 
 func _reset_room() -> void:
@@ -1965,7 +1865,7 @@ func _reset_room() -> void:
 	pos = ROOMS[cur]["spawn"]
 	anim_t = 1.0
 	box_anim = {}
-	_show("Room reset. Crafted tools, augments and collected items stay. Items dropped here are back in your bag.")
+	_show("Room reset. Crafted tools and collected items stay. Items dropped here are back in your bag.")
 
 
 # ---------- drawing: 16-bit style, all shapes are original ----------
@@ -2533,10 +2433,6 @@ func _draw_bp_items(g, origin: Vector2, cell: float, font: Font, full: bool) -> 
 		var count := int(inv.get(item, 0))
 		if count > 1:
 			g.draw_string(font, box.position + Vector2(box.size.x - 22, 12), "x%d" % count, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT_C)
-		if (item == "saw" or item == "pyre") and _saw_powered():
-			# a glow on the saw and the crystal that powers it while they touch
-			for c in cells:
-				g.draw_rect(Rect2(origin + Vector2(c) * cell, Vector2(cell, cell)).grow(-1), Color(1.0, 0.85, 0.3, 0.9), false, 3.0)
 		if item == bp_sel:
 			g.draw_rect(Rect2(origin + Vector2(lo) * cell, Vector2(hi - lo + Vector2i(1, 1)) * cell).grow(-1), Color.WHITE, false, 2.0)
 

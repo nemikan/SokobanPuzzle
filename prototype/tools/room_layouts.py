@@ -5,7 +5,7 @@ Each room:
   stages   the parts of the crate puzzle, in the order the stored solution plays them. Each is a column range
            (first, last): that part's plates are solved with that part's crates. A third value can follow: "hold" plays
            the part's solution only until a crate sits on its switch, and solver settings give it tools or another goal.
-  tools    charges the room gives the Glue Pot and the Gale Rune.
+  tools    charges the room gives the Glue Pot and the Feather Fan.
   proofs   (what it shows, changes to the room, True when it must be solvable). Changes: "stage", "without" (tiles
            turned into floor), "solid" (tiles turned into wall), and any solver setting (oil, glue, gale, magnet,
            repulsor, reach, smash, solve).
@@ -102,7 +102,7 @@ LAYOUTS = {
         "hint": "A boulder blocks the north. Something heavy might break it. The chest waits behind the crates.",
         "stages": [(0, 9), (11, 20)],
         "proofs": [
-            ("the Repulsor Badge drives the metal crate into the boulder", {"stage": (99, 99), "solve": False, "smash": True, "repulsor": True, "reach": [[10, 1]], "put": [(10, 0, "o")]}, True),
+            ("the Repel Shield drives the metal crate into the boulder", {"stage": (99, 99), "solve": False, "smash": True, "repulsor": True, "reach": [[10, 1]], "put": [(10, 0, "o")]}, True),
             ("without the badge the metal crate stays put", {"stage": (99, 99), "solve": False, "smash": True, "put": [(10, 0, "o")]}, False),
             ("the west part needs its pit filled", {"stage": (0, 9), "solid": "h"}, False),
         ],
@@ -213,7 +213,7 @@ LAYOUTS = {
         "hint": "Metal crates, too heavy to push by hand. Something could shove them away.",
         "stages": [(10, 20, {"repulsor": True}), (0, 9, {"repulsor": True, "solve": False, "reach": [[2, 1]]})],
         "proofs": [
-            ("the plates need the Repulsor Badge", {"stage": (10, 20)}, False),
+            ("the plates need the Repel Shield", {"stage": (10, 20)}, False),
             ("the way to the chest needs the badge too", {"stage": (0, 9), "without": "g", "solve": False, "reach": [[2, 1]]}, False),
         ],
         "rows": [
@@ -352,8 +352,8 @@ LAYOUTS = {
         "nook": True,  # the chest needs an item from elsewhere, so solving the crates does not reach it
         "proofs": [
             ("the crates need the wheels", {"solid": "V"}, False),
-            ("the chest is out of reach without the Valve Handle", {"solve": False, "reach": [[12, 10]]}, False),
-            ("the Valve Handle opens the way to the chest", {"solve": False, "reach": [[12, 10]], "handle": True}, True),
+            ("the chest is out of reach without the Valve Wheel", {"solve": False, "reach": [[12, 10]]}, False),
+            ("the Valve Wheel opens the way to the chest", {"solve": False, "reach": [[12, 10]], "handle": True}, True),
         ],
         "rows": [
             "#####################",
@@ -379,7 +379,7 @@ LAYOUTS = {
         "proofs": [
             ("the wheel is needed to fetch the crates out of the water", {"solid": "V"}, False),
             ("the Magnet Glove opens the chest's right side", {"solve": False, "reach": [[15, 10]], "magnet": True}, True),
-            ("the Repulsor Badge opens the chest's left side", {"solve": False, "reach": [[13, 10]], "repulsor": True}, True),
+            ("the Repel Shield opens the chest's left side", {"solve": False, "reach": [[13, 10]], "repulsor": True}, True),
             ("without a lodestone tool the left side stays shut", {"solve": False, "reach": [[13, 10]]}, False),
             ("without a lodestone tool the right side stays shut", {"solve": False, "reach": [[15, 10]]}, False),
         ],
@@ -492,11 +492,11 @@ LAYOUTS = {
     },
     "r21": {
         "name": "Deep Sluice", "spawn": [9, 5], "zone": 2,
-        "hint": "The last sluice. Its spindle has lost its wheel, but a Valve Handle would fit.",
+        "hint": "The last sluice. Its spindle has lost its wheel, but something in your bag may fit.",
         "stages": [(0, 20, {"handle": True})],
         "tools": {"glue": 1, "gale": 1},
         "proofs": [
-            ("the spindle cannot be turned without the Valve Handle", {}, False),
+            ("the spindle cannot be turned without the Valve Wheel", {}, False),
         ],
         "rows": [
             "#####################",

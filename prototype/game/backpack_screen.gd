@@ -68,8 +68,8 @@ static func _card(z, u, font: Font, focus: String) -> void:
 			y += 76.0
 			break
 	if z.USE_TOOLS.has(focus):
-		var key: int = z.USE_TOOLS.find(focus) + 1
-		PlayHud.paragraph(u, font, Vector2(x, y), "Use in the world: press %d while facing the obstacle." % key, w, 16, MUTED, 3)
+		var key: String = z.Items.use_key(z.USE_TOOLS.find(focus))
+		PlayHud.paragraph(u, font, Vector2(x, y), "Use in the world: press %s while facing the obstacle." % key, w, 16, MUTED, 3)
 	_used_in(z, u, focus, x, y + 84.0, w)
 
 

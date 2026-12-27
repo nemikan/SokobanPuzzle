@@ -16,13 +16,15 @@ needs Node.js, because the solver (`tools/room_solver.mjs`) is a Node script. `t
 Tile characters: `#` wall, `.` floor, `p` plate, `b` crate, `g` gate, `k` bag door, `o` boulder,
 `v` vine, `l` log, `W` workbench, `B` bag board, `x` exit, `C` chest, `@` spawn marker (not used).
 
-## Items (item ids)
-`shaft`, `head`, `rope`, `pyre`, `lodestone`, `hammer`, `saw`, `cutter`, `tether`, `ladder`, `magnet`, `repulsor`.
-Tools are crafted, never found. Parts: shaft (2 per run), head (1), rope (1), pyre (plenty), lodestone (1, no chest yet).
-Coiled Rope pair: `tether` (Tether Hook) or `ladder` (Rope Ladder), each from one rope.
-Lodestone pair: `magnet` (Magnet Glove) or `repulsor` (Repulsor Badge), each from one lodestone.
-Use keys 1-7 in the world (`USE_TOOLS` in zone.gd). Names in `zone.gd` (`ITEM_NAMES`).
-Names and descriptions live in `zone.gd` (`ITEM_NAMES`, `ITEM_DESC`) until the item module exists.
+## Items and recipes (prototype/items.json)
+The only place items and recipes are written down. `game/items.gd` reads it:
+- `Items.recipes()`: each `{out, ins: [a, b], desc, line}`; always two different parts. `Items.combine(a, b)`: the recipe for a
+  pair in either order, or `{}`.
+- `Items.field("name" | "kind" | "line" | "nudge")`, `Items.shapes()`, `Items.colours()`, `Items.use_order()`, `Items.use_key(i)`.
+- zone.gd keeps `ITEM_NAMES`, `RECIPES`, `BP_SHAPE`, `USE_TOOLS` and so on as views of that data.
+Ids kept from the first version so that saves still load: `saw` is the Axe, `cutter` the Sickle, `tether` the Grapple, `gale` the
+Feather Fan, `pyre` the Ember Crystal and `handle` the Valve Wheel.
+A room's chest is `{item, also: [...]}`; `zone.gd _chest_items(id)` gives everything in it.
 
 ## Chest puzzles (prototype/game/puzzle_panels.gd)
 Each kind implements:
@@ -65,7 +67,7 @@ Tests: `prototype/tools/test_log_piece.py` (solver) and `log_checks()` in `proto
 One file owns saving. zone.gd and home_screen.gd call it.
 - Persistent state is the list `FIELDS` in save_game.gd. A new persistent zone variable goes there.
 - File: `user://saves/slot_N.json` (slot 0 is the game's save; slots 0 to 2 exist). The file holds `version`
-  (currently 1), `saved_at`, `room` and `hero` (shown on the home screen) and `state`.
+  (currently 2), `saved_at`, `room` and `hero` (shown on the home screen) and `state`.
 - The file also holds `layouts`, a fingerprint of each room. A room redesigned since the save starts fresh; items stay.
 - Values are tagged so Vector2i and dictionary keys survive JSON: `{"__v2i": [x, y]}` and `{"__dict": [[k, v], ...]}`.
 - Load checks the whole save before it changes anything. Missing, damaged, newer-version or wrong-shape saves are

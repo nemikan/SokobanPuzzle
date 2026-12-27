@@ -26,6 +26,7 @@
   "chest": {
    "type": "toggle_chain",
    "item": "rope",
+   "also": [],
    "start": [
     0,
     1,
@@ -73,6 +74,7 @@
   "chest": {
    "type": "rotate",
    "item": "shaft",
+   "also": [],
    "start": {
     "w": 5,
     "h": 4,
@@ -169,6 +171,7 @@
   "chest": {
    "type": "count_match",
    "item": "handle",
+   "also": [],
    "start": [
     4,
     1,
@@ -211,6 +214,9 @@
   "chest": {
    "type": "lights",
    "item": "resin",
+   "also": [
+    "jar"
+   ],
    "start": [
     0,
     0,
@@ -262,6 +268,9 @@
   "chest": {
    "type": "sequence",
    "item": "lodestone",
+   "also": [
+    "glove"
+   ],
    "start": [
     3,
     2,
@@ -305,7 +314,10 @@
   "zone": 2,
   "chest": {
    "type": "toggle_chain",
-   "item": "head",
+   "item": "blade",
+   "also": [
+    "hook"
+   ],
    "start": [
     1,
     0,
@@ -332,7 +344,7 @@
    9,
    5
   ],
-  "hint": "The last sluice. Its spindle has lost its wheel, but a Valve Handle would fit.",
+  "hint": "The last sluice. Its spindle has lost its wheel, but something in your bag may fit.",
   "rows": [
    "#####################",
    "####~~###....u.bw..##",

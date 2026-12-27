@@ -1,176 +1,137 @@
-"""Crafting-state route check for the branching zone.
+"""Crafting route check: can every set of choices still reach the ending?
 
-Models the economy, not the rooms: parts held, tools made, the augment, the lodestone, and which of the
-three ways into the Gatehouse (r7) are open. Every order of collecting, crafting, augmenting and dropping
-is explored, so every set and order of choices is covered without a heavy search. The question is:
-from every reachable state, can the player still reach the ending?
+Models the economy, not the rooms: parts held, tools made, and which chests and doors those tools open. It reads the
+recipes from items.json and the chest contents from the room files, so it follows the game when either changes.
 
-Pessimistic rules, so a pass here means the real game is winnable too:
-  - there is no drop action: a dropped part lies on the floor and is picked up again on the next step over it,
-    or comes back to the bag on a room reset, so a drop never costs anything. A full bag only blocks crafting
-    until something is dropped, so it never blocks the ending,
-  - a bag-board tool is assumed placeable whenever it is owned (the bag-door fit is checked by selftest).
+Opening a chest never hurts, so the check opens every chest it can before each choice. What is left is which tools get
+made, in which order. The question is: from every state a player can get into, is the ending still reachable?
 
-Ways into r7 (the Gatehouse), each open for good once passed:
-  - north boulder (r4): Heavy Hammer, Rope Ladder, or the Repulsor Badge (it drives a metal crate into the boulder),
-  - the Oil Arch (r11, a second doorway from the Workshop): the Oil Dispenser oils the floor past the arch,
-  - east vines (r5): Precision Cutter, Tether Hook, or the fire-augmented Hand Saw,
-  - south log (r6): Hand Saw or Tether Hook.
-Ending: reach r7 and own at least one bag-board tool (hammer, saw or cutter).
+Ways into r7 (the Gatehouse), each open for good once passed: see INTO_GATEHOUSE.
+Ending of zone 1: be in r7 and own a bag-board tool (hammer, saw or cutter). The Valve Hall (r17) then has three ways on.
 
-Chests and their parts (side areas need a tool first):
-  main: r0 shaft, r1 lodestone, r2 head, r3 shaft, r4 rope, r5 pyre, r6 pyre, r7 pyre (after r7), r8 pyre (side, free)
-  r9 head (side): needs the Repulsor Badge; r10 rope (side): needs the Magnet Glove.
-  second door (r7): a Pyre Crystal; needs a shaft and a rope held at that time, once.
-
-Zone 2 (the Waterworks): the Valve Hall (r17) has three ways on, a boulder, a log and vines, and all three lead to the
-last room. Every state that wins zone 1 is checked to open at least one of them. The Valve Handle needs no tool.
+Saves from version 1, with its own recipes and chests, are checked too: every state an old game could be in is given
+what save_game.gd adds on loading, and must still be able to finish.
 
 Run from the project root:  python prototype/tools/route_harness.py
 """
+import json
 import sys
-from collections import deque
+from collections import Counter
+from pathlib import Path
 
-PARTS = ("shaft", "head", "rope", "pyre", "lode", "resin")
-TOOLS = ("hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor", "oil", "glue", "gale")
-RECIPES = {
-    "hammer": {"shaft": 1, "head": 1},
-    "saw": {"shaft": 1, "rope": 1},
-    "cutter": {"head": 1, "rope": 1},
-    "tether": {"rope": 1},
-    "ladder": {"rope": 1},
-    "magnet": {"lode": 1},
-    "repulsor": {"lode": 1},
-    "oil": {"resin": 1},
-    "glue": {"resin": 1},
-    # the Gale Rune takes a shaft, the part the hammer and the saw also need
-    "gale": {"shaft": 1, "pyre": 1},
-}
-BAG_TOOLS = ("hammer", "saw", "cutter")
-# chest id -> (part, condition on the state)
-CHESTS = {
-    "r0": "shaft", "r1": "lode", "r2": "head", "r3": "shaft", "r4": "rope", "r5": "pyre", "r6": "resin",
-    "r8": "pyre", "r7": "pyre", "r9": "head", "r10": "rope",
-}
-CHEST_IDS = list(CHESTS)
+ROOT = Path(__file__).resolve().parents[1]
+RECIPES = {r["out"]: Counter(r["ins"]) for r in json.loads((ROOT / "items.json").read_text(encoding="utf-8"))["recipes"]}
+CHESTS = {}
+for name in ("rooms.json", "side_rooms.json"):
+    for rid, room in json.loads((ROOT / name).read_text(encoding="utf-8")).items():
+        if room["chest"].get("item"):
+            CHESTS[rid] = [room["chest"]["item"], *room["chest"].get("also", [])]
+BAG_TOOLS = {"hammer", "saw", "cutter"}
+# any one of these opens a way into the Gatehouse: the boulder, the vines, the log, the Oil Arch, the Glue Gap
+INTO_GATEHOUSE = {"hammer", "ladder", "repulsor", "cutter", "tether", "torch", "saw", "oil", "glue"}
+CHEST_TOOL = {"r9": "repulsor", "r10": "magnet", "r13": "glue", "r14": "gale"}
+VALVE_HALL = {"hammer", "ladder", "saw", "tether", "cutter", "torch"}
+
+V1_RECIPES = {"hammer": ("shaft", "head"), "saw": ("shaft", "rope"), "cutter": ("head", "rope"), "tether": ("rope",), "ladder": ("rope",),
+              "magnet": ("lodestone",), "repulsor": ("lodestone",), "oil": ("resin",), "glue": ("resin",), "gale": ("shaft", "pyre")}
+V1_CHESTS = {"r0": "shaft", "r1": "lodestone", "r2": "head", "r3": "shaft", "r4": "rope", "r5": "pyre", "r6": "resin", "r7": "pyre",
+             "r8": "pyre", "r9": "head", "r10": "rope", "r13": "pyre", "r14": "pyre"}
 
 
-def obstacle_open(tools, aug):
-    # the Oil Arch is a fourth way into the Gatehouse: oil the floor, shove the crate onto its plate
-    # the Glue Gap (r12) is a fifth way: glue binds two crates into a bridge across its deep gap
-    return ("hammer" in tools or "ladder" in tools or "repulsor" in tools or "oil" in tools or "glue" in tools) or \
-           ("cutter" in tools or "tether" in tools or ("saw" in tools and aug)) or \
-           ("saw" in tools or "tether" in tools)
+def in_reach(rid, tools):
+    if rid == "r7":
+        return bool(tools & INTO_GATEHOUSE)
+    return rid not in CHEST_TOOL or CHEST_TOOL[rid] in tools
 
 
-def chest_open(cid, state):
-    if cid == "r7":
-        return state["gate"]
-    if cid == "r9":
-        return "repulsor" in state["tools"]
-    if cid == "r10":
-        return "magnet" in state["tools"]
-    return True
+def collect(parts, tools, taken):
+    parts, taken = Counter(parts), set(taken)
+    for rid, items in CHESTS.items():
+        if rid not in taken and in_reach(rid, tools):
+            taken.add(rid)
+            parts.update(items)
+    return parts, taken
 
 
-def key(s):
-    return (s["parts"], s["tools"], s["aug"], s["lode_taken"], s["gate"], s["collected"])
+def key(parts, tools, taken):
+    return frozenset((+parts).items()), frozenset(tools), frozenset(taken)
 
 
-def moves(s):
-    out = []
-    parts = dict(zip(PARTS, s["parts"]))
-    tools = set(s["tools"])
-    # collect any open chest not yet taken
-    for i, cid in enumerate(CHEST_IDS):
-        if s["collected"] & (1 << i):
-            continue
-        if chest_open(cid, s):
-            p = dict(parts)
-            p[CHESTS[cid]] += 1
-            out.append(("collect " + cid, rebuild(s, p, tools, s["aug"], s["lode_taken"], s["gate"], s["collected"] | (1 << i))))
-    # the second door in the Gatehouse: a Pyre Crystal, once
-    if s["gate"] and not s["lode_taken"] and parts["shaft"] >= 1 and parts["rope"] >= 1:
-        p = dict(parts); p["pyre"] += 1
-        out.append(("second door: pyre", rebuild(s, p, tools, s["aug"], True, s["gate"], s["collected"])))
-    # crafting
-    for t, ins in RECIPES.items():
-        if t in tools:
-            continue
-        if all(parts[k] >= n for k, n in ins.items()):
-            p = dict(parts)
-            for k, n in ins.items():
-                p[k] -= n
-            out.append(("craft " + t, rebuild(s, p, tools | {t}, s["aug"], s["lode_taken"], s["gate"], s["collected"])))
-    # augment the saw with a pyre crystal
-    if "saw" in tools and not s["aug"] and parts["pyre"] >= 1:
-        p = dict(parts); p["pyre"] -= 1
-        out.append(("augment saw", rebuild(s, p, tools, True, s["lode_taken"], s["gate"], s["collected"])))
-    # pass an obstacle into r7
-    if not s["gate"] and obstacle_open(tools, s["aug"]):
-        out.append(("enter r7", rebuild(s, parts, tools, s["aug"], s["lode_taken"], True, s["collected"])))
-    return out
+def after(state):
+    """Every state one craft away, with each chest that is now in reach opened."""
+    parts, tools, taken = Counter(dict(state[0])), state[1], state[2]
+    for out, ins in RECIPES.items():
+        if out not in tools and all(parts[i] >= n for i, n in ins.items()):
+            more = tools | {out}
+            yield key(*collect(parts - ins, more, taken)[:1], more, collect(parts - ins, more, taken)[1])
 
 
-def rebuild(s, parts, tools, aug, lode_taken, gate, collected):
-    return {"parts": tuple(parts[k] for k in PARTS), "tools": frozenset(tools), "aug": aug,
-            "lode_taken": lode_taken, "gate": gate, "collected": collected}
+def won(state):
+    return bool(state[1] & INTO_GATEHOUSE and state[1] & BAG_TOOLS)
 
 
-def won(s):
-    return s["gate"] and any(t in s["tools"] for t in BAG_TOOLS)
+def dead_ends(starts):
+    """All states reachable from the starts, and those with no way left to the ending."""
+    nexts, todo = {}, list(starts)
+    while todo:
+        s = todo.pop()
+        if s not in nexts:
+            nexts[s] = list(after(s))
+            todo += nexts[s]
+    # a craft only ever adds a tool, so states with more tools are settled first
+    good = set()
+    for s in sorted(nexts, key=lambda s: -len(s[1])):
+        if won(s) or any(n in good for n in nexts[s]):
+            good.add(s)
+    return nexts, [s for s in nexts if s not in good]
 
 
-def hall_open(tools, aug):
-    """The Valve Hall's three blockers: the boulder (r18), the log (r20) and the vines (r19)."""
-    return bool({"hammer", "ladder"} & tools or {"saw", "tether", "ladder"} & tools or {"cutter", "tether"} & tools or ("saw" in tools and aug))
+def v1_states():
+    """Every state of a version 1 game, as (parts, tools, opened chests)."""
+    first = (frozenset(), frozenset(), frozenset())
+    seen, todo = {first}, [first]
+    while todo:
+        items, tools, taken = todo.pop()
+        parts, out = Counter(dict(items)), []
+        for rid, item in V1_CHESTS.items():
+            if rid not in taken and in_reach(rid, tools):
+                out.append((parts + Counter([item]), tools, taken | {rid}))
+        for tool, ins in V1_RECIPES.items():
+            if tool not in tools and all(parts[i] >= n for i, n in Counter(ins).items()):
+                out.append((parts - Counter(ins), tools | {tool}, taken))
+        for p, t, c in out:
+            s = (frozenset(p.items()), t, c)
+            if s not in seen:
+                seen.add(s)
+                todo.append(s)
+    return seen
 
 
 def main():
-    start = {"parts": (0, 0, 0, 0, 0, 0), "tools": frozenset(), "aug": False, "lode_taken": False,
-             "gate": False, "collected": 0}
-    # explore every reachable state
-    seen = {key(start): start}
-    edges = {}
-    queue = deque([start])
-    while queue:
-        s = queue.popleft()
-        k = key(s)
-        edges[k] = []
-        for label, t in moves(s):
-            tk = key(t)
-            edges[k].append(tk)
-            if tk not in seen:
-                seen[tk] = t
-                queue.append(t)
-    # which states can still reach a win (reverse search from every win state)
-    rev = {}
-    for k, nxt in edges.items():
-        for t in nxt:
-            rev.setdefault(t, []).append(k)
-    good = set()
-    dq = deque(k for k, s in seen.items() if won(s))
-    good.update(dq)
-    while dq:
-        k = dq.popleft()
-        for p in rev.get(k, []):
-            if p not in good:
-                good.add(p)
-                dq.append(p)
-    dead = [seen[k] for k in seen if k not in good]
-    wins = sum(1 for s in seen.values() if won(s))
-    print(f"reachable states: {len(seen)}, winning states: {wins}, states that can still win: {len(good)}")
-    if dead:
-        print(f"DEAD ENDS: {len(dead)}")
-        for s in dead[:10]:
-            print("  dead:", dict(zip(PARTS, s["parts"])), sorted(s["tools"]), "aug" if s["aug"] else "", "gate" if s["gate"] else "")
-        return 1
-    stuck = [s for s in seen.values() if won(s) and not hall_open(s["tools"], s["aug"])]
-    if stuck:
-        print(f"STUCK IN THE VALVE HALL: {len(stuck)}, for example {sorted(stuck[0]['tools'])}")
-        return 1
-    print("every reachable state can still reach the ending, and every one that enters zone 2 can cross the Valve Hall")
-    return 0
+    bad = 0
+    states, dead = dead_ends([key(*collect({}, set(), set())[:1], set(), collect({}, set(), set())[1])])
+    print(f"new game: {len(states)} states, {len(dead)} dead ends")
+    old = set()
+    for items, tools, taken in v1_states():
+        parts = Counter(dict(items))
+        for rid in taken:
+            extra = list(CHESTS[rid])
+            if V1_CHESTS[rid] in extra:
+                extra.remove(V1_CHESTS[rid])
+            parts.update(extra)
+        parts, now = collect(parts, tools, taken)
+        # opened chests are all alike from here on, so states that differ only in how they got there are one
+        old.add(key(parts, tools, now))
+    more, dead_old = dead_ends(old)
+    print(f"version 1 saves: {len(old)} starting states, {len(more)} states, {len(dead_old)} dead ends")
+    stuck = [s for s in {**states, **more} if won(s) and not s[1] & VALVE_HALL]
+    for what, found in (("DEAD END", dead), ("DEAD END IN AN OLD SAVE", dead_old), ("STUCK IN THE VALVE HALL", stuck)):
+        bad += len(found)
+        for s in found[:5]:
+            print(f"{what}: parts {dict(s[0])}, tools {sorted(s[1])}")
+    if not bad:
+        print("every reachable state can still reach the ending, and every one that enters zone 2 can cross the Valve Hall")
+    return 1 if bad else 0
 
 
 if __name__ == "__main__":

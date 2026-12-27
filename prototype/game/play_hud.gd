@@ -143,12 +143,10 @@ static func _extras(z, item: String) -> Array:
 			for ing in r["ins"]:
 				parts.append(z.ITEM_NAMES[ing])
 			var made := "Made from " + " + ".join(parts) + "."
-			if r.get("augment", false):
-				made = "Adds fire to your Hand Saw, so it also cuts vines."
 			out.append([made, GOOD])
 			break
 	if z.USE_TOOLS.has(item):
-		out.append(["Use: press %d while facing an obstacle." % ((z.USE_TOOLS.find(item) + 1) % 10), MUTED])
+		out.append(["Use: press %s while facing an obstacle." % z.Items.use_key(z.USE_TOOLS.find(item)), MUTED])
 	return out
 
 
@@ -177,7 +175,7 @@ static func _bar(z, u, font: Font, at: Dictionary) -> void:
 			u.draw_texture_rect(tex, r.grow(-8), false)
 		else:
 			u.draw_texture_rect(tex, r.grow(-8), false, Color(0.5, 0.5, 0.56, 0.45))
-		u.draw_string(font, r.position + Vector2(4, r.size.y + 16), str((i + 1) % 10), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD if have else MUTED)
+		u.draw_string(font, r.position + Vector2(4, r.size.y + 16), z.Items.use_key(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD if have else MUTED)
 		if i == z.tool_sel:
 			u.draw_rect(r.grow(4), GOLD, false, 3.0)  # the tool the bumpers picked, used by the right trigger
 	# dialogue box: a message when there is one, else the room's hint
@@ -201,7 +199,7 @@ static func prompt(z, font: Font) -> void:
 	elif z.TOOL_FOR.has(t):
 		var idx: int = z.USE_TOOLS.find(z.TOOL_FOR[t])
 		if idx >= 0:
-			label = str(idx + 1)
+			label = z.Items.use_key(idx)
 	if label == "":
 		return
 	var l = z.layout()

@@ -318,14 +318,14 @@ func _process(_delta: float) -> bool:
 	run_route("hammer", hammer + by_hammer)
 
 	var saw: Array = common + rope + [
-		"obj:W", "I", "C1", "C3", "gap:S", "solve:r6", "check:r6",
+		"obj:W", "I", "C1", "gap:S", "solve:r6", "check:r6",
 		"door:S", "T2", "gap:S",
 		"solve:r7", "chest", "obj:B", "I", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("saw", saw + by_saw)
 
 	var cutter: Array = common + rope + [
-		"obj:W", "I", "C2", "gap:E", "solve:r5", "chest",
+		"gap:S", "solve:r6", "chest", "gap:N", "obj:W", "I", "C2", "gap:E", "solve:r5", "chest",
 		"door:E", "T3", "gap:E",
 		"solve:r7", "chest", "obj:B", "I", "BAG:cutter:0:3,1", "BAGCLOSE", "gap:E",
 	]
@@ -344,36 +344,33 @@ func _process(_delta: float) -> bool:
 		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("saw+hammer (saw crafted first)", saw_hammer + by_hammer)
-	# Cutter + Saw: both need the one rope, so the second craft is refused and the route cannot reach the exit.
-	var cutter_saw: Array = common + rope + ["obj:W", "I", "C2", "C1"]
-	run_route("cutter+saw", cutter_saw, false)
-	# Hammer + Cutter: both need the one Heavy Head, so only one can be crafted.
-	var hammer_cutter: Array = common + ["obj:W", "I", "C0", "C2"]
-	run_route("hammer+cutter", hammer_cutter, false)
+	# One blade: once it is in an axe there is none left for a sickle.
+	var one_blade: Array = common + rope + ["obj:W", "I", "C1", "gap:S", "solve:r6", "chest", "C2"]
+	run_route("axe+sickle", one_blade, false)
 
-	# Coiled Rope: the one rope is the second way past the r6 log (Tether Hook) and the r4 boulder (Rope Ladder).
+	# The Storeroom's rope is the second way past the r6 log (Grapple) and the r4 boulder (Rope Ladder).
 	var tether: Array = common + rope + [
-		"obj:W", "I", "C0", "C4", "gap:S", "solve:r6", "check:r6",
-		"door:S", "U:tether", "gap:S",
+		"obj:W", "I", "C0", "gap:S", "solve:r6", "check:r6",
+		"chest", "C3", "door:S", "U:tether", "gap:S",
 		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("tether (hammer for the bag)", tether + hall + ["door:E", "U:tether", "gap:E", "solve:r19", "chest"] + last)
 	var ladder: Array = common + rope + [
-		"obj:W", "I", "C0", "C5", "gap:N", "door:N", "U:ladder", "gap:N",
+		"obj:W", "I", "C0", "C4", "gap:N", "door:N", "U:ladder", "gap:N",
 		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("ladder (hammer for the bag)", ladder + hall + ["door:S", "U:ladder", "gap:S", "solve:r20", "chest"] + last)
 
 	# Lodestone: no iron crate exists in the rooms yet, so these check the crate effect in r0 and do not win.
-	var magnet: Array = ["grant:lodestone", "C6", "goto:2,1", "dir:E", "inject:4,1:metal", "U:magnet", "expect_box:3,1", "expect_empty:4,1"]
+	var magnet: Array = ["grant:lodestone", "grant:glove", "C5", "goto:2,1", "dir:E", "inject:4,1:metal", "U:magnet", "expect_box:3,1", "expect_empty:4,1"]
 	run_route("magnet (crate effect only)", magnet, false)
-	var repulsor: Array = ["grant:lodestone", "C7", "goto:2,1", "dir:E", "inject:3,1:metal", "U:repulsor", "expect_box:4,1", "expect_empty:3,1"]
+	var repulsor: Array = ["grant:lodestone", "grant:shield", "C6", "goto:2,1", "dir:E", "inject:3,1:metal", "U:repulsor", "expect_box:4,1", "expect_empty:3,1"]
 	run_route("repulsor (crate effect only)", repulsor, false)
-	if OS.get_cmdline_user_args().has("backpack"):
-		backpack_checks()
 	if OS.get_cmdline_user_args().has("routes"):
 		_remove_test_folder()
 		return true
+	backpack_checks()
+	old_save_checks()
 	log_checks()
 	water_checks()
 	zone_two_checks()
@@ -415,7 +412,7 @@ func log_checks() -> void:
 		leave(z, link[0], link[1])
 		_check("%s %s leads into %s" % [link[0], link[1], link[2]], z.cur == link[2] and z.pos == z._gap(link[2], link[3]) - ZONE.DIR_VEC[link[3]], "in %s at %s" % [z.cur, z.pos])
 		z.queue_free()
-	for side in [["r8", [], "pyre"], ["r9", ["repulsor"], "head"], ["r10", ["magnet"], "rope"], ["r13", ["glue"], "pyre"], ["r14", ["gale"], "pyre"]]:
+	for side in [["r8", [], "shaft"], ["r9", ["repulsor"], "head"], ["r10", ["magnet"], "hook"], ["r13", ["glue"], "feather"], ["r14", ["gale"], "lodestone"]]:
 		var id: String = side[0]
 		var z = in_room(id, side[1])
 		play_keys(z, solutions[id])
@@ -468,10 +465,10 @@ func water_checks() -> void:
 	z.pos = Vector2i(3, 3)
 	z._move("E")
 	z._interact()
-	_check("a bare spindle does nothing without the Valve Handle", tiles.call(Vector2i(4, 1)) == "u")
+	_check("a bare spindle does nothing without the Valve Wheel", tiles.call(Vector2i(4, 1)) == "u")
 	z.inv["handle"] = 1
 	z._interact()
-	_check("the Valve Handle turns a bare spindle", tiles.call(Vector2i(4, 1)) == "w")
+	_check("the Valve Wheel turns a bare spindle", tiles.call(Vector2i(4, 1)) == "w")
 	z._reset_room()
 	_check("a room reset puts the water and the crate back", tiles.call(Vector2i(4, 1)) == "w" and boxes.call(Vector2i(2, 1)))
 	z.queue_free()
@@ -486,7 +483,7 @@ func water_checks() -> void:
 	g.pos = Vector2i(4, 3)
 	g.facing = "E"
 	g._use_tool("repulsor")
-	_check("the Repulsor Badge shoves a metal crate into water as a step", g._can_stand(g.rooms["r15"], Vector2i(6, 3)))
+	_check("the Repel Shield shoves a metal crate into water as a step", g._can_stand(g.rooms["r15"], Vector2i(6, 3)))
 	g.rooms["r15"]["tiles"][Vector2i(2, 3)] = "~"
 	g.pos = Vector2i(1, 3)
 	g._use_tool("magnet")
@@ -505,7 +502,7 @@ func water_checks() -> void:
 	g.queue_free()
 
 
-# Zone 2 as a whole: its chests that wait for a tool, the backtrack with the Valve Handle, and a save in mid-puzzle.
+# Zone 2 as a whole: its chests that wait for a tool, the backtrack with the Valve Wheel, and a save in mid-puzzle.
 func zone_two_checks() -> void:
 	for tool in ["magnet", "repulsor"]:
 		failures.clear()
@@ -520,7 +517,7 @@ func zone_two_checks() -> void:
 	failures.clear()
 	var b = in_room("r15", ["handle"])
 	play_keys(b, solutions["r15"])
-	_check("the Valve Handle opens the Spillway chest", run_step(b, "chest") and b.inv.get("rope", 0) == 1, str(failures))
+	_check("the Valve Wheel opens the Spillway chest", run_step(b, "chest") and b.inv.get("rope", 0) == 1, str(failures))
 	_check("and the player can walk back out of it", goto_cell(b, Vector2i(1, 5)) and goto_cell(b, Vector2i(19, 5)), str(failures))
 	b.queue_free()
 	var a = in_room("r17")
@@ -643,7 +640,7 @@ func motion_checks() -> void:
 
 
 # Lodestone replays through the real game: the route to the Gatehouse door, the shaft and rope touching in the
-# backpack, then the Magnet Glove (Pit Pull) or the Repulsor Badge (Metal Cache). Each ends with the cache chest.
+# backpack, then the Magnet Glove (Pit Pull) or the Repel Shield (Metal Cache). Each ends with the cache chest.
 func lodestone_replays() -> void:
 	var common: Array = [
 		"solve:r0", "chest", "gap:E",
@@ -667,15 +664,15 @@ func lodestone_replays() -> void:
 			if not run_step(z, step):
 				ok = false
 				break
-		_check("%s branch: the early r1 chest gave the lodestone" % branch, int(z.inv.get("lodestone", 0)) == 1, "lodestone %s" % z.inv.get("lodestone", 0))
-		# the Gatehouse door: a shaft and a rope touching in the backpack (no bag board needed); it gives a Pyre Crystal
+		_check("%s branch: the North Pass chest gave the lodestone" % branch, int(z.inv.get("lodestone", 0)) == 1, "lodestone %s" % z.inv.get("lodestone", 0))
+		# the Gatehouse door: a shaft and a rope touching in the backpack (no bag board needed); it gives a Ember Crystal
 		z.bp_layout["shaft"] = {"origin": Vector2i(0, 0), "rot": 0, "flip": false}
 		z.bp_layout["rope"] = {"origin": Vector2i(1, 0), "rot": 0, "flip": false}
 		var pyres: int = int(z.inv.get("pyre", 0))
 		z._check_gate2()
 		z._bp_sync()
-		_check("%s branch: the second door gives a Pyre Crystal" % branch, z.gate2_open and int(z.inv.get("pyre", 0)) == pyres + 1)
-		z._craft(6 if branch == "magnet" else 7)
+		_check("%s branch: the second door gives a Ember Crystal" % branch, z.gate2_open and int(z.inv.get("pyre", 0)) == pyres + 1)
+		z._craft(5 if branch == "magnet" else 6)
 		z._bp_sync()
 		_check("%s branch: the lodestone becomes the %s" % [branch, branch], int(z.inv.get(branch, 0)) == 1)
 		# walk back to the cache's entrance: Gatehouse, north pass, workshop, south-west, north, west, Pit Pull or Metal Cache
@@ -716,7 +713,7 @@ func east_thicket_checks() -> void:
 	z.queue_free()
 
 
-# North Pass: the chest sits behind an inner gate that opens once the crates here are solved, and a Repulsor Badge can
+# North Pass: the chest sits behind an inner gate that opens once the crates here are solved, and a Repel Shield can
 # drive the metal crate into the column and up into the boulder, smashing both, and walk out north.
 func north_pass_checks() -> void:
 	var z = ZONE.new()
@@ -759,7 +756,7 @@ func north_pass_checks() -> void:
 		zb.queue_free()
 
 
-# Oil Dispenser: a safe first use on a plain floor in an empty room. Two oiled cells let a crate slide.
+# Oil Flask: a safe first use on a plain floor in an empty room. Two oiled cells let a crate slide.
 func oil_checks() -> void:
 	var z = ZONE.new()
 	root.add_child(z)
@@ -773,7 +770,7 @@ func oil_checks() -> void:
 	z.inv["oil"] = 1
 	z.rooms["oiltest"]["boxes"] = {Vector2i(3, 4): true}
 	z._use_tool("oil")
-	_check("the Oil Dispenser oils the floor in front of the player", z.rooms["oiltest"]["tiles"][Vector2i(5, 4)] == "i")
+	_check("the Oil Flask oils the floor in front of the player", z.rooms["oiltest"]["tiles"][Vector2i(5, 4)] == "i")
 	z._move("E")
 	z._use_tool("oil")
 	_check("a second charge oils the next cell", z.rooms["oiltest"]["tiles"][Vector2i(6, 4)] == "i")
@@ -911,7 +908,7 @@ func glue_route_checks() -> void:
 	z.queue_free()
 
 
-# The Gale Rune's gust, mirroring tools/test_gale.py: each rule has one case here.
+# The Feather Fan's gust, mirroring tools/test_gale.py: each rule has one case here.
 func _gust_room(id: String, row4: String, gale: int, glue: int = 0) -> Object:
 	var z = ZONE.new()
 	root.add_child(z)
@@ -967,18 +964,18 @@ func gust_checks() -> void:
 	_check("gust: a gust that moves nothing is refused and costs nothing", not z._gust("E") and int(z.rooms["gust11"]["gale_left"]) == 1)
 	z.queue_free()
 
-# The Gale Rune as a tool: its charge is spent by a gust, undo brings the crate and the charge back, and a reset refills.
+# The Feather Fan as a tool: its charge is spent by a gust, undo brings the crate and the charge back, and a reset refills.
 func gale_tool_checks() -> void:
 	var z = _gust_room("galetool", "#..b..........#", 1)
 	z.inv["gale"] = 1
 	z.facing = "E"
 	z._use_tool("gale")
-	_check("the Gale Rune tool moves the crate and spends its charge", z.rooms["galetool"]["boxes"].has(Vector2i(4, 4)) and int(z.rooms["galetool"]["gale_left"]) == 0)
+	_check("the Feather Fan tool moves the crate and spends its charge", z.rooms["galetool"]["boxes"].has(Vector2i(4, 4)) and int(z.rooms["galetool"]["gale_left"]) == 0)
 	z._undo()
-	_check("undo brings the crate back and refills the Gale Rune charge", z.rooms["galetool"]["boxes"].has(Vector2i(3, 4)) and int(z.rooms["galetool"]["gale_left"]) == 1)
+	_check("undo brings the crate back and refills the Feather Fan charge", z.rooms["galetool"]["boxes"].has(Vector2i(3, 4)) and int(z.rooms["galetool"]["gale_left"]) == 1)
 	z._use_tool("gale")
 	z._reset_room()
-	_check("a room reset refills the Gale Rune charge", int(z.rooms["galetool"]["gale_left"]) == 1)
+	_check("a room reset refills the Feather Fan charge", int(z.rooms["galetool"]["gale_left"]) == 1)
 	z.queue_free()
 
 # Gust Island (r14): reached from the Workshop with no glue, then solved with the rune's three charges.
@@ -1007,6 +1004,30 @@ func _field_diff(a: Dictionary, b: Dictionary) -> String:
 		if a[f] != b.get(f):
 			out += " [%s: %s  VS  %s]" % [f, str(a[f]).substr(0, 300), str(b.get(f)).substr(0, 300)]
 	return out
+
+
+# A save from version 1 keeps all it had, and gets what its opened chests would add today.
+func old_save_checks() -> void:
+	var z = in_room("r3", ["saw"])
+	z.inv.merge({"lodestone": 1, "pyre": 1})
+	z.collected = {"r0:chest": true, "r1:chest": true, "r4:chest": true, "r5:chest": true}
+	z.aug_saw = true
+	SaveGame.write(z, 0)
+	var path := SaveGame.slot_path(0)
+	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	file["version"] = 1
+	_write_raw(path, JSON.stringify(file))
+	var c = ZONE.new()
+	root.add_child(c)
+	var err := SaveGame.load_slot(c, 0)
+	_save_check("a version 1 save loads with its items", err == "" and c.cur == "r3" and c.inv.get("saw") == 1 and c.inv.get("pyre") == 1 and c._tool_works("saw", "v"), err)
+	_save_check("and gains the new parts from the chests it had opened", c.inv.get("lodestone") == 2 and c.inv.get("shield") == 1 and c.inv.get("glove") == 1 and c.inv.get("jar") == 1 and c.inv.get("feather") == 1 and c.inv.get("shaft", 0) == 0, str(c.inv))
+	SaveGame.write(c, 0)
+	SaveGame.load_slot(c, 0)
+	_save_check("and only once", c.inv.get("lodestone") == 2, str(c.inv))
+	SaveGame.delete_slot(0)
+	z.queue_free()
+	c.queue_free()
 
 
 func _clear_saves() -> void:
@@ -1289,26 +1310,36 @@ func backpack_checks() -> void:
 		[Vector2i(0, 0), Vector2i(0, 1), Vector2i(1, 1)]))
 	_check("touching cells", Backpack.touching([Vector2i(0, 0)], [Vector2i(1, 0)]) and not Backpack.touching([Vector2i(0, 0)], [Vector2i(1, 1)]))
 
-	# adjacency augment: a pyre touching the saw powers it
-	var z = ZONE.new()
-	root.add_child(z)
-	z.inv = {"saw": 1, "pyre": 1}
-	z.bp_layout = {"saw": {"origin": Vector2i(0, 0), "rot": 0, "flip": false}, "pyre": {"origin": Vector2i(3, 0), "rot": 0, "flip": false}}
-	_check("pyre beside saw powers it", z._saw_powered() and z._tool_works("saw", "v"))
-	z.bp_layout["pyre"]["origin"] = Vector2i(3, 2)
-	_check("pyre apart does not power saw", not z._saw_powered() and not z._tool_works("saw", "v"))
-	z.bp_layout["pyre"]["origin"] = Vector2i(0, 1)
-	_check("pyre under saw edge powers it", z._saw_powered())
-	z.queue_free()
+	# items.json: every recipe is two different known parts, no two recipes share a pair, and every item has a shape
+	var pairs := {}
+	var wrong := []
+	for rec in ZONE.RECIPES:
+		var pair: Array = rec["ins"].duplicate()
+		pair.sort()
+		if pair.size() != 2 or pair[0] == pair[1] or pairs.has(pair) or not ZONE.USE_TOOLS.has(rec["out"]):
+			wrong.append(rec["out"])
+		for item in pair + [rec["out"]]:
+			if not ZONE.ITEM_NAMES.has(item) or (ZONE.BP_SHAPE.get(item, []) as Array).is_empty():
+				wrong.append(item)
+		pairs[pair] = true
+	_check("every recipe is its own pair of two known parts", wrong.is_empty() and pairs.size() == ZONE.USE_TOOLS.size(), str(wrong))
+	_check("two parts combine in either order", ZONE.Items.combine("rope", "hook").get("out", "") == "tether" and ZONE.Items.combine("hook", "rope").get("out", "") == "tether" and ZONE.Items.combine("rope", "jar").is_empty())
+	var all := {}
+	for item in ZONE.ITEM_NAMES:
+		all[item] = 1
+	var packed := {}
+	Backpack.sync(packed, all, shapes, ZONE.BP_W, ZONE.BP_H)
+	_check("the bag has room for one of everything", packed.size() == all.size(), "%d of %d" % [packed.size(), all.size()])
+	var z
 
-	# workbench: two parts must touch in the bag before the shaft-and-rope saw can be made
+	# workbench: two parts must touch in the bag before they become an axe
 	z = ZONE.new()
 	root.add_child(z)
-	z.inv = {"shaft": 1, "rope": 1}
-	z.bp_layout = {"shaft": {"origin": Vector2i(0, 0), "rot": 0, "flip": false}, "rope": {"origin": Vector2i(3, 3), "rot": 0, "flip": false}}
+	z.inv = {"shaft": 1, "blade": 1}
+	z.bp_layout = {"shaft": {"origin": Vector2i(0, 0), "rot": 0, "flip": false}, "blade": {"origin": Vector2i(3, 3), "rot": 0, "flip": false}}
 	z._craft_from_bench(1)
 	_check("apart parts do not craft", int(z.inv.get("saw", 0)) == 0 and int(z.inv.get("shaft", 0)) == 1 and z.message.find("next to each other") >= 0)
-	z.bp_layout["rope"]["origin"] = Vector2i(1, 0)
+	z.bp_layout["blade"]["origin"] = Vector2i(1, 0)
 	z._craft_from_bench(1)
 	_check("touching parts craft the saw", int(z.inv.get("saw", 0)) == 1 and int(z.inv.get("shaft", 0)) == 0)
 	z.queue_free()

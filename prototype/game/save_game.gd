@@ -9,7 +9,7 @@ extends RefCounted
 ##
 ## Usage from zone.gd: SaveGame.autosave(self), SaveGame.manual_save(self), SaveGame.manual_load(self).
 
-const VERSION := 1  # bump when the layout changes, and add a step to _upgrade() that reads the old layout
+const VERSION := 2  # bump when the layout changes, and add a step to _upgrade() that reads the old layout
 const SLOTS := 3
 
 # Zone variables that make up a save. A new persistent variable in zone.gd must be listed here.
@@ -17,6 +17,12 @@ const FIELDS := [
 	"cur", "pos", "facing", "rooms", "inv", "collected", "panels", "aug_saw", "gate2_open", "won",
 	"bag_rot", "bag_placed", "bp_layout", "floor_items", "hero",
 ]
+
+# What each chest held in version 1. Chests hold other things now, so an old save is given whatever its opened chests
+# would add today, and keeps everything it had.
+const V1_CHESTS := {"r0": "shaft", "r1": "lodestone", "r2": "head", "r3": "shaft", "r4": "rope", "r5": "pyre", "r6": "resin",
+	"r7": "pyre", "r8": "pyre", "r9": "head", "r10": "rope", "r13": "pyre", "r14": "pyre", "r15": "rope", "r16": "shaft",
+	"r17": "handle", "r18": "resin", "r19": "lodestone", "r20": "head"}
 
 # Tests point this at a separate folder so no real save is touched. The game uses the default.
 static var dir := "user://saves"
@@ -94,6 +100,8 @@ static func load_slot(z, slot: int = 0) -> String:
 	var state = _decode_state(got["file"].get("state", null))
 	if state == null:
 		return _reason_text("damaged")
+	if int(got["file"]["version"]) < 2:
+		_add_new_parts(z, state)
 	# saves from before the hero choice have no hero
 	if not state.has("hero"):
 		state["hero"] = z._default_hero
@@ -116,6 +124,17 @@ static func load_slot(z, slot: int = 0) -> String:
 		z._return_room_items(id)
 	_step_past_old_ending(z)
 	return ""
+
+
+static func _add_new_parts(z, state: Dictionary) -> void:
+	if typeof(state.get("collected")) != TYPE_DICTIONARY or typeof(state.get("inv")) != TYPE_DICTIONARY:
+		return  # damaged: _check refuses it
+	for id in V1_CHESTS:
+		if state["collected"].has(id + ":chest") and z.ROOMS.has(id) and z.ROOMS[id]["chest"].has("item"):
+			var now: Array = z._chest_items(id)
+			now.erase(V1_CHESTS[id])
+			for item in now:
+				state["inv"][item] = int(state["inv"].get(item, 0)) + 1
 
 
 # A save made at an ending that now leads on (the Gatehouse's bag door, before there was a zone 2): the player stands
@@ -219,7 +238,8 @@ static func _read_file(slot: int) -> Dictionary:
 	return {"ok": true, "file": _upgrade(parsed, version)}
 
 
-# Older layouts are converted here one version at a time. Version 1 is the first, so nothing to convert yet.
+# Older layouts are converted here one version at a time. From 1 to 2 only the
+# items change, which load_slot does once they are decoded.
 static func _upgrade(parsed: Dictionary, _version: int) -> Dictionary:
 	return parsed
 

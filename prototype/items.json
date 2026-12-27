@@ -1,0 +1,309 @@
+{
+ "_about": "The one list of items and recipes. The game reads it through game/items.gd and tools/route_harness.py reads it too. Every recipe takes exactly two different parts and gives one tool. shape is the item's footprint in the backpack, as [x, y] cells. use_order is the order of the tool bar; keys are its number keys.",
+ "use_order": [
+  "hammer",
+  "saw",
+  "cutter",
+  "tether",
+  "ladder",
+  "magnet",
+  "repulsor",
+  "oil",
+  "glue",
+  "gale",
+  "torch"
+ ],
+ "keys": "1234567890-",
+ "items": {
+  "shaft": {
+   "name": "Wooden Handle",
+   "kind": "part",
+   "colour": "#9e6b38",
+   "shape": [[0, 0], [0, 1]],
+   "line": "A straight, sturdy length of wood.",
+   "nudge": "It wants something on the end of it."
+  },
+  "head": {
+   "name": "Iron Head",
+   "kind": "part",
+   "colour": "#a8adbd",
+   "shape": [[0, 0]],
+   "line": "A blunt block of iron with a slot through it.",
+   "nudge": "It would hit hard on the end of a handle."
+  },
+  "blade": {
+   "name": "Sharp Blade",
+   "kind": "part",
+   "colour": "#c3ccd6",
+   "shape": [[0, 0], [1, 0]],
+   "line": "A keen steel edge with nothing to hold it by.",
+   "nudge": "Fix it to something you can swing."
+  },
+  "hook": {
+   "name": "Iron Hook",
+   "kind": "part",
+   "colour": "#7f8894",
+   "shape": [[0, 0], [0, 1]],
+   "line": "A curved iron hook with an eye at the top.",
+   "nudge": "A line could run through the eye. An edge could follow the curve."
+  },
+  "rope": {
+   "name": "Coiled Rope",
+   "kind": "part",
+   "colour": "#d6b86b",
+   "shape": [[0, 0], [1, 0], [1, 1]],
+   "line": "Strong rope, neatly coiled.",
+   "nudge": "Tie it to something."
+  },
+  "feather": {
+   "name": "Big Feather",
+   "kind": "part",
+   "colour": "#dfe8ea",
+   "shape": [[0, 0], [0, 1]],
+   "line": "A feather as long as your arm.",
+   "nudge": "Wave it hard enough and the air moves."
+  },
+  "glove": {
+   "name": "Leather Glove",
+   "kind": "part",
+   "colour": "#a06a3c",
+   "shape": [[0, 0]],
+   "line": "A thick work glove.",
+   "nudge": "Something could be set into the palm."
+  },
+  "shield": {
+   "name": "Iron Shield",
+   "kind": "part",
+   "colour": "#8c96a6",
+   "shape": [[0, 0], [1, 0]],
+   "line": "A small round shield.",
+   "nudge": "Something could be set into the middle."
+  },
+  "lodestone": {
+   "name": "Lodestone",
+   "kind": "part",
+   "colour": "#6b7085",
+   "shape": [[0, 0]],
+   "line": "A dark stone that tugs at iron.",
+   "nudge": "Worn on a hand it would pull. Held on a shield it would push."
+  },
+  "jar": {
+   "name": "Empty Jar",
+   "kind": "part",
+   "colour": "#9fc7cf",
+   "shape": [[0, 0]],
+   "line": "A glass jar with a brush in the lid.",
+   "nudge": "Fill it with something runny."
+  },
+  "resin": {
+   "name": "Pine Resin",
+   "kind": "part",
+   "colour": "#d68f33",
+   "shape": [[0, 0]],
+   "line": "A lump of sticky golden resin.",
+   "nudge": "Too sticky to carry far without a jar."
+  },
+  "oilnut": {
+   "name": "Oil Nuts",
+   "kind": "part",
+   "colour": "#7a8f3a",
+   "shape": [[0, 0]],
+   "line": "A handful of nuts, slick with oil.",
+   "nudge": "Pressed into a jar they would give plenty."
+  },
+  "pyre": {
+   "name": "Ember Crystal",
+   "kind": "element",
+   "colour": "#f57533",
+   "shape": [[0, 0]],
+   "line": "A crystal with a live flame inside.",
+   "nudge": "Put it on the end of something, away from your fingers."
+  },
+  "handle": {
+   "name": "Valve Wheel",
+   "kind": "part",
+   "colour": "#c98f34",
+   "shape": [[0, 0], [1, 0], [0, 1], [1, 1]],
+   "line": "A brass wheel with a square hole.",
+   "nudge": "It fits over a bare spindle. Face one and press E."
+  },
+  "hammer": {
+   "name": "Hammer",
+   "kind": "tool",
+   "colour": "#808594",
+   "shape": [[0, 0], [1, 0], [2, 0], [1, 1]],
+   "line": "Heavy enough to crack rock.",
+   "nudge": "Face what you want to hit."
+  },
+  "saw": {
+   "name": "Axe",
+   "kind": "tool",
+   "colour": "#8f5c2e",
+   "shape": [[0, 0], [1, 0], [2, 0]],
+   "line": "Bites through wood.",
+   "nudge": "Whatever it fells goes the way you are facing."
+  },
+  "cutter": {
+   "name": "Sickle",
+   "kind": "tool",
+   "colour": "#4da352",
+   "shape": [[0, 0], [0, 1], [1, 1]],
+   "line": "A curved edge for tangled growth.",
+   "nudge": "Face the growth."
+  },
+  "torch": {
+   "name": "Torch",
+   "kind": "tool",
+   "colour": "#f0913a",
+   "shape": [[0, 0], [0, 1]],
+   "line": "A flame on a stick.",
+   "nudge": "Dry things catch, and so does whatever touches them."
+  },
+  "gale": {
+   "name": "Feather Fan",
+   "kind": "tool",
+   "colour": "#80b8cc",
+   "shape": [[0, 0], [1, 0]],
+   "line": "One sweep moves a crate or a log that stands two or more cells away.",
+   "nudge": "Face along a clear line. Its strength is limited in each room."
+  },
+  "tether": {
+   "name": "Grapple",
+   "kind": "tool",
+   "colour": "#cca85c",
+   "shape": [[0, 0], [0, 1], [0, 2]],
+   "line": "A hook on a long line.",
+   "nudge": "It needs something solid to bite on."
+  },
+  "ladder": {
+   "name": "Rope Ladder",
+   "kind": "tool",
+   "colour": "#b38f4d",
+   "shape": [[0, 0], [1, 0], [0, 1]],
+   "line": "Rungs of wood on two ropes.",
+   "nudge": "Hang it over what you cannot walk round."
+  },
+  "magnet": {
+   "name": "Magnet Glove",
+   "kind": "tool",
+   "colour": "#5c66b3",
+   "shape": [[0, 0], [1, 0], [1, 1]],
+   "line": "Pulls a metal crate toward you.",
+   "nudge": "Stand two cells away and face it."
+  },
+  "repulsor": {
+   "name": "Repel Shield",
+   "kind": "tool",
+   "colour": "#9e5ca8",
+   "shape": [[0, 0], [0, 1], [1, 1], [1, 2]],
+   "line": "Pushes a metal crate away from you.",
+   "nudge": "Stand next to the crate and face it."
+  },
+  "oil": {
+   "name": "Oil Flask",
+   "kind": "tool",
+   "colour": "#33707a",
+   "shape": [[0, 0], [0, 1]],
+   "line": "Makes bare floor as slippery as ice.",
+   "nudge": "It pours onto the floor you face, twice in each room."
+  },
+  "glue": {
+   "name": "Glue Pot",
+   "kind": "tool",
+   "colour": "#b38050",
+   "shape": [[0, 0], [1, 0]],
+   "line": "Joins two crates so they move as one.",
+   "nudge": "Face a crate that has another right behind it."
+  }
+ },
+ "recipes": [
+  {
+   "out": "hammer",
+   "ins": [
+    "shaft",
+    "head"
+   ],
+   "desc": "breaks rock"
+  },
+  {
+   "out": "saw",
+   "ins": [
+    "shaft",
+    "blade"
+   ],
+   "desc": "fells trees, cuts logs"
+  },
+  {
+   "out": "cutter",
+   "ins": [
+    "hook",
+    "blade"
+   ],
+   "desc": "cuts vines"
+  },
+  {
+   "out": "tether",
+   "ins": [
+    "hook",
+    "rope"
+   ],
+   "desc": "pulls you over gaps"
+  },
+  {
+   "out": "ladder",
+   "ins": [
+    "shaft",
+    "rope"
+   ],
+   "desc": "climbs over rock"
+  },
+  {
+   "out": "magnet",
+   "ins": [
+    "glove",
+    "lodestone"
+   ],
+   "desc": "pulls metal crates"
+  },
+  {
+   "out": "repulsor",
+   "ins": [
+    "shield",
+    "lodestone"
+   ],
+   "desc": "pushes metal crates"
+  },
+  {
+   "out": "oil",
+   "ins": [
+    "jar",
+    "oilnut"
+   ],
+   "desc": "crates slide"
+  },
+  {
+   "out": "glue",
+   "ins": [
+    "jar",
+    "resin"
+   ],
+   "desc": "joins two crates"
+  },
+  {
+   "out": "gale",
+   "ins": [
+    "shaft",
+    "feather"
+   ],
+   "desc": "blows crates away"
+  },
+  {
+   "out": "torch",
+   "ins": [
+    "shaft",
+    "pyre"
+   ],
+   "desc": "burns dry growth"
+  }
+ ]
+}

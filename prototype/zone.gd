@@ -1087,7 +1087,10 @@ func _interact() -> void:
 		panel_open = true
 		panel_room = cur
 		panel_cursor = 0
-		_show("A light panel locks the chest. Switch every light off.")
+		if ROOMS[cur]["chest"].get("type", "") == "rotate":
+			_show("A pipe panel locks the chest. Get the water to every drain.")
+		else:
+			_show("A light panel locks the chest. Switch every light off.")
 		return
 	_show("Nothing to use there.")
 
@@ -1618,6 +1621,9 @@ func _input(event: InputEvent) -> void:
 	if home != "":
 		HomeScreen.mouse(self, event)
 		return
+	if panel_open and not pause_open and event is InputEventMouse:
+		_panel_mouse(event)
+		return
 	if event is InputEventMouseMotion and bp_open:
 		hover_bp = _bp_item_at(_bp_cell_at(event.position))
 	if not bp_open or not (event is InputEventMouse):
@@ -1754,6 +1760,7 @@ const BackpackScreen := preload("res://prototype/game/backpack_screen.gd")
 const SaveGame := preload("res://prototype/game/save_game.gd")
 const HomeScreen := preload("res://prototype/game/home_screen.gd")
 const ChestPanel := preload("res://prototype/game/chest_panel.gd")
+const PipePanel := preload("res://prototype/game/panels/pipe_panel.gd")
 const CraftScreens := preload("res://prototype/game/craft_screens.gd")
 const Effects := preload("res://prototype/game/effects.gd")
 const Laser := preload("res://prototype/game/laser.gd")
@@ -1787,6 +1794,10 @@ func _panel_toggle(cells: Array, i: int) -> void:
 
 func _panel_press(i: int) -> void:
 	if not panel_open:
+		return
+	var ch: Dictionary = ROOMS[panel_room]["chest"]
+	if ch["type"] == "rotate" and PipePanel.is_fixed(ch["start"], i):
+		_show("That piece is bolted down.")
 		return
 	var hist := _panel_history(panel_room)
 	hist.append(i)
@@ -1839,15 +1850,39 @@ func _panel_input() -> void:
 		elif kind == "count_match":
 			panel_cursor = clampi(panel_cursor + mv.x, 0, 2)
 		else:
-			var r := clampi(panel_cursor / 3 + mv.y, 0, 2)
-			var c := clampi(panel_cursor % 3 + mv.x, 0, 2)
-			panel_cursor = r * 3 + c
+			# lights and switches are 3 by 3; a pipe board gives its own size
+			var w := 3
+			var h := 3
+			if kind == "rotate":
+				w = int(ROOMS[panel_room]["chest"]["start"]["w"])
+				h = int(ROOMS[panel_room]["chest"]["start"]["h"])
+			var r := clampi(panel_cursor / w + mv.y, 0, h - 1)
+			var c := clampi(panel_cursor % w + mv.x, 0, w - 1)
+			panel_cursor = r * w + c
 	if Input.is_action_just_pressed("interact") and panel_open:
 		_panel_press(panel_cursor)
 	if Input.is_action_just_pressed("undo") and panel_open:
 		_panel_undo()
 	if Input.is_action_just_pressed("reset") and panel_open:
 		_panel_reset()
+
+
+# The mouse on a pipe board: pointing picks a piece, and a left click turns it.
+func _panel_mouse(event: InputEventMouse) -> void:
+	var ch: Dictionary = ROOMS[panel_room]["chest"]
+	if ch["type"] != "rotate":
+		return
+	var l := layout()
+	var local: Vector2 = (event.position - l.over_room_origin()) / l.m
+	var cell := ChestPanel.pipe_cell_at(ch["start"], local)
+	if cell < 0:
+		return
+	if event is InputEventMouseMotion:
+		panel_cursor = cell
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		panel_cursor = cell
+		_panel_press(cell)
+	queue_redraw()
 
 
 # A colour's shape, drawn at centre c with half-size s. Shape k belongs to colour k.

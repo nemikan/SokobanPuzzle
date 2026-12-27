@@ -5,6 +5,7 @@ extends RefCounted
 
 const Surface := preload("res://prototype/game/surface.gd")
 const PlayHud := preload("res://prototype/game/play_hud.gd")
+const PipePanel := preload("res://prototype/game/panels/pipe_panel.gd")
 
 const BOX := Rect2(204, 52, 600, 472)  # centred on the 1008x576 room area
 const TITLE := Color(0.93, 0.77, 0.38)
@@ -17,7 +18,8 @@ const TITLES := {"lights": "Light Panel", "rotate": "Pipe Panel", "sequence": "C
 # the goal first, then how a press works; the rules are the ones the solver checks (see game/panels/)
 const HINTS := {
 	"lights": "Goal: turn every light off. A press flips a light and its neighbors.",
-	"rotate": "Goal: every pipe upright, in gold. A press turns one pipe a quarter turn.",
+	"rotate": "Goal: water every drain with no spills. A press turns a pipe. Bolted pipes stay put.",
+	"rotate_linked": "Goal: water every drain, no spills. Bolted pipes stay put. Matching marks turn together.",
 	"sequence": "Goal: press the colors in the order the room gives.",
 	"toggle_chain": "Goal: each row reads on, off, on. A press flips its row and the row below.",
 	"count_match": "Goal: make the display show the target. Each button adds its step.",
@@ -42,9 +44,14 @@ static func draw(z, font: Font) -> void:
 		_counter(z, u, font, st, x, w)
 	elif kind == "sequence":
 		_colors(z, u, font, st, x, w, hist)
+	elif kind == "rotate":
+		_pipes(z, u, font, st, z.ROOMS[z.panel_room]["chest"]["start"], x, w)
 	else:
-		_tiles(z, u, font, st, kind, x, w)
-	PlayHud.paragraph(u, font, Vector2(x, BOX.end.y - 92), HINTS.get(kind, ""), w, 16, MUTED, 3)
+		_tiles(z, u, font, st, x, w)
+	var hint := kind
+	if kind == "rotate" and not z.ROOMS[z.panel_room]["chest"]["start"]["links"].is_empty():
+		hint = "rotate_linked"
+	PlayHud.paragraph(u, font, Vector2(x, BOX.end.y - 92), HINTS.get(hint, ""), w, 16, MUTED, 3)
 	PlayHud.key_bar(z, u, font, KEYS, KEYS_Y)
 
 
@@ -93,8 +100,8 @@ static func _colors(z, u, font: Font, st, x: float, w: float, hist: Array) -> vo
 		z._draw_glyph(u, k, br.get_center() + Vector2(0, 4 if k == z.panel_cursor else 0), 22.0)
 
 
-static func _tiles(z, u, font: Font, st, kind: String, x: float, w: float) -> void:
-	# lights, pipes and switches: a 3 by 3 grid of stone tiles
+static func _tiles(z, u, font: Font, st, x: float, w: float) -> void:
+	# lights and switches: a 3 by 3 grid of stone tiles
 	var step := 94.0
 	var gx := BOX.position.x + (BOX.size.x - 3 * step + 10.0) * 0.5
 	var gy := BOX.position.y + 78.0
@@ -103,35 +110,106 @@ static func _tiles(z, u, font: Font, st, kind: String, x: float, w: float) -> vo
 		var c := i % 3
 		var tr := Rect2(gx + c * step, gy + r * step, 84, 84)
 		PlayHud.frame(u, tr.grow(4), z.ui_stone)  # the frame first: its centre would hide the tile's content
-		if kind == "lights" or kind == "toggle_chain":
-			var on := int(st[i]) == 1
-			u.draw_rect(tr, Color(0.95, 0.80, 0.30) if on else Color(0.18, 0.15, 0.30))
-			if on:
-				u.draw_rect(tr.grow(-14), Color(1.0, 0.96, 0.7))
-		else:
-			u.draw_rect(tr, Color(0.20, 0.18, 0.30))
-			_pipe(z, u, tr, int(st[i]))
+		var on := int(st[i]) == 1
+		u.draw_rect(tr, Color(0.95, 0.80, 0.30) if on else Color(0.18, 0.15, 0.30))
+		if on:
+			u.draw_rect(tr.grow(-14), Color(1.0, 0.96, 0.7))
 	# the cursor is drawn last, so the tiles beside it cannot cover it
 	var cr := Rect2(gx + (z.panel_cursor % 3) * step, gy + (z.panel_cursor / 3) * step, 84, 84).grow(8)
 	u.draw_rect(cr, Color(1, 1, 1, 0.95), false, 3.0)
 
 
-# An elbow pipe through the tile centre, from the middle of one edge to the middle of the next, so neighbours meet
-# at the tile edge. Upright (state 0) pipes are bright gold; the others are dim.
-static func _pipe(z, u, tr: Rect2, turn: int) -> void:
-	var lit := turn == 0
-	var col := Color(0.98, 0.82, 0.30) if lit else Color(0.42, 0.34, 0.20)
-	var edge := Color(0.10, 0.07, 0.04)
-	var centre := tr.get_center()
-	var half := tr.size.x * 0.5
-	var dirs := [Vector2(0, -1), Vector2(1, 0)]
-	var ends := []
-	for dv in dirs:
-		ends.append(centre + dv.rotated(turn * PI / 2.0) * half)
-	for e in ends:
-		u.draw_line(centre, e, edge, 16.0)
-	for e in ends:
-		u.draw_line(centre, e, col, 10.0)
+const CELL := 72.0
+const WATER := Color(0.30, 0.68, 1.00)
+const IRON := Color(0.55, 0.47, 0.40)
+const PIPE_EDGE := Color(0.06, 0.04, 0.05)
+
+
+# The pipe board's cell i, in the same design units as BOX.
+static func pipe_cell(start: Dictionary, i: int) -> Rect2:
+	var w := int(start["w"])
+	var origin := Vector2(BOX.position.x + (BOX.size.x - w * CELL) * 0.5, BOX.position.y + 66.0)
+	return Rect2(origin + Vector2(i % w, i / w) * CELL, Vector2(CELL, CELL))
+
+
+# The cell at a point, or -1 off the board.
+static func pipe_cell_at(start: Dictionary, p: Vector2) -> int:
+	for i in int(start["w"]) * int(start["h"]):
+		if pipe_cell(start, i).has_point(p):
+			return i
+	return -1
+
+
+# One straight run of pipe, outlined: water blue when wet, dull iron when dry.
+static func _run(u, a: Vector2, b: Vector2, wet: bool) -> void:
+	u.draw_line(a, b, PIPE_EDGE, 22.0)
+	u.draw_line(a, b, WATER if wet else IRON, 14.0)
+
+
+static func _pipes(z, u, font: Font, st, start: Dictionary, x: float, w: float) -> void:
+	var cols := int(start["w"])
+	var flow: Dictionary = PipePanel.flow(start, st)
+	var outs: Array = start["out"]
+	var board := Rect2(pipe_cell(start, 0).position, Vector2(cols, int(start["h"])) * CELL)
+	PlayHud.frame(u, board.grow(6), z.ui_stone)
+	for i in st.size():
+		var tr := pipe_cell(start, i)
+		var bolted := PipePanel.is_fixed(start, i)
+		u.draw_rect(tr.grow(-1), Color(0.30, 0.27, 0.36) if bolted else Color(0.17, 0.15, 0.26))
+		var c := tr.get_center()
+		var wet: bool = flow["wet"].has(i)
+		var ends := []
+		for d in PipePanel.STEP:
+			if int(st[i]) & d:
+				ends.append(c + Vector2(PipePanel.STEP[d]) * CELL * 0.5)
+		# every outline first, so a joint reads as one piece of pipe
+		for e in ends:
+			u.draw_line(c, e, PIPE_EDGE, 22.0)
+		u.draw_rect(Rect2(c - Vector2(11, 11), Vector2(22, 22)), PIPE_EDGE)
+		for e in ends:
+			u.draw_line(c, e, WATER if wet else IRON, 14.0)
+		u.draw_rect(Rect2(c - Vector2(7, 7), Vector2(14, 14)), WATER if wet else IRON)
+		if bolted:
+			for corner in [Vector2(11, 11), Vector2(61, 11), Vector2(11, 61), Vector2(61, 61)]:
+				u.draw_rect(Rect2(tr.position + corner - Vector2(5, 5), Vector2(10, 10)), PIPE_EDGE)
+				u.draw_rect(Rect2(tr.position + corner - Vector2(3, 3), Vector2(6, 6)), Color(0.85, 0.83, 0.90))
+	# linked pairs carry the same mark: a colour and a shape, so it reads without colour
+	for k in start["links"].size():
+		for c in start["links"][k]:
+			z._draw_glyph(u, k, pipe_cell(start, int(c)).position + Vector2(14, 14), 8.0)
+	# the supply pipe, from the left edge of the panel
+	var inlet := pipe_cell(start, int(start["in"]) * cols)
+	var iy := inlet.get_center().y
+	_run(u, Vector2(board.position.x - 44, iy), Vector2(board.position.x, iy), true)
+	u.draw_rect(Rect2(board.position.x - 56, iy - 20, 14, 40), PIPE_EDGE)
+	u.draw_rect(Rect2(board.position.x - 53, iy - 17, 8, 34), WATER)
+	u.draw_string(font, Vector2(board.position.x - 62, iy - 28), "IN", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, WATER)
+	# the drains: a basin each, full once the water reaches it
+	for r in outs:
+		var cell := pipe_cell(start, int(r) * cols + cols - 1)
+		var y := cell.get_center().y
+		var full: bool = flow["fed"].has(int(r))
+		_run(u, Vector2(board.end.x, y), Vector2(board.end.x + 22, y), full)
+		var basin := Rect2(board.end.x + 22, y - 20, 34, 40)
+		u.draw_string(font, Vector2(basin.position.x - 6, basin.position.y - 6), "OUT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, WATER)
+		u.draw_rect(basin, PIPE_EDGE)
+		u.draw_rect(basin.grow(-4), WATER if full else Color(0.17, 0.15, 0.26))
+		u.draw_rect(Rect2(basin.position + Vector2(4, 4), Vector2(26, 6)), Color(0.80, 0.93, 1.0) if full else Color(0.35, 0.31, 0.44))
+	# spills: drops at each open end, ringed in red
+	for s in flow["spills"]:
+		var at: Vector2 = pipe_cell(start, s[0]).get_center() + Vector2(PipePanel.STEP[s[1]]) * CELL * 0.45
+		u.draw_rect(Rect2(at - Vector2(9, 9), Vector2(18, 18)), Color(1.0, 0.35, 0.30))
+		u.draw_rect(Rect2(at - Vector2(6, 6), Vector2(12, 12)), PIPE_EDGE)
+		for drop in [Vector2(-3, -3), Vector2(1, 0), Vector2(-2, 2)]:
+			u.draw_rect(Rect2(at + drop, Vector2(3, 4)), WATER)
+	# the score, beside the title
+	var tally := "Drains %d/%d" % [flow["fed"].size(), outs.size()]
+	u.draw_string(font, Vector2(x, BOX.position.y + 42), tally, HORIZONTAL_ALIGNMENT_RIGHT, w, 16, MUTED)
+	# the cursor last; its linked partner is outlined too
+	for c in PipePanel.group(start, z.panel_cursor):
+		if c != z.panel_cursor:
+			u.draw_rect(pipe_cell(start, c).grow(-2), Color(1, 1, 1, 0.45), false, 3.0)
+	u.draw_rect(pipe_cell(start, z.panel_cursor).grow(1), Color(1, 1, 1, 0.95), false, 4.0)
 
 
 static func _counter(z, u, font: Font, st, x: float, w: float) -> void:

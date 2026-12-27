@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pipe_boards
 from room_layouts import LAYOUTS  # noqa: E402
 from rooms_tool import solve_jobs  # noqa: E402
 
@@ -243,10 +244,10 @@ def replay(panel):
             cells = light_press(cells, i)
         return not any(cells)
     if kind == "rotate":
-        cells = list(panel["start"])
+        tiles = panel["start"]["tiles"]
         for i in panel["solution"]:
-            cells[i] = (cells[i] + 1) % 4
-        return not any(cells)
+            tiles = pipe_boards.press(panel["start"], tiles, i)
+        return pipe_boards.solved(panel["start"], tiles)
     if kind == "sequence":
         target = panel["start"]
         progress = 0
@@ -276,14 +277,8 @@ def make_panel(rid):
         rng.shuffle(start)
         presses = list(start)
     elif kind == "rotate":
-        # rotate: each tile starts turned; press it until it points back to zero
-        while True:
-            start = [rng.randint(0, 3) for _ in range(9)]
-            if any(start):
-                break
-        presses = []
-        for i, k in enumerate(start):
-            presses += [i] * ((4 - k) % 4)
+        # a hand-picked pipe board, checked by its own solver (tools/pipe_boards.py)
+        start, presses = pipe_boards.check(rid)
     elif kind == "toggle_chain":
         # every start is clearable: the row effects are independent, so try each set of row presses
         while True:

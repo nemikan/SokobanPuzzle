@@ -354,6 +354,11 @@ def main():
                     entry[t] = room["tools"][t]
         else:
             entry["chest"] = make_panel(rid)
+            if room.get("chained"):
+                entry["chest"]["needs_room"] = True
+        if entry["chest"].get("item") and not entry["chest"].get("needs_room"):
+            x, y = next((x, y) for y, r in enumerate(rows) for x, c in enumerate(r) if c == "C")
+            assert not walkable(rows, room["spawn"]) & {(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)}, f"{rid}: the chest can be reached without the puzzle"
         print(f"{rid} {room['name']}: solved, {len(path)} key presses, {actions} pushes or tool uses")
         check_proofs(rid, room)
     for name, data in files.items():

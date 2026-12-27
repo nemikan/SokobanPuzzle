@@ -5,6 +5,7 @@ Each room:
   stages   the parts of the crate puzzle, in the order the stored solution plays them. Each is a column range
            (first, last): that part's plates are solved with that part's crates. A third value can follow: "hold" plays
            the part's solution only until a crate sits on its switch, and solver settings give it tools or another goal.
+  chained  the chest is chained shut until every plate holds a crate (for a chest that has no room for an inner gate).
   tools    charges the room gives the Glue Pot and the Feather Fan.
   proofs   (what it shows, changes to the room, True when it must be solvable). Changes: "stage", "without" (tiles
            turned into floor), "solid" (tiles turned into wall), and any solver setting (oil, glue, gale, magnet,
@@ -13,7 +14,7 @@ Each room:
 
 LAYOUTS = {
     "r0": {
-        "name": "Crate Hall", "spawn": [2, 5],
+        "name": "Crate Hall", "spawn": [2, 5], "chained": True,
         "hint": "A crate fills the pit. The beam stops crates until one sits on the switch.",
         "stages": [(0, 9), (10, 20)],
         "proofs": [
@@ -36,7 +37,7 @@ LAYOUTS = {
         ],
     },
     "r1": {
-        "name": "Storeroom", "spawn": [1, 5],
+        "name": "Storeroom", "spawn": [1, 5], "chained": True,
         "hint": "Crates and plates in two stores. Solve both to open the way south.",
         "stages": [(0, 9), (11, 20)],
         "proofs": [],
@@ -56,7 +57,7 @@ LAYOUTS = {
         ],
     },
     "r2": {
-        "name": "Switch Room", "spawn": [10, 1],
+        "name": "Switch Room", "spawn": [10, 1], "chained": True,
         "hint": "The beam stops crates. A crate on the switch turns it off. Every plate needs a crate.",
         "stages": [(0, 9), (11, 20)],
         "proofs": [
@@ -92,7 +93,7 @@ LAYOUTS = {
             "###..#.....#.#.###..#",
             "#..##.##.#...p#.#..##",
             "#..b..b..#..#p..b...#",
-            "#......p##....#.b##.#",
+            "#......p##....#.b##g#",
             "#..##p.###....#.b.gC#",
             "#####################",
         ],

@@ -103,3 +103,13 @@ Tiles: `w` flooded channel, `u` dry channel, `~` pool, `V` sluice wheel, `U` bar
 - `zone.gd _can_stand` answers where the player can stand. `tools/room_solver.mjs` follows the same rules; its key for using
   the thing faced is `U`. In layouts `E`, `F` and `G` are a crate on `w`, `u` and `~` (solver only).
 - Rooms carry `"zone": 2` in `zone2_rooms.json`; the zone picks the stone (`w2_` images) and the title shown on entry.
+
+## Outdoor areas (prototype/wild_rooms.json, game/wild.gd)
+Written by `tools/wild_layouts.py`. A room with `"biome"` may be up to 48 by 30 and is drawn by wild.gd. Extra tiles:
+`%` keep wall, `t` tree, `e` stump, `q`/`Q` felled trunk (across, along), `r` brambles, `,` ash, `c` cliff, `H` hung ladder, `y` post.
+Room state gains `under` (what lies under each trunk) and `entry` (where a reset puts the player). Both are saved with the room.
+`z.wild` and `z.wild_birds` are only for drawing and are never saved.
+
+## Obstacle mini-games (prototype/obstacles.json, game/obstacle_panel.gd)
+`z.play` is the open game or `{}`. `state`, `solved` and `move` are the rules; `solution` in each board is a list for `move`.
+A new kind needs a branch in state/solved/press/draw, a generator in `tools/obstacle_boards.py` and an entry in `KIND`.

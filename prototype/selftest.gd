@@ -20,6 +20,7 @@ func load_solutions() -> void:
 	var data = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/rooms.json"))
 	data.merge(JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json")))
 	data.merge(JSON.parse_string(FileAccess.get_file_as_string("res://prototype/zone2_rooms.json")))
+	data.merge(JSON.parse_string(FileAccess.get_file_as_string("res://prototype/wild_rooms.json")))
 	for id in data:
 		if data[id]["solution"] != null:
 			solutions[id] = data[id]["solution"]
@@ -151,6 +152,49 @@ func stand_next_to(z, ch: String) -> bool:
 	return false
 
 
+# Plays the open obstacle mini-game with its stored solution.
+func finish_game(z) -> bool:
+	if z.play.is_empty():
+		return true
+	for entry in z.play["board"]["solution"]:
+		z.ObstaclePanel.move(z, entry)
+	if not z.play.is_empty():
+		failures.append("the %s game in %s is not finished by its solution" % [z.play["kind"], z.cur])
+		return false
+	return true
+
+
+# From one side of a forest area to the other with one tool, walking and pressing keys like a player.
+# Each entry: the cell to stand on, the way to face. The last cell is on the far side.
+const CROSSING := {
+	"saw": [[Vector2i(17, 14), "N"]],
+	"tether": [[Vector2i(20, 13), "N"]],
+	"ladder": [[Vector2i(30, 14), "N"], [Vector2i(30, 7), "N"]],
+	"hammer": [[Vector2i(15, 17), "E"], [Vector2i(21, 17), "E"]],
+	"cutter": [[Vector2i(16, 7), "E"]],
+	"torch": [[Vector2i(14, 11), "E"]],
+}
+const CROSSING_BACK := {
+	"saw": [[Vector2i(23, 6), "S"]],
+	"tether": [[Vector2i(20, 7), "S"]],
+	"ladder": [[Vector2i(30, 5), "S"], [Vector2i(30, 12), "S"]],
+	"hammer": [[Vector2i(23, 17), "W"], [Vector2i(17, 17), "W"]],
+	"cutter": [[Vector2i(18, 7), "W"]],
+	"torch": [[Vector2i(26, 11), "W"]],
+}
+
+
+func cross(z, tool: String, back: bool = false) -> bool:
+	for at in (CROSSING_BACK if back else CROSSING)[tool]:
+		if not goto_cell(z, at[0]):
+			return false
+		z._move(at[1])
+		z._use_tool(tool)
+		if not finish_game(z):
+			return false
+	return true
+
+
 func run_step(z, step: String) -> bool:
 	if step.begins_with("solve:"):
 		# a stored solution starts at the room's spawn cell
@@ -218,7 +262,7 @@ func run_step(z, step: String) -> bool:
 	if step.begins_with("T"):
 		var tool_names := {"T1": "hammer", "T2": "saw", "T3": "cutter"}
 		z._use_tool(tool_names[step])
-		return true
+		return finish_game(z)
 	if step.begins_with("BAG:"):
 		# BAG:tool:rot:x,y
 		var parts := step.split(":")
@@ -237,7 +281,9 @@ func run_step(z, step: String) -> bool:
 	# new tool routes only. Lodestone parts have no chest yet, so the route grants one (test-only).
 	if step.begins_with("U:"):
 		z._use_tool(step.substr(2))
-		return true
+		return finish_game(z)
+	if step.begins_with("cross:"):
+		return cross(z, step.substr(6))
 	if step.begins_with("grant:"):
 		var item: String = step.substr(6)
 		z.inv[item] = int(z.inv.get(item, 0)) + 1
@@ -300,8 +346,8 @@ func _process(_delta: float) -> bool:
 		"solve:r2", "chest", "gap:E",
 		"solve:r3", "chest",
 	]
-	# The North Pass chest holds the only rope, so routes that need rope visit it first.
-	var rope: Array = ["gap:N", "solve:r4", "chest", "gap:S"]
+	# The axe crosses the river to the North Pass and back.
+	var pass_and_back: Array = ["gap:N", "cross:saw", "gap:N", "solve:r4", "chest", "gap:S", "gap:S"]
 
 	# Zone 2, the Waterworks. Each bag-board tool opens its own way from the Valve Hall to the Deep Sluice.
 	var hall: Array = ["solve:r15", "gap:E", "solve:r16", "gap:E", "solve:r17", "chest"]
@@ -311,52 +357,52 @@ func _process(_delta: float) -> bool:
 	var by_cutter: Array = hall + ["door:E", "T3", "gap:E", "solve:r19", "chest"] + last
 
 	var hammer: Array = common + [
-		"obj:W", "I", "C0", "gap:N",
+		"obj:W", "I", "C0", "gap:E", "solve:f2", "chest", "cross:hammer", "gap:E", "gap:N",
 		"door:N", "T1", "gap:N",
 		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("hammer", hammer + by_hammer)
 
-	var saw: Array = common + rope + [
-		"obj:W", "I", "C1", "gap:S", "solve:r6", "check:r6",
+	var saw: Array = common + ["obj:W", "I", "C1"] + pass_and_back + [
+		"gap:S", "solve:r6", "check:r6",
 		"door:S", "T2", "gap:S",
 		"solve:r7", "chest", "obj:B", "I", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("saw", saw + by_saw)
 
-	var cutter: Array = common + rope + [
-		"gap:S", "solve:r6", "chest", "gap:N", "obj:W", "I", "C2", "gap:E", "solve:r5", "chest",
+	var cutter: Array = common + [
+		"gap:S", "solve:r6", "chest", "gap:N", "obj:W", "I", "C2", "gap:E", "cross:cutter", "gap:E", "solve:r5", "chest",
 		"door:E", "T3", "gap:E",
 		"solve:r7", "chest", "obj:B", "I", "BAG:cutter:0:3,1", "BAGCLOSE", "gap:E",
 	]
 	run_route("cutter", cutter + by_cutter)
 
 	# Two-tool combinations. Shafts: 2. Heads: 1. Ropes: 1.
-	var hammer_saw: Array = common + rope + [
-		"obj:W", "I", "C0", "C1", "gap:N",
+	var hammer_saw: Array = common + [
+		"obj:W", "I", "C0", "C1", "gap:N", "solve:f1", "chest", "cross:saw", "gap:N",
 		"door:N", "T1", "gap:N",
 		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("hammer+saw", hammer_saw + by_saw)
-	var saw_hammer: Array = common + rope + [
-		"obj:W", "I", "C1", "C0", "gap:N",
+	var saw_hammer: Array = common + [
+		"obj:W", "I", "C1", "C0", "gap:N", "cross:saw", "gap:N",
 		"door:N", "T1", "gap:N",
 		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("saw+hammer (saw crafted first)", saw_hammer + by_hammer)
 	# One blade: once it is in an axe there is none left for a sickle.
-	var one_blade: Array = common + rope + ["obj:W", "I", "C1", "gap:S", "solve:r6", "chest", "C2"]
+	var one_blade: Array = common + ["obj:W", "I", "C1", "gap:S", "solve:r6", "chest", "C2"]
 	run_route("axe+sickle", one_blade, false)
 
 	# The Storeroom's rope is the second way past the r6 log (Grapple) and the r4 boulder (Rope Ladder).
-	var tether: Array = common + rope + [
+	var tether: Array = common + [
 		"obj:W", "I", "C0", "gap:S", "solve:r6", "check:r6",
 		"chest", "C3", "door:S", "U:tether", "gap:S",
 		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("tether (hammer for the bag)", tether + hall + ["door:E", "U:tether", "gap:E", "solve:r19", "chest"] + last)
-	var ladder: Array = common + rope + [
-		"obj:W", "I", "C0", "C4", "gap:N", "door:N", "U:ladder", "gap:N",
+	var ladder: Array = common + [
+		"obj:W", "I", "C0", "C4", "gap:N", "cross:ladder", "gap:N", "door:N", "U:ladder", "gap:N",
 		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
 	]
 	run_route("ladder (hammer for the bag)", ladder + hall + ["door:S", "U:ladder", "gap:S", "solve:r20", "chest"] + last)
@@ -371,6 +417,7 @@ func _process(_delta: float) -> bool:
 		return true
 	backpack_checks()
 	old_save_checks()
+	wild_checks()
 	log_checks()
 	water_checks()
 	zone_two_checks()
@@ -657,9 +704,8 @@ func lodestone_replays() -> void:
 		"solve:r2", "chest", "gap:E",
 		"solve:r3", "chest",
 	]
-	var rope: Array = ["gap:N", "solve:r4", "chest", "gap:S"]
-	var to_gatehouse: Array = common + rope + [
-		"obj:W", "I", "C0", "gap:N",
+	var to_gatehouse: Array = common + [
+		"obj:W", "I", "C0", "C1", "gap:N", "cross:saw", "gap:N", "solve:r4", "chest",
 		"door:N", "T1", "gap:N",
 		"solve:r7", "chest",
 	]
@@ -685,7 +731,7 @@ func lodestone_replays() -> void:
 		z._bp_sync()
 		_check("%s branch: the lodestone becomes the %s" % [branch, branch], int(z.inv.get(branch, 0)) == 1)
 		# walk back to the cache's entrance: Gatehouse, north pass, workshop, south-west, north, west, Pit Pull or Metal Cache
-		var back: Array = ["gap:S", "gap:S"] if branch == "magnet" else ["gap:S", "gap:W"]
+		var back: Array = ["gap:S", "gap:S", "gap:S"] if branch == "magnet" else ["gap:S", "gap:W"]
 		if branch == "magnet":
 			back += ["gap:W", "gap:N", "gap:W", "gap:W"]
 		for step in back:
@@ -1039,6 +1085,111 @@ func old_save_checks() -> void:
 	c.queue_free()
 
 
+# True when the player can walk to a cell with nothing but their feet.
+func can_walk(z, cell: Vector2i) -> bool:
+	return z.pos == cell or not plan(z, cell).is_empty()
+
+
+# The forest: no way over without a tool, a way over and back for each of six tools, and what trees and fire do.
+func wild_checks() -> void:
+	var far := {"f1": Vector2i(19, 1), "f2": Vector2i(38, 10)}
+	for id in far:
+		var z = in_room(id)
+		_check("%s cannot be crossed on foot" % id, not can_walk(z, far[id]))
+		play_keys(z, solutions[id])
+		_check("%s still cannot be, with its crates in place" % id, not can_walk(z, far[id]))
+		failures.clear()
+		_check("the %s puzzle leads to its chest" % id, run_step(z, "chest"), str(failures))
+		z.queue_free()
+	for tool in CROSSING:
+		var id: String = "f1" if tool in ["saw", "tether", "ladder"] else "f2"
+		var z = in_room(id, [tool])
+		failures.clear()
+		_check("the %s gets over %s" % [ZONE.ITEM_NAMES[tool], id], cross(z, tool) and goto_cell(z, far[id]), str(failures))
+		var side: String = "N" if id == "f1" else "E"
+		z._move(side)
+		var other: String = z.cur
+		_check("and out to the %s" % ("North Pass" if id == "f1" else "East Thicket"), other == ("r4" if id == "f1" else "r5"), other)
+		# back in from the far side, with everything as it was at first
+		z._move({"N": "S", "E": "W"}[side])
+		z._reset_room()
+		failures.clear()
+		_check("a reset on the far side stays there, and the %s leads back" % ZONE.ITEM_NAMES[tool], z.pos == far[id] and not can_walk(z, z.ROOMS[id]["spawn"]) and cross(z, tool, true) and goto_cell(z, z.ROOMS[id]["spawn"]), "at %s %s" % [z.pos, failures])
+		z.queue_free()
+	var ring = in_room("f1")
+	ring.pos = Vector2i(38, 3)
+	ring._move("E")
+	_check("the two sides of the forest meet beyond the river", ring.cur == "f2" and ring.pos == Vector2i(30, 1), "%s %s" % [ring.cur, ring.pos])
+	ring.queue_free()
+
+	# one tree takes the next, and undo stands them up again
+	var t = in_room("f1", ["saw"])
+	var before: Dictionary = t.rooms["f1"]["tiles"].duplicate()
+	cross(t, "saw")
+	_check("the bank tree knocks over the islet tree", t.rooms["f1"]["tiles"][Vector2i(17, 13)] == "e" and t.rooms["f1"]["tiles"][Vector2i(17, 10)] == "e" and t.rooms["f1"]["tiles"][Vector2i(17, 7)] == "Q")
+	SaveGame.write(t, 0)
+	var t2 = ZONE.new()
+	root.add_child(t2)
+	_check("a bridge of trees is still there after a save", SaveGame.load_slot(t2, 0) == "" and t2.rooms["f1"]["tiles"] == t.rooms["f1"]["tiles"] and can_walk(t2, far["f1"]))
+	SaveGame.delete_slot(0)
+	t2.queue_free()
+	t._undo()
+	_check("undo stands the trees up again", t.rooms["f1"]["tiles"] == before)
+	goto_cell(t, Vector2i(16, 13))
+	t._move("N")
+	t._use_tool("saw")
+	_check("a tree with nothing to reach falls short", not can_walk(t, far["f1"]) and t.rooms["f1"]["tiles"][Vector2i(16, 9)] == "Q")
+	t.queue_free()
+
+	# fire takes the crates it touches, and the trees
+	var f = in_room("f2", ["torch"])
+	f.rooms["f2"]["boxes"][Vector2i(14, 10)] = true
+	f.rooms["f2"]["boxes"][Vector2i(15, 10)] = true
+	var crates: int = f.rooms["f2"]["boxes"].size()
+	cross(f, "torch")
+	var left := 0
+	for c in f.rooms["f2"]["tiles"]:
+		left += int(f.rooms["f2"]["tiles"][c] == "r")
+	_check("fire burns every bramble it can reach, and the crate beside them", not f.rooms["f2"]["boxes"].has(Vector2i(15, 10)) and f.rooms["f2"]["boxes"].has(Vector2i(14, 10)) and f.rooms["f2"]["boxes"].size() == crates - 1 and f.rooms["f2"]["tiles"][Vector2i(20, 14)] == ",", "%d brambles left" % left)
+	f._undo()
+	_check("undo puts the fire out", f.rooms["f2"]["boxes"].size() == crates)
+	f.queue_free()
+
+	# the ladder is one ladder
+	var l = in_room("f1", ["ladder"])
+	cross(l, "ladder")
+	_check("hanging the ladder again takes it from where it was", l.rooms["f1"]["tiles"][Vector2i(30, 13)] == "c" and l.rooms["f1"]["tiles"][Vector2i(30, 6)] == "H")
+	l.queue_free()
+
+	# every mini-game board: its solution works, no shorter play does by accident, and giving up costs nothing
+	var bad := []
+	for kind in ["vine", "rock", "log"]:
+		for board in load("res://prototype/game/obstacle_panel.gd").boards()[kind]:
+			var P = load("res://prototype/game/obstacle_panel.gd")
+			if P.solved(kind, board, []) or P.solved(kind, board, board["solution"].slice(0, -1)) or not P.solved(kind, board, board["solution"]):
+				bad.append(kind)
+			if kind == "rock" and board["solution"].size() != int(board["limit"]):
+				bad.append("rock limit")
+			if kind == "vine":
+				# whatever is pulled first, something can always be pulled next
+				var hist := []
+				while hist.size() < board["vines"].size() and not bad.has("vine stuck"):
+					var can: Array = P.state(kind, board, hist).filter(func(i): return P.blocked_by(board, P.state(kind, board, hist), i) < 0)
+					if can.is_empty():
+						bad.append("vine stuck")
+					else:
+						hist.append(can[hist.size() % can.size()])
+	_check("every vine, rock and log board can be finished", bad.is_empty(), str(bad))
+	var g = in_room("f2", ["cutter"])
+	goto_cell(g, Vector2i(16, 7))
+	g._move("E")
+	g._use_tool("cutter")
+	var opened: bool = not g.play.is_empty()
+	g.ObstaclePanel.act(g, "leave")
+	_check("the sickle opens the vine game, and leaving it changes nothing", opened and g.play.is_empty() and g.rooms["f2"]["tiles"][Vector2i(17, 7)] == "v")
+	g.queue_free()
+
+
 func _clear_saves() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(SaveGame.dir))
 	var d := DirAccess.open(SaveGame.dir)
@@ -1060,7 +1211,7 @@ func save_checks() -> void:
 	failures.clear()
 	var head: Array = ["solve:r0", "chest", "gap:E", "solve:r1", "chest", "gap:S",
 		"solve:r2", "chest", "gap:E", "solve:r3", "chest"]
-	var tail: Array = ["obj:W", "I", "C0", "gap:N", "door:N", "T1", "gap:N", 		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E"]
+	var tail: Array = ["obj:W", "I", "C0", "gap:E", "cross:hammer", "gap:E", "gap:N", "door:N", "T1", "gap:N", "solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E"]
 	var nodes: Array = []
 
 	# fresh game
@@ -1760,7 +1911,7 @@ func layout_checks() -> void:
 		var cell := Vector2i(2, 3)
 		if z._room_cell_at(origin + (Vector2(cell) + Vector2(0.5, 0.5)) * l.tile) != cell or z._room_cell_at(origin - Vector2(1, 1)) != Vector2i(-1, -1):
 			say.call("room mouse cell")
-		if not l.room_area.encloses(Rect2(origin, Vector2(z._cols(), z._rows()) * l.tile)):
+		if z.ROOMS[z.cur]["biome"] == "" and not l.room_area.encloses(Rect2(origin, Vector2(z._cols(), z._rows()) * l.tile)):
 			say.call("room leaves its area")
 		if z._bp_cell_at(full.pt(BackpackScreen.GRID_ORIGIN + (Vector2(cell) + Vector2(0.5, 0.5)) * BackpackScreen.CELL)) != cell:
 			say.call("backpack mouse cell")

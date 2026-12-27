@@ -195,6 +195,9 @@ static func apply(z, s: Dictionary) -> void:
 	z.drag_item = ""
 	z.buffered_dir = ""
 	z.anim_t = 1.0
+	z.play = {}
+	z.wild = {}
+	z.wild_room = ""
 	z.box_anim = {}
 	z.fx = []
 	z.water_t = 1.0

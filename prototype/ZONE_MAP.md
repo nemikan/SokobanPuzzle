@@ -43,6 +43,25 @@ and writes the room files. A doorway with no cell in LINKS sits in the middle of
 Gates ("g") open when the room they sit in is solved. Obstacles ("o", "v", "l") open with the right tool.
 The bag door ("k") opens when the bag board is solved.
 
+## Whisperwood (f1 Riverbend, f2 Briar Wood)
+
+Two outdoor areas, 40 cells wide, that wrap round the keep. The camera follows the player. The Workshop's north door leads to
+Riverbend and its east door to Briar Wood; past the river is the North Pass (r4), past the thicket the East Thicket (r5), and the
+far sides of the two areas meet, so there is a way round in either direction. Layouts and proofs: `tools/wild_layouts.py`. Rules
+and drawing: `game/wild.gd`. Art: `tools/forest_art.py`.
+
+| Area | Ways over (each tested both ways in `wild_checks`) | Chest |
+|---|---|---|
+| f1 | Axe: a bank tree that knocks over a tree on an islet (columns 17 and 23). Grapple: posts or trees within seven cells. Rope Ladder: up the cliff, along the ridge, down again | on an island in the pond, reached over floating crates |
+| f2 | Torch: the southern brambles (the lobe by the chest is on its own). Hammer: two rocks in the gully. Sickle: the vines in the arch | in the heart of the thicket, behind a gate the four plates open |
+
+A reset puts the player back where they came in, so nobody is stranded on the far side: the tool that led over leads back.
+Vines, rock and logs, here and in every other room, open a mini-game (`game/obstacle_panel.gd`, boards from
+`tools/obstacle_boards.py`). The Rope Ladder and the Torch still work on them directly.
+
+Every chest is part of its room's puzzle: behind an inner gate, on ground the puzzle opens, or chained to the plates
+(`"chained"` in room_layouts.py). build_rooms.py refuses a layout whose chest can be walked to at the start.
+
 ## Items and recipes
 
 `items.json` is the one list of items and recipes: names, tooltip text, backpack shapes and what combines into what. The

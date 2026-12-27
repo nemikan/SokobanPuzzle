@@ -15,8 +15,9 @@ WILD = {
     "f1": {
         "name": "Riverbend", "biome": "forest", "spawn": [19, 22],
         "hint": "The river runs wide here. The trees along the bank are tall, and some lean over the water.",
-        "goal": {"solve": False, "reach": [[5, 18]]},  # the chest's island, on floating crates
-        "proofs": [("the chest's island is out of reach without its crates", {"solve": False, "reach": [[5, 18]]}, "b", False)],
+        "goal": {"solve": False, "reach": [[6, 18]]},  # the chest's island, on floating crates
+        "work": [13, [13, 16]],  # the pond lies in columns 0 to 13; the search starts at (13, 16) and stays inside them
+        "proofs": [("the chest's island is out of reach without its crates", {"solve": False, "reach": [[6, 18]]}, "b", False)],
         "rows": [
             "###################.####################",
             "#######....#####.....######......#######",
@@ -24,30 +25,31 @@ WILD = {
             "###....t........t...........t...........",
             "###.......t..........t...........t...###",
             "####...###.........#........#........###",
-            "#####..###.y...###...t..#####cccc#######",
-            "#~~~~~...~..~~~~......~~~~~##....#######",
+            "#####..###.....###..yt..#####cccc#######",
+            "#~~~~~...~..~~~~......~t~~~##....#######",
             "~~~~~~~~~~~~~~~~~~~~~~~~~~~##....#######",
             "~~~~~~~~t~~~~~~~~~~~~~~~~~~##....#######",
             "~~~~~~~~~~~~~~~~~t~~~~~t~~~##....#######",
             "~~~~~~~~~~~..~~~~~~~~~~~~~~##....#######",
-            "#.......t.......t.........t##....#######",
+            "########t##.#...t.........t##....#######",
             "#................t.....t....#cccc#######",
-            "#.b.b#..................t...#.....######",
-            "#...~~..~~.......t................######",
-            "#..~~~~~~......t....t.......t.....######",
-            "#.~~.C.~~~........................######",
-            "#.~~...~~~....#####.######..t....#######",
-            "#.~~~~~~~.....%%%%%.%%%%%##.....########",
-            "##..~~~~~~#...%%%%%.%%%%%###...#########",
-            "#.....bb......%%%%%.%%%%%###############",
-            "#............#%%%%%.%%%%%###############",
+            "#.b.b#..............y...t...#.....######",
+            "#....~~..~~......t................######",
+            "#...~~~~~~.....t....t.......t.....######",
+            "#..~~C..~~~.......................######",
+            "#..~~...~~~...#####.######..t....#######",
+            "#..~~~~~~~....%%%%%.%%%%%##.....########",
+            "#.#..~~~~~~#..%%%%%.%%%%%###...#########",
+            "#......bb.....%%%%%.%%%%%###############",
+            "#.............%%%%%.%%%%%###############",
             "###################.####################",
         ],
     },
     "f2": {
         "name": "Briar Wood", "biome": "forest", "spawn": [1, 10],
-        "hint": "Dry brambles as tall as a house. One spark would run through all of them, and whatever touches them.",
+        "hint": "Dry thorns, as tall as a house. One spark would run through all of it.",
         "goal": {},
+        "work": [13, [1, 10]],
         "proofs": [("the heart of the thicket stays shut until every plate holds a crate", {"solve": False, "reach": [[19, 10]]}, "p", False)],
         "rows": [
             "##############################.#########",
@@ -77,6 +79,20 @@ WILD = {
 }
 
 
+def walk(rows, a, b):
+    """The keys that walk from a to b over open floor."""
+    todo, seen = [(tuple(a), "")], {tuple(a)}
+    for (x, y), keys in todo:
+        if [x, y] == b:
+            return keys
+        for k, dx, dy in (("N", 0, -1), ("S", 0, 1), ("W", -1, 0), ("E", 1, 0)):
+            n = (x + dx, y + dy)
+            if n not in seen and rows[n[1]][n[0]] == ".":
+                seen.add(n)
+                todo.append((n, keys + k))
+    raise RuntimeError(f"no walk from {a} to {b}")
+
+
 def main():
     out = {}
     for rid, room in WILD.items():
@@ -87,16 +103,20 @@ def main():
         walls = str.maketrans("%trcyvo", "#######")
         plain = ["#" + r[1:-1].translate(walls) + "#" if 0 < y < len(rows) - 1 else "#" * w for y, r in enumerate(rows)]
         base = {"id": rid, "rows": plain, "spawn": room["spawn"], "pieces": [], "weight": 3, "max": 400000}
-        res = solve_jobs([{**base, **room["goal"]}])[0]
+        # the crates stay in the puzzle's own corner: a wall there for the search is only open grass in the game
+        edge, start = room["work"]
+        near = [row[:edge + 1] + "#" for row in plain]
+        res = solve_jobs([{**base, "rows": near, "spawn": start, **room["goal"]}])[0]
         assert res["solved"], f"{rid}: no solution (states {res['states']}, gave up {res['limit']})"
-        print(f"{rid} {room['name']}: solved, {len(res['path'])} keys, {res['actions']} pushes")
+        keys = walk(plain, room["spawn"], start) + res["path"]
+        print(f"{rid} {room['name']}: solved, {len(keys)} keys, {res['actions']} pushes")
         for text, change, solid, want in room["proofs"]:
             left = [r.replace(solid, "." if solid == "b" else "p") for r in plain]
             r2 = solve_jobs([{**base, "rows": [r.replace("b", "#") for r in plain] if solid == "p" else left, **change}])[0]
             assert not r2["limit"] and r2["solved"] == want, f"{rid}: {text}"
             print("    proved:", text)
         out[rid] = {"name": room["name"], "biome": room["biome"], "spawn": room["spawn"], "hint": room["hint"], "rows": rows,
-                    "solution": res["path"], "pushes": res["actions"], "chest": make_panel(rid), "pieces": [], "glue": 1, "gale": 1}
+                    "solution": keys, "pushes": res["actions"], "chest": make_panel(rid), "pieces": [], "glue": 1, "gale": 1}
     (ROOT / "wild_rooms.json").write_text(json.dumps(out, indent=1), encoding="utf-8", newline="\n")
 
 

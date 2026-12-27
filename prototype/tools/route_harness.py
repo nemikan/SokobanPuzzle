@@ -22,13 +22,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 RECIPES = {r["out"]: Counter(r["ins"]) for r in json.loads((ROOT / "items.json").read_text(encoding="utf-8"))["recipes"]}
 CHESTS = {}
-for name in ("rooms.json", "side_rooms.json"):
+for name in ("rooms.json", "side_rooms.json", "wild_rooms.json"):
     for rid, room in json.loads((ROOT / name).read_text(encoding="utf-8")).items():
         if room["chest"].get("item"):
             CHESTS[rid] = [room["chest"]["item"], *room["chest"].get("also", [])]
 BAG_TOOLS = {"hammer", "saw", "cutter"}
 # any one of these opens a way into the Gatehouse: the boulder, the vines, the log, the Oil Arch, the Glue Gap
 INTO_GATEHOUSE = {"hammer", "ladder", "repulsor", "cutter", "tether", "torch", "saw", "oil", "glue"}
+# the far side of the forest: over the river, through the thicket, or round by way of the Gatehouse
+OVER = INTO_GATEHOUSE | {"torch"}
 CHEST_TOOL = {"r9": "repulsor", "r10": "magnet", "r13": "glue", "r14": "gale"}
 VALVE_HALL = {"hammer", "ladder", "saw", "tether", "cutter", "torch"}
 
@@ -38,9 +40,11 @@ V1_CHESTS = {"r0": "shaft", "r1": "lodestone", "r2": "head", "r3": "shaft", "r4"
              "r8": "pyre", "r9": "head", "r10": "rope", "r13": "pyre", "r14": "pyre"}
 
 
-def in_reach(rid, tools):
+def in_reach(rid, tools, forest=True):
     if rid == "r7":
         return bool(tools & INTO_GATEHOUSE)
+    if forest and rid in ("r4", "r5", "r8", "r9") and not tools & OVER:
+        return False
     return rid not in CHEST_TOOL or CHEST_TOOL[rid] in tools
 
 
@@ -94,7 +98,7 @@ def v1_states():
         items, tools, taken = todo.pop()
         parts, out = Counter(dict(items)), []
         for rid, item in V1_CHESTS.items():
-            if rid not in taken and in_reach(rid, tools):
+            if rid not in taken and in_reach(rid, tools, forest=False):
                 out.append((parts + Counter([item]), tools, taken | {rid}))
         for tool, ins in V1_RECIPES.items():
             if tool not in tools and all(parts[i] >= n for i, n in Counter(ins).items()):

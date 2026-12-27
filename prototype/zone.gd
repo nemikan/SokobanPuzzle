@@ -9,6 +9,8 @@ const TILE := 48  # 3x the 16px art: whole-pixel scale, the same for every room,
 const ORIGIN := Vector2(0, 0)
 const COLS := 21  # the largest room; each room's own size is in ROOMS[id]["w"] and ["h"]
 const ROWS := 12
+const WILD_COLS := 48  # an outdoor area is larger than the screen, and the camera follows the player
+const WILD_ROWS := 30
 const STEP_DELAY := 0.12
 const UNDO_LIMIT := 400
 const BAG_W := 6
@@ -31,8 +33,13 @@ var LINKS := [
 	["r0", "E", "r1", "W", "g"],
 	["r1", "S", "r2", "N", "g"],
 	["r2", "E", "r3", "W", "g"],
-	["r3", "N", "r4", "S", "."],
-	["r3", "E", "r5", "W", "."],
+	# Whisperwood wraps round the keep. Each Workshop door leads to its own side of it, and the two sides meet past the river
+	# and the thicket, so there is more than one way round.
+	["r3", "N", "f1", "S", "."],
+	["r3", "E", "f2", "W", "."],
+	["f1", "N", "r4", "S", "."],
+	["f2", "E", "r5", "W", "."],
+	["f1", "E", "f2", "N", ".", [39, 3], [30, 0]],
 	["r3", "S", "r6", "N", "."],
 	["r4", "N", "r7", "S", "o"],
 	["r4", "E", "r5", "N", "."],
@@ -174,6 +181,11 @@ var message_time := 0.0
 var cooldown := 0.0
 var anim_t := 1.0
 var player_from := Vector2i(2, 4)
+var anim_len := ANIM_TIME  # how long the current step takes; a grapple's pull takes longer
+var wild := {}  # what is falling, burning or being pulled just now (game/wild.gd)
+var wild_birds: Array = []
+var wild_room := ""  # the area the birds were set out in
+var play := {}  # the open obstacle mini-game (game/obstacle_panel.gd), or {}
 var box_anim := {}
 var buffered_dir := ""  # one turn pressed during a step, applied when the step ends
 var tool_sel := 0  # the quick slot the bumpers have selected; the right trigger uses its tool
@@ -252,7 +264,14 @@ func layout() -> RefCounted:
 
 # Screen position of the current room's top left corner.
 func _room_origin() -> Vector2:
-	return layout().room_origin(_cols(), _rows())
+	var l := layout()
+	var size: Vector2 = Vector2(_cols(), _rows()) * l.tile
+	if size.x <= l.room_area.size.x and size.y <= l.room_area.size.y:
+		return l.room_origin(_cols(), _rows())
+	# larger than the screen: the player stays in the middle until the camera reaches an edge
+	var eye: Vector2 = (Vector2(player_from).lerp(Vector2(pos), _ease()) + Vector2(0.5, 0.5)) * l.tile
+	var spare: Vector2 = l.room_area.size - size
+	return l.room_area.position + ((l.room_area.size * 0.5 - eye).clamp(spare, Vector2.ZERO) / l.scale).round() * l.scale
 
 
 func _load_rooms() -> void:
@@ -262,7 +281,7 @@ func _load_rooms() -> void:
 		return
 	# side areas (hand-made, not from build_rooms.py) live in side_rooms.json and are linked in LINKS
 	# zone 2 (written by build_rooms.py) has its own file
-	for path in ["res://prototype/side_rooms.json", "res://prototype/zone2_rooms.json"]:
+	for path in ["res://prototype/side_rooms.json", "res://prototype/zone2_rooms.json", "res://prototype/wild_rooms.json"]:
 		var more = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if typeof(more) == TYPE_DICTIONARY:
 			data.merge(more, true)
@@ -281,6 +300,7 @@ func _load_rooms() -> void:
 			"glue": int(d.get("glue", 0)),
 			"gale": int(d.get("gale", 0)),
 			"zone": int(d.get("zone", 1)),
+			"biome": d.get("biome", ""),
 		}
 
 
@@ -305,10 +325,12 @@ func _rows(id: String = "") -> int:
 func _check_layouts() -> void:
 	for id in ROOMS:
 		var rows: Array = ROOMS[id]["rows"]
-		if rows.size() > ROWS or rows.size() < 3:
-			push_error("%s has %d rows, expected 3 to %d" % [id, rows.size(), ROWS])
+		var wild: bool = ROOMS[id].get("biome", "") != ""
+		var most_rows := WILD_ROWS if wild else ROWS
+		if rows.size() > most_rows or rows.size() < 3:
+			push_error("%s has %d rows, expected 3 to %d" % [id, rows.size(), most_rows])
 		for row in rows:
-			if (row as String).length() != int(ROOMS[id]["w"]) or int(ROOMS[id]["w"]) > COLS:
+			if (row as String).length() != int(ROOMS[id]["w"]) or int(ROOMS[id]["w"]) > (WILD_COLS if wild else COLS):
 				push_error("%s has a row of length %d, which does not match its width %d: %s" % [id, (row as String).length(), int(ROOMS[id]["w"]), row])
 
 
@@ -474,7 +496,10 @@ func _wet(t: String) -> bool:
 
 # Where the player can stand: open floor, or a crate that floats in water.
 func _can_stand(r: Dictionary, p: Vector2i) -> bool:
-	return r["boxes"].has(p) if _wet(r["tiles"].get(p, "#")) else _floor(r, p) and not r["boxes"].has(p)
+	var t: String = r["tiles"].get(p, "#")
+	if t in Wild.WALK:
+		return true
+	return r["boxes"].has(p) if _wet(t) else _floor(r, p) and not r["boxes"].has(p)
 
 
 func _turn_wheel(at: Vector2i) -> void:
@@ -494,7 +519,7 @@ func _turn_wheel(at: Vector2i) -> void:
 
 # Plain floor: "." and a bridged gap "j" (a fused crate wedged across a deep gap, walkable like floor).
 func _plain(t: String) -> bool:
-	return t == "." or t == "j"
+	return t == "." or t == "j" or t == ","
 
 
 func _beam_lit(r: Dictionary) -> bool:
@@ -700,6 +725,7 @@ func _snapshot() -> void:
 
 
 func _start_anim(from: Vector2i) -> void:
+	anim_len = ANIM_TIME
 	player_from = from
 	anim_t = 0.0
 	box_anim = {}
@@ -717,6 +743,10 @@ func _show(text: String) -> void:
 
 func _process(delta: float) -> void:
 	Effects.update(self, delta)
+	if wild_room != cur:
+		wild_room = cur
+		Wild.enter(self)
+	Wild.update(self, delta)
 	bump_t = minf(1.0, bump_t + delta / 0.16)
 	water_t = minf(1.0, water_t + delta / 0.5)
 	if not solved_seen.has(cur):
@@ -751,7 +781,11 @@ func _process(delta: float) -> void:
 	if cooldown > 0.0:
 		cooldown -= delta
 	if anim_t < 1.0:
-		anim_t = minf(1.0, anim_t + delta / ANIM_TIME)
+		anim_t = minf(1.0, anim_t + delta / anim_len)
+	if not play.is_empty():
+		ObstaclePanel.input(self, delta)
+		queue_redraw()
+		return
 	if panel_open:
 		_panel_input()
 		queue_redraw()
@@ -1022,6 +1056,8 @@ func _zone_of(id: String) -> int:
 func _enter(e: Dictionary) -> void:
 	cur = e["to"]
 	pos = e["arrive"]
+	if ROOMS[cur].get("biome", "") != "":
+		rooms[cur]["entry"] = pos  # a reset out here brings the player back to where they came in
 	anim_t = 1.0
 	box_anim = {}
 	SaveGame.autosave(self)
@@ -1054,7 +1090,7 @@ func _interact() -> void:
 			_show("The chest is empty.")
 			return
 		if ROOMS[cur]["chest"].get("needs_room", false) and not _solved(cur):
-			_show("The chest is locked. Solve the crate in this room first.")
+			_show("The chest is chained shut. The chains run down through the floor to the plates.")
 			return
 		panel_open = true
 		panel_room = cur
@@ -1075,6 +1111,8 @@ func _use_tool(tool: String) -> void:
 	var target: Vector2i = pos + DIR_VEC[facing]
 	var r: Dictionary = rooms[cur]
 	var t: String = r["tiles"].get(target, "#")
+	if Wild.use_tool(self, tool):
+		return
 	if tool == "gale":
 		if int(r.get("gale_left", 0)) < 1:
 			_show("The Feather Fan has worn out its gusts here. Reset the room to refill it.")
@@ -1140,6 +1178,10 @@ func _use_tool(tool: String) -> void:
 		else:
 			r["boxes"][mv["to"]] = kind
 			_show("The %s moves the crate." % ITEM_NAMES[tool] + (" Crates solved." if _solved(cur) else ""))
+		return
+	if _tool_works(tool, t) and ObstaclePanel.KIND.has(t) and tool != "ladder" and tool != "torch":
+		# these take some doing: the tool opens a mini-game, and finishing it clears the way
+		ObstaclePanel.open(self, target, t)
 		return
 	if _tool_works(tool, t):
 		_snapshot()
@@ -1575,6 +1617,10 @@ func _input(event: InputEvent) -> void:
 	if home != "":
 		HomeScreen.mouse(self, event)
 		return
+	if not play.is_empty() and not pause_open and event is InputEventMouse:
+		ObstaclePanel.mouse(self, event)
+		queue_redraw()
+		return
 	if panel_open and not pause_open and event is InputEventMouse:
 		_panel_mouse(event)
 		return
@@ -1808,6 +1854,8 @@ const HomeScreen := preload("res://prototype/game/home_screen.gd")
 const ChestPanel := preload("res://prototype/game/chest_panel.gd")
 const PipePanel := preload("res://prototype/game/panels/pipe_panel.gd")
 const CraftScreens := preload("res://prototype/game/craft_screens.gd")
+const Wild := preload("res://prototype/game/wild.gd")
+const ObstaclePanel := preload("res://prototype/game/obstacle_panel.gd")
 const Effects := preload("res://prototype/game/effects.gd")
 const Laser := preload("res://prototype/game/laser.gd")
 const Controls := preload("res://prototype/game/controls.gd")
@@ -2018,9 +2066,13 @@ func _undo() -> void:
 
 func _reset_room() -> void:
 	_snapshot()
+	var entry: Vector2i = rooms[cur].get("entry", ROOMS[cur]["spawn"])
 	rooms[cur] = _fresh_room(cur)
 	_return_room_items(cur)
-	pos = ROOMS[cur]["spawn"]
+	pos = entry
+	if ROOMS[cur].get("biome", "") != "":
+		rooms[cur]["entry"] = entry
+	wild = {}
 	anim_t = 1.0
 	box_anim = {}
 	_show("Room reset. Crafted tools and collected items stay. Items dropped here are back in your bag.")
@@ -2249,7 +2301,9 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 		_spr("crate", rect, tint)
 		draw_rect(Rect2(rect.position + Vector2(rect.size.x * 0.5 - 1, 4), Vector2(2, rect.size.y - 8)), Color(0.12, 0.09, 0.07))
 		return
-	if OVERLAY_TILES.has(t):
+	if ROOMS[cur].get("biome", "") != "":
+		pass  # the ground is already painted (game/wild.gd)
+	elif OVERLAY_TILES.has(t):
 		_spr(floor_name, rect, tint)  # overlay images are see-through: the floor goes under them
 	match t:
 		"#":
@@ -2312,9 +2366,17 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 		"s":
 			_spr("switch", rect, tint)
 		"C":
-			_spr(floor_name, rect, tint)
+			if ROOMS[cur].get("biome", "") == "":
+				_spr(floor_name, rect, tint)
 			var opened: bool = collected.has(cur + ":chest")
 			_spr("chest_open" if opened else "chest", rect, tint)
+			if not opened and ROOMS[cur]["chest"].get("needs_room", false) and not _solved(cur):
+				# chained to the plates: the chains drop away when the last one is pressed
+				for k in 7:
+					for side in [-1.0, 1.0]:
+						var link := rect.get_center() + Vector2(side * (k - 3) * 7.0, (k - 3) * 6.0 + 3.0)
+						draw_rect(Rect2(link - Vector2(4, 3), Vector2(8, 6)), Color(0.16, 0.17, 0.22))
+						draw_rect(Rect2(link - Vector2(3, 2), Vector2(6, 3)), Color(0.72, 0.75, 0.82))
 			# the item sits above the chest, so the player can read what it holds
 			var bob := 0.0 if opened else sin(Time.get_ticks_msec() / 400.0 + p.x) * 1.5
 			_draw_icon(ROOMS[cur]["chest"]["item"], Rect2(rect.position + Vector2(13, -2 + bob), Vector2(22, 22)))
@@ -2461,7 +2523,10 @@ func _draw() -> void:
 	draw_rect(Rect2(ORIGIN - Vector2(8, 8), Vector2(_cols() * TILE + 16, _rows() * TILE + 16)), OUTLINE)
 
 	var tint := _room_tint(cur)
-	for p in tiles:
+	var outdoors := Wild.is_wild(self, cur)
+	if outdoors:
+		Wild.ground(self, tiles)
+	for p in ({} if outdoors else tiles):
 		var rect := Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE))
 		_draw_map_tile(p, tiles[p], rect, tiles, tint)
 		if tiles[p] == ".":
@@ -2471,12 +2536,13 @@ func _draw() -> void:
 				draw_rect(rect.grow(-6), Color(0.25, 0.18, 0.1, 0.06))
 			elif hv == 4:
 				draw_rect(rect.grow(-10), Color(1.0, 0.97, 0.9, 0.07))
-	_draw_motes(tint)
+	if not outdoors:
+		_draw_motes(tint)
 	Laser.draw(self, rooms[cur])  # the beam, its glow, flicker and sparks (game/laser.gd)
 
 	# vignette: darker edges give the room a lit centre
 	# a soft falloff toward the walls: more, fainter steps than before, so the light reads as a pool in the middle
-	for i in 16:
+	for i in (0 if outdoors else 16):
 		draw_rect(Rect2(ORIGIN + Vector2(i, i), Vector2(_cols() * TILE - 2 * i, _rows() * TILE - 2 * i)), Color(0, 0, 0, 0.035), false, 1.0)
 
 	# dropped items lie on the floor until you walk over them
@@ -2508,6 +2574,9 @@ func _draw() -> void:
 		if tiles[p] == "a":
 			_draw_arch(Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE)))
 
+	if outdoors:
+		Wild.tall(self, tiles, false)
+
 	# player: idle, two walk frames, or two push frames while a crate moves
 	var col := 0
 	if anim_t < 1.0:
@@ -2520,6 +2589,9 @@ func _draw() -> void:
 	var pf := (Vector2(player_from).lerp(Vector2(pos), _ease()) * TILE / art_px).round() * art_px
 	var nudge := bump_dir * sin(bump_t * PI) * 4.0 if bump_t < 1.0 else Vector2.ZERO
 	_draw_player(ORIGIN + pf + Vector2(TILE, TILE) * 0.5 + nudge.round(), col)
+	if outdoors:
+		Wild.tall(self, tiles, true)
+		Wild.life(self, tiles)
 	Effects.draw(self)
 	draw_set_transform(Vector2.ZERO)
 	_draw_sequence_clue(font)
@@ -2531,7 +2603,7 @@ func _draw() -> void:
 	PlayHud.banner(self, font, "%s" % ROOMS[cur]["name"])
 	PlayHud.zone_title(self, font, ZONE_NAMES.get(_zone_of(cur), ""))
 
-	if not (bp_open or bag_open or panel_open or menu_open or won) and hover_cell != Vector2i(-1, -1):
+	if not (bp_open or bag_open or panel_open or menu_open or won or not play.is_empty()) and hover_cell != Vector2i(-1, -1):
 		var hinfo := _cell_info(hover_cell)
 		if not hinfo.is_empty():
 			_draw_tooltip(hinfo, get_viewport().get_mouse_position() + Vector2(18, 18) * l.m)
@@ -2541,6 +2613,8 @@ func _draw() -> void:
 		PauseMenu.draw(self, _font(), pause_cursor, pause_view)
 	if panel_open:
 		_draw_panel(font)
+	if not play.is_empty():
+		ObstaclePanel.draw(self, font)
 	if bp_open:
 		_draw_backpack(font)
 	if bag_open:

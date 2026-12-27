@@ -39,13 +39,15 @@ static func shapes() -> Dictionary:
 	return out
 
 
-# Each recipe: {"out", "ins": [two item ids], "desc", "line"}.
+# Each recipe: {"out", "ins": [two item ids], "desc", "line"}, and "via" (an item that must be held but is not used up)
+# when items.json gives one.
 static func recipes() -> Array:
 	var names := field("name")
 	var out := []
 	for r in data()["recipes"]:
-		out.append({"out": r["out"], "ins": r["ins"], "desc": r["desc"],
-			"line": "%s = %s + %s" % [names[r["out"]], names[r["ins"][0]], names[r["ins"][1]]]})
+		var rec: Dictionary = r.duplicate(true)
+		rec["line"] = "%s = %s + %s" % [names[r["out"]], names[r["ins"][0]], names[r["ins"][1]]]
+		out.append(rec)
 	return out
 
 

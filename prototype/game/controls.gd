@@ -19,8 +19,10 @@ const BUTTONS := {
 	"move_left": JOY_BUTTON_DPAD_LEFT,
 	"move_right": JOY_BUTTON_DPAD_RIGHT,
 	"rotate": JOY_BUTTON_X,  # inside the backpack and bag board: X turns a piece (inspect is X in the room)
-	"flip": JOY_BUTTON_LEFT_SHOULDER,  # inside the backpack: a bumper flips a piece
+	"flip": JOY_BUTTON_LEFT_STICK,  # inside the backpack: pressing the left stick flips a piece
 	"pickup": JOY_BUTTON_Y,  # inside the backpack: Y drops an item (it closes the backpack in the room)
+	"quick_assign": JOY_BUTTON_BACK,  # inside the backpack: puts the item under the cursor in the selected quick slot
+	"combine": JOY_BUTTON_RIGHT_STICK,  # inside the backpack: press the right stick on one item, then on a second to combine them
 }
 
 

@@ -15,7 +15,7 @@ const SLOTS := 3
 # Zone variables that make up a save. A new persistent variable in zone.gd must be listed here.
 const FIELDS := [
 	"cur", "pos", "facing", "rooms", "inv", "collected", "panels", "aug_saw", "gate2_open", "won",
-	"bag_rot", "bag_placed", "bp_layout", "floor_items", "hero",
+	"bag_rot", "bag_placed", "bp_layout", "floor_items", "hero", "quick",
 ]
 
 # What each chest held in version 1. Chests hold other things now, so an old save is given whatever its opened chests
@@ -173,7 +173,11 @@ static func capture(z) -> Dictionary:
 
 static func apply(z, s: Dictionary) -> void:
 	for f in FIELDS:
-		z.set(f, s[f])
+		if s.has(f):
+			z.set(f, s[f])
+	# saves made before quick slots have none: they start with the default tools in their slots
+	if not s.has("quick"):
+		z.quick = z.DEFAULT_QUICK.duplicate()
 	z._set_hero(z.hero)
 	# rebuild any room the save does not hold (a room added later), and fit the zone's own helpers
 	var rooms := {}

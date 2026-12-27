@@ -97,14 +97,14 @@ static func zone_title(z, font: Font, title: String) -> void:
 static func draw(z, font: Font) -> void:
 	var l = z.layout()
 	_column(z, Surface.new(z, l.column.position, l.col_k), font, l.column_metrics())
-	_bar(z, Surface.new(z, l.bar.position, l.bar_k), font, l.bar_metrics(z.USE_TOOLS.size()))
+	_bar(z, Surface.new(z, l.bar.position, l.bar_k), font, l.bar_metrics(z.QUICK_SLOTS))
 
 
 static func _column(z, u, font: Font, at: Dictionary) -> void:
 	u.draw_rect(Rect2(0, 0, at["w"], at["h"]), COL_BG)
 	var grid: Vector2 = at["grid"]
 	var cell: float = at["cell"]
-	u.draw_string(font, Vector2(grid.x, 36), "BACKPACK", HORIZONTAL_ALIGNMENT_LEFT, -1, 16 if at["w"] < 240.0 else (24 if at["h"] > 900.0 else 16), TEXT)
+	u.draw_string(font, Vector2(grid.x, 36), "BACKPACK", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT)
 	z._draw_bp_grid(u, grid, cell)
 	z._draw_bp_items(u, grid, cell, font, false)
 	# the item card fills the rest of the column: the picture, its name and its line
@@ -146,7 +146,11 @@ static func _extras(z, item: String) -> Array:
 			out.append([made, GOOD])
 			break
 	if z.USE_TOOLS.has(item):
-		out.append(["Use: press %s while facing an obstacle." % z.Items.use_key(z.USE_TOOLS.find(item)), MUTED])
+		var slot: int = z.quick.find(item)
+		if slot >= 0:
+			out.append(["Use: face the obstacle it works on, then use it from its quick slot.", MUTED])
+		else:
+			out.append(["Use: put it in a quick slot first, then face the obstacle it works on.", MUTED])
 	return out
 
 
@@ -166,16 +170,17 @@ static func _bar(z, u, font: Font, at: Dictionary) -> void:
 	# tool slots, centred in the left part of the bar; the icon when crafted, a dark silhouette when not
 	var slots: Array = at["slots"]
 	for i in slots.size():
-		var tool: String = z.USE_TOOLS[i]
-		var have := int(z.inv.get(tool, 0)) > 0
+		var tool: String = z.quick[i]
+		var have := tool != "" and int(z.inv.get(tool, 0)) > 0
 		var r: Rect2 = slots[i]
 		frame(u, r, z.ui_wood, Color.WHITE if have else Color(0.6, 0.6, 0.6, 1.0))
-		var tex: Texture2D = z.item_tex.get(tool, z.placeholder_tex)
-		if have:
-			u.draw_texture_rect(tex, r.grow(-8), false)
-		else:
-			u.draw_texture_rect(tex, r.grow(-8), false, Color(0.5, 0.5, 0.56, 0.45))
-		u.draw_string(font, r.position + Vector2(4, r.size.y + 16), z.Items.use_key(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD if have else MUTED)
+		if tool != "":
+			var tex: Texture2D = z.item_tex.get(tool, z.placeholder_tex)
+			if have:
+				u.draw_texture_rect(tex, r.grow(-8), false)
+			else:
+				u.draw_texture_rect(tex, r.grow(-8), false, Color(0.5, 0.5, 0.56, 0.45))
+		u.draw_string(font, r.position + Vector2(4, r.size.y + 16), z._slot_key(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD if have else MUTED)
 		if i == z.tool_sel:
 			u.draw_rect(r.grow(4), GOLD, false, 3.0)  # the tool the bumpers picked, used by the right trigger
 	# dialogue box: a message when there is one, else the room's hint
@@ -194,13 +199,13 @@ static func prompt(z, font: Font) -> void:
 	var target: Vector2i = z.pos + z.DIR_VEC[z.facing]
 	var t: String = z.rooms[z.cur]["tiles"].get(target, ".")
 	var label := ""
+	var icon: Texture2D = null
 	if t in ["W", "B", "C", "V"] or (t == "U" and int(z.inv.get("handle", 0)) > 0):
 		label = "E"
-	elif z.TOOL_FOR.has(t):
-		var idx: int = z.USE_TOOLS.find(z.TOOL_FOR[t])
-		if idx >= 0:
-			label = z.Items.use_key(idx)
-	if label == "":
+	elif z.TOOL_FOR.has(t) and z.show_hints:
+		# the hints setting marks what works here with the tool's picture, never with its key number
+		icon = z.item_tex.get(z.TOOL_FOR[t], null)
+	if label == "" and icon == null:
 		return
 	var l = z.layout()
 	var corner: Vector2 = z._room_origin() + Vector2(target + Vector2i(1, 0)) * l.tile + Vector2(-30, 4) * l.m
@@ -208,7 +213,10 @@ static func prompt(z, font: Font) -> void:
 	var r := Rect2(0, 0, 26, 26)
 	u.draw_rect(r, CHIP_BG)
 	u.draw_rect(r, GOLD, false, 2.0)
-	u.draw_string(font, r.position + Vector2(6, 19), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+	if icon != null:
+		u.draw_texture_rect(icon, r.grow(-3), false)
+	else:
+		u.draw_string(font, r.position + Vector2(6, 19), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
 
 
 # Prompts: keycaps when the last input was a keyboard, controller buttons when it was a gamepad.

@@ -35,7 +35,7 @@ static func draw(z, font: Font, cursor: int, controls_view: bool) -> void:
 	var u := Surface.new(z, l.over_room_origin(), l.m)
 	var box := CONTROLS_BOX if controls_view else BOX
 	PlayHud.frame(u, box, z.ui_stone)
-	u.draw_string(font, box.position + Vector2(24, 40), "Paused" if not controls_view else "Controls", HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GOLD)
+	u.draw_string(font, box.position + Vector2(24, 40), "Paused" if not controls_view else "Controls", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
 	if controls_view:
 		var y := box.position.y + 80.0
 		for line in CONTROLS:

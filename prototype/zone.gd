@@ -151,6 +151,7 @@ var bag_placed := {}
 var bp_open := false
 var bp_cursor := Vector2i(0, 0)
 var bp_sel := ""
+var bp_combine := ""  # the first item picked for a combine in the backpack; the next item picked completes it
 # mouse drag in the full backpack: the item held, its origin before the drag, the grabbed cell offset, and the cell under the mouse
 var drag_item := ""
 var drag_from := Vector2i.ZERO
@@ -175,7 +176,15 @@ var anim_t := 1.0
 var player_from := Vector2i(2, 4)
 var box_anim := {}
 var buffered_dir := ""  # one turn pressed during a step, applied when the step ends
-var tool_sel := 0  # the tool the bumpers have selected; the right trigger uses it
+var tool_sel := 0  # the quick slot the bumpers have selected; the right trigger uses its tool
+# Quick slots: the number keys 1-0 (and the bumpers and right trigger) use the tool the player put in each slot.
+# Starts with the tools in their old order; the backpack changes it. A slot can be empty ("").
+const QUICK_SLOTS := 10
+const DEFAULT_QUICK := ["hammer", "saw", "cutter", "tether", "ladder", "magnet", "repulsor", "oil", "glue", "gale"]
+var quick: Array = DEFAULT_QUICK.duplicate()
+# Hints setting: on for now, so the picture of the tool that works on an obstacle shows beside it.
+# Turn it off to leave the player to work out which tool helps. Never a key number.
+var show_hints := true
 var menu_cursor := 0  # the workbench row the cursor is on
 var craft_confirm := -1  # a craft that uses up a shared part waits for a second press
 var last_device := "key"  # "key" or "pad": decides whether prompts show keycaps or controller buttons
@@ -323,12 +332,13 @@ func _setup_actions() -> void:
 		"tool_8": [KEY_8],
 		"tool_9": [KEY_9],
 		"tool_10": [KEY_0],
-		"tool_11": [KEY_MINUS],
 		"rotate": [KEY_F],
 		"flip": [KEY_G],
 		"pickup": [KEY_X],
 		"inventory": [KEY_I],
 		"inspect": [KEY_C],
+		"quick_assign": [],  # a controller's Back button, inside the backpack
+		"combine": [KEY_T],  # inside the backpack: pick one item, then a second, to combine them
 		"save_game": [KEY_F5],
 		"load_game": [KEY_F9],
 	}
@@ -812,17 +822,59 @@ func _process(delta: float) -> void:
 		SaveGame.manual_load(self)
 	if Input.is_action_just_pressed("interact"):
 		_interact()
-	for i in USE_TOOLS.size():
+	for i in QUICK_SLOTS:
 		if Input.is_action_just_pressed("tool_%d" % (i + 1)):
-			tool_sel = i  # the number key also selects that tool, so the bar's frame follows it
-			_use_tool(USE_TOOLS[i])
+			tool_sel = i  # the number key also selects that slot, so the bar's frame follows it
+			_use_slot(i)
 	if Input.is_action_just_pressed("tool_next"):
-		tool_sel = (tool_sel + 1) % USE_TOOLS.size()
+		tool_sel = (tool_sel + 1) % QUICK_SLOTS
 	if Input.is_action_just_pressed("tool_prev"):
-		tool_sel = (tool_sel + USE_TOOLS.size() - 1) % USE_TOOLS.size()
+		tool_sel = (tool_sel + QUICK_SLOTS - 1) % QUICK_SLOTS
 	if Input.is_action_just_pressed("tool_use"):
-		_use_tool(USE_TOOLS[tool_sel])
+		_use_slot(tool_sel)
 	queue_redraw()
+
+
+# The key shown for a quick slot: 1 to 9, then 0 for the tenth.
+func _slot_key(i: int) -> String:
+	return str((i + 1) % 10)
+
+
+func _use_slot(i: int) -> void:
+	if quick[i] == "":
+		_show("Quick slot %s is empty. Open the backpack and put a tool in it." % _slot_key(i))
+		return
+	_use_tool(quick[i])
+
+
+# A new tool always has a quick slot: when it has none yet, it takes the first one whose tool is not made.
+func _give_quick_slot(item: String) -> void:
+	if quick.has(item):
+		return
+	for i in quick.size():
+		if quick[i] == "" or int(inv.get(quick[i], 0)) < 1:
+			quick[i] = item
+			return
+
+
+# Puts a crafted tool in a quick slot. A tool already in another slot moves here.
+func _assign_quick(i: int, item: String) -> void:
+	if item == "":
+		_show("Nothing to put in slot %s." % _slot_key(i))
+		return
+	if not USE_TOOLS.has(item):
+		_show("Only tools go in quick slots. The %s is not one." % ITEM_NAMES[item])
+		return
+	if int(inv.get(item, 0)) < 1:
+		_show("You have not made the %s yet." % ITEM_NAMES[item])
+		return
+	for j in QUICK_SLOTS:
+		if quick[j] == item:
+			quick[j] = ""
+	quick[i] = item
+	tool_sel = i
+	_show("The %s is in quick slot %s." % [ITEM_NAMES[item], _slot_key(i)])
+	SaveGame.autosave(self)
 
 
 func _move(d: String) -> void:
@@ -1158,6 +1210,9 @@ func _craft_preview() -> String:
 		var ins: Array = rec["ins"]
 		var a: String = ins[0]
 		var b: String = ins[1]
+		var via: String = rec.get("via", "")
+		if via != "" and not bp_layout.has(via):
+			continue
 		if bp_layout.has(a) and bp_layout.has(b) and Backpack.touching(_bp_cells(a), _bp_cells(b)):
 			return "Craft preview: %s (at the workbench)" % ITEM_NAMES[rec["out"]]
 	return ""
@@ -1179,6 +1234,10 @@ func _craft(i: int) -> void:
 		if int(inv.get(ing, 0)) < 1:
 			_show("You need a %s for the %s." % [ITEM_NAMES[ing], ITEM_NAMES[out]])
 			return
+	var via: String = rec.get("via", "")
+	if via != "" and int(inv.get(via, 0)) < 1:
+		_show("You need a %s as the anvil for the %s." % [ITEM_NAMES[via], ITEM_NAMES[out]])
+		return
 	for ing in rec["ins"]:
 		if not _carried(ing):
 			_show("Your bag has no room for the %s. Drop something first." % ITEM_NAMES[ing])
@@ -1186,6 +1245,7 @@ func _craft(i: int) -> void:
 	for ing in rec["ins"]:
 		inv[ing] = int(inv[ing]) - 1
 	inv[out] = 1
+	_give_quick_slot(out)
 	menu_open = false
 	_show("Crafted the %s. Crafting is permanent: its parts are used up." % ITEM_NAMES[out])
 	SaveGame.autosave(self)
@@ -1484,6 +1544,8 @@ func _bp_sync() -> void:
 	Backpack.sync(bp_layout, inv, BP_SHAPE, BP_W, BP_H)
 	if bp_sel != "" and not bp_layout.has(bp_sel):
 		bp_sel = ""
+	if bp_combine != "" and not bp_layout.has(bp_combine):
+		bp_combine = ""
 
 
 func _bp_item_at(c: Vector2i) -> String:
@@ -1519,7 +1581,10 @@ func _input(event: InputEvent) -> void:
 	var cell := _bp_cell_at(event.position)
 	if event is InputEventMouseButton:
 		var mb := event as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
+		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed and bp_combine != "":
+			_bp_combine_pick(_bp_item_at(cell))
+			queue_redraw()
+		elif mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			var hit := _bp_item_at(cell)
 			if hit != "":
 				drag_item = hit
@@ -1554,10 +1619,16 @@ func _bp_end_drag(cell: Vector2i) -> void:
 	drag_item = ""
 	var l: Dictionary = bp_layout[item]
 	var cells := _bp_cells_for(item, target, int(l["rot"]), bool(l.get("flip", false)))
+	var other := "" if _bp_fits(item, cells) else _bp_overlap_item(item, cells)
 	if _bp_fits(item, cells):
 		l["origin"] = target
 		bp_cursor = target
 		_show("Placed the %s." % ITEM_NAMES[item])
+	elif other != "":
+		# dropped on another item: the pair combines, or the dragged item goes back
+		l["origin"] = drag_from
+		bp_cursor = drag_from
+		_bp_combine(item, other)  # says why when the pair makes nothing
 	else:
 		l["origin"] = drag_from
 		bp_cursor = drag_from
@@ -1567,19 +1638,100 @@ func _bp_end_drag(cell: Vector2i) -> void:
 	queue_redraw()
 
 
+# The second pick of a combine: another item completes it, the same item or an empty cell cancels it.
+func _bp_combine_pick(hit: String) -> void:
+	if hit == "" or hit == bp_combine:
+		bp_combine = ""
+		_show("Combine cancelled.")
+	else:
+		_bp_combine(bp_combine, hit)
+
+
+func _bp_overlap_item(item: String, cells: Array) -> String:
+	# the first other item that a footprint would cover, or "" when it covers none
+	for other in bp_layout.keys():
+		if other == item:
+			continue
+		for c in _bp_cells(other):
+			if cells.has(c):
+				return other
+	return ""
+
+
+# The recipe that two held items make, or {} when they make nothing. Read from items.json.
+func _bp_recipe_for(a: String, b: String) -> Dictionary:
+	return Items.combine(a, b)
+
+
+# Combines two items held in the backpack. Returns true when a recipe was made.
+# A recipe with "via" also needs that item in the bag: it is an anvil, used again and not consumed.
+func _bp_combine(a: String, b: String) -> bool:
+	_bp_sync()
+	var rec := _bp_recipe_for(a, b)
+	if rec.is_empty():
+		_show("The %s and the %s do not make anything." % [ITEM_NAMES[a], ITEM_NAMES[b]])
+		return false
+	var out: String = rec["out"]
+	var via: String = rec.get("via", "")
+	if via != "":
+		if int(inv.get(via, 0)) < 1 or not _carried(via):
+			_show("You need a %s in the bag to combine these." % ITEM_NAMES[via])
+			return false
+	if int(inv.get(out, 0)) > 0:
+		_show("You already crafted the %s." % ITEM_NAMES[out])
+		return false
+	for ing in rec["ins"]:
+		inv[ing] = int(inv[ing]) - 1
+	inv[out] = 1
+	_give_quick_slot(out)
+	bp_combine = ""
+	_bp_sync()
+	_show("Combined them into the %s. Crafting is permanent: its parts are used up." % ITEM_NAMES[out])
+	SaveGame.autosave(self)
+	return true
+
+
 func _bp_open() -> void:
 	if menu_open or bag_open:
 		return
 	bp_open = true
+	bp_combine = ""
 	_bp_sync()
-	_show("Backpack. Arrows move the cursor or a held item. E picks up and drops, F rotates, I or Esc closes.")
+	_show("Backpack. Arrows move the cursor or a held item. E picks up and drops. T combines two items. F rotates, I or Esc closes.")
 
 
 func _bp_input() -> void:
 	if Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("inventory"):
+		if bp_combine != "":
+			bp_combine = ""
+			_show("Combine cancelled.")
+			return
 		bp_open = false
 		bp_sel = ""
 		return
+	# quick slots: a number key (or the bumper and Back, on a controller) puts the item under the cursor in a slot
+	var under := bp_sel if bp_sel != "" else _bp_item_at(bp_cursor)
+	for i in QUICK_SLOTS:
+		if Input.is_action_just_pressed("tool_%d" % (i + 1)):
+			_assign_quick(i, under)
+	if Input.is_action_just_pressed("quick_assign"):
+		_assign_quick(tool_sel, under)
+	if Input.is_action_just_pressed("tool_next"):
+		tool_sel = (tool_sel + 1) % QUICK_SLOTS
+	if Input.is_action_just_pressed("tool_prev"):
+		tool_sel = (tool_sel + QUICK_SLOTS - 1) % QUICK_SLOTS
+	if Input.is_action_just_pressed("combine"):
+		if bp_combine != "":
+			bp_combine = ""
+			_show("Combine cancelled.")
+		else:
+			var first := bp_sel if bp_sel != "" else _bp_item_at(bp_cursor)
+			if first == "":
+				_show("Move onto an item, then press T to combine it with another item.")
+			else:
+				bp_sel = ""
+				bp_combine = first
+				_show("Combining the %s. Move to another item and press E, or click it. T or Esc cancels." % ITEM_NAMES[first])
 	var mv := Vector2i.ZERO
 	if Input.is_action_just_pressed("move_up"):
 		mv = Vector2i(0, -1)
@@ -1600,7 +1752,9 @@ func _bp_input() -> void:
 				_show("No room that way.")
 		else:
 			bp_cursor = Vector2i(clampi(bp_cursor.x + mv.x, 0, BP_W - 1), clampi(bp_cursor.y + mv.y, 0, BP_H - 1))
-	if Input.is_action_just_pressed("interact"):
+	if Input.is_action_just_pressed("interact") and bp_combine != "":
+		_bp_combine_pick(_bp_item_at(bp_cursor))
+	elif Input.is_action_just_pressed("interact"):
 		if bp_sel == "":
 			var hit := _bp_item_at(bp_cursor)
 			if hit == "":

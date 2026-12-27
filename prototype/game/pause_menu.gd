@@ -5,7 +5,7 @@ extends RefCounted
 const Surface := preload("res://prototype/game/surface.gd")
 const PlayHud := preload("res://prototype/game/play_hud.gd")
 
-const BOX := Rect2(324, 100, 360, 372)
+const BOX := Rect2(324, 60, 360, 420)
 const CONTROLS_BOX := Rect2(204, 80, 600, 400)
 const KEYS_Y := 496.0
 const CONTROLS_KEYS_Y := 500.0
@@ -15,6 +15,7 @@ const ENTRIES := [
 	["Save game", "save"],
 	["Load game", "load"],
 	["Controls", "controls"],
+	["Main menu", "home"],
 ]
 const CONTROLS := [
 	"Move: left stick, d-pad, or arrows and WASD",

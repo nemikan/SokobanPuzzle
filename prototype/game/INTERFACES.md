@@ -59,17 +59,18 @@ The Log Gap is room r8 in `prototype/side_rooms.json` (linked from r5's south ed
 Tests: `prototype/tools/test_log_piece.py` (solver) and `log_checks()` in `prototype/selftest.gd` (game, also covers r9).
 
 ## Save and load (prototype/game/save_game.gd)
-One file owns saving. zone.gd calls it; a home screen can call it later.
+One file owns saving. zone.gd and home_screen.gd call it.
 - Persistent state is the list `FIELDS` in save_game.gd. A new persistent zone variable goes there.
 - File: `user://saves/slot_N.json` (slot 0 is the game's save; slots 0 to 2 exist). The file holds `version`
-  (currently 1), `saved_at`, `room` (its name, for the start prompt) and `state`.
+  (currently 1), `saved_at`, `room` and `hero` (shown on the home screen) and `state`.
 - The file also holds `layouts`, a fingerprint of each room. A room redesigned since the save starts fresh; items stay.
 - Values are tagged so Vector2i and dictionary keys survive JSON: `{"__v2i": [x, y]}` and `{"__dict": [[k, v], ...]}`.
 - Load checks the whole save before it changes anything. Missing, damaged, newer-version or wrong-shape saves are
   refused and the game is left as it was. Older versions are converted in `_upgrade()`, one version at a time.
 - Calls: `write(z, slot)`, `load_slot(z, slot)`, `slot_info(slot)`, `delete_slot(slot)`; each returns "" on success
   or a message for the player. `autosave(z)` runs on room entry, chest opened and craft. F5 saves, F9 loads.
-- Start: if slot 0 exists, the zone shows a prompt (C continues, N starts new). `prompt_on_start` turns this off.
+- Start: the zone opens the home screen (game/home_screen.gd): Continue, New game, Quit, then the hero choice.
+  Replacing a save asks first. `prompt_on_start` turns the home screen off for tests and screenshot scripts.
 - Tests: the selftest sets `SaveGame.dir` to `user://test_saves`, so the player's own save is never touched.
 
 ## Room state a save must keep (Glue Pot)

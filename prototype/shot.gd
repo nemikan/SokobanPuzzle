@@ -5,6 +5,7 @@ extends SceneTree
 ## Extra flags: "bag" opens the bag board, "bp" opens the backpack (with sample items), "warp:x,y" puts the mouse over a point for tooltips.
 
 const ZONE := preload("res://prototype/zone.gd")
+const SaveGame := preload("res://prototype/game/save_game.gd")
 
 var frames := 0
 var zone: Node2D = null
@@ -18,8 +19,14 @@ func _process(_delta: float) -> bool:
 			if a.begins_with("size:"):
 				var wh := a.substr(5).split("x")
 				DisplayServer.window_set_size(Vector2i(int(wh[0]), int(wh[1])))
+		# never read or write the player's own save; "home" shows the home screen ("home:hero", "home:replace")
+		SaveGame.dir = "user://shot_saves_%d" % OS.get_process_id()
+		SaveGame.prompt_on_start = false
 		zone = ZONE.new()
 		root.add_child(zone)
+		for a in args:
+			if a.begins_with("home"):
+				zone.home = a.substr(5) if a.length() > 4 else "main"
 		if args.size() >= 1:
 			zone.cur = args[0]
 			zone.pos = zone.ROOMS[zone.cur]["spawn"]

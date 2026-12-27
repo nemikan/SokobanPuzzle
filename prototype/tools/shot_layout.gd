@@ -81,7 +81,7 @@ func _setup(size: Vector2i, screen: String) -> void:
 		"win":
 			z.won = true
 		"prompt":
-			z.save_prompt = true
+			z.home = "main"
 	# freeze the game so the screen stays as set up
 	z.set_process(false)
 	z.banner_room = z.cur

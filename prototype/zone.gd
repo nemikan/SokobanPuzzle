@@ -232,7 +232,14 @@ var bp_layout := {}
 var floor_items := {}  # room id -> {Vector2i: item id}; dropped items wait here until walked over
 var gate2_open := false  # latched once the bag holds a shaft and a rope touching
 var won := false
-var save_prompt := false  # the start prompt: continue the saved game or start a new one
+var home := ""  # the home screen page that is open (game/home_screen.gd), "" while playing
+var home_cursor := 0
+var home_note := ""  # why Continue did not work
+var hero := ""  # the chosen hero, saved with the game; an entry of "heroes" in art/assets.json
+var heroes := {}
+var hero_tex := {}  # hero id -> sprite sheet
+var _default_hero := ""
+var _fresh_state := {}  # a new game's save fields, taken once at the start
 var message := ""
 var message_time := 0.0
 var cooldown := 0.0
@@ -275,7 +282,9 @@ func _ready() -> void:
 	for id in ROOMS:
 		rooms[id] = _fresh_room(id)
 	pos = ROOMS[cur]["spawn"]
-	save_prompt = SaveGame.start_prompt_needed()
+	_fresh_state = SaveGame.capture(self)
+	if SaveGame.prompt_on_start:
+		HomeScreen.open(self)
 	queue_redraw()
 
 
@@ -739,7 +748,8 @@ func _process(delta: float) -> void:
 		solved_seen[cur] = true
 	elif not _solved(cur):
 		solved_seen[cur] = false
-	if save_prompt:
+	if home != "":
+		HomeScreen.update(self)
 		queue_redraw()
 		return
 	if pause_open:
@@ -1251,6 +1261,38 @@ func _pause_input() -> void:
 			SaveGame.manual_load(self)
 		elif action == "controls":
 			pause_view = true
+		elif action == "home":
+			_go_home()
+
+
+# Saves and opens the home screen. If the save fails, the game stays open so nothing is lost.
+func _go_home() -> void:
+	pause_open = false
+	var err := SaveGame.write(self, 0)
+	if err != "":
+		_show(err)
+		return
+	HomeScreen.open(self)
+
+
+# Starts over with the chosen hero, and saves, so Continue leads here from now on.
+func _new_game(hero_id: String) -> void:
+	SaveGame.apply(self, _fresh_state.duplicate(true))
+	_set_hero(hero_id)
+	tool_sel = 0
+	menu_cursor = 0
+	craft_confirm = -1
+	banner_room = ""
+	message = ""
+	message_time = 0.0
+	pause_open = false
+	SaveGame.autosave(self)
+
+
+func _set_hero(id: String) -> void:
+	hero = id if heroes.has(id) else _default_hero
+	if hero_tex.has(hero):
+		player_tex = hero_tex[hero]
 
 
 func _craft_from_bench(i: int) -> void:
@@ -1487,21 +1529,13 @@ func _bp_cell_at(mouse: Vector2) -> Vector2i:
 
 
 func _input(event: InputEvent) -> void:
-	if save_prompt:
-		if event is InputEventKey and event.pressed and not event.echo:
-			last_device = "key"
-			SaveGame.prompt_key(self, event.keycode)
-			queue_redraw()
-			return
-		if event is InputEventJoypadButton and event.pressed:
-			last_device = "pad"
-			SaveGame.prompt_button(self, event.button_index)
-			queue_redraw()
-			return
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		last_device = "pad"
 	elif event is InputEventKey and event.pressed:
 		last_device = "key"
+	if home != "":
+		HomeScreen.mouse(self, event)
+		return
 	if event is InputEventMouseMotion and bp_open:
 		hover_bp = _bp_item_at(_bp_cell_at(event.position))
 	if not bp_open or not (event is InputEventMouse):
@@ -1636,6 +1670,7 @@ const Tools := preload("res://prototype/game/tools.gd")
 const Describe := preload("res://prototype/game/describe.gd")
 const BackpackScreen := preload("res://prototype/game/backpack_screen.gd")
 const SaveGame := preload("res://prototype/game/save_game.gd")
+const HomeScreen := preload("res://prototype/game/home_screen.gd")
 const ChestPanel := preload("res://prototype/game/chest_panel.gd")
 const CraftScreens := preload("res://prototype/game/craft_screens.gd")
 const Effects := preload("res://prototype/game/effects.gd")
@@ -1833,11 +1868,13 @@ func _load_art() -> void:
 	ui_wood = art_tex.get("ui_wood", placeholder_tex)
 	for n in assets.get("items", {}):
 		item_tex[n] = _load_png(ART_DIR + str(assets["items"][n]))
-	# the hero is chosen in assets.json ("active_hero" names an entry under "heroes"); each hero is one sheet
-	var heroes: Dictionary = assets.get("heroes", {})
-	var hero_id := str(assets.get("active_hero", ""))
-	var sheet := str(heroes[hero_id]["sheet"]) if heroes.has(hero_id) else str(assets.get("player", "player.png"))
-	player_tex = _load_png(ART_DIR + sheet)
+	# one sheet per hero; "active_hero" in assets.json is the one an older save gets, and the choice before any other
+	heroes = assets.get("heroes", {})
+	for id in heroes:
+		hero_tex[id] = _load_png(ART_DIR + str(heroes[id]["sheet"]))
+	_default_hero = str(assets.get("active_hero", ""))
+	player_tex = _load_png(ART_DIR + str(assets.get("player", "player.png")))
+	_set_hero(_default_hero)
 
 
 func _load_png(path: String) -> Texture2D:
@@ -2187,6 +2224,9 @@ func _draw() -> void:
 	if rooms.is_empty():
 		draw_string(font, Vector2(48, 60), "Missing prototype/rooms.json", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, WARN_C)
 		return
+	if home != "":
+		HomeScreen.draw(self, font)
+		return
 	var r: Dictionary = rooms[cur]
 	var tiles: Dictionary = r["tiles"]
 	# the room is drawn in 48-unit tiles, scaled so each 16px art pixel is a whole number of screen pixels
@@ -2277,8 +2317,6 @@ func _draw() -> void:
 		var u := Surface.new(self, l.over_room_origin(), l.m)
 		_panel(u, Rect2(170, 220, 672, 110))
 		u.draw_string(font, Vector2(186, 296), "ZONE 1 COMPLETE", HORIZONTAL_ALIGNMENT_CENTER, 640, 40, EXIT_C)
-	if save_prompt:
-		SaveGame.draw_prompt(self, font)
 
 
 func _draw_bp_grid(g, origin: Vector2, cell: float) -> void:

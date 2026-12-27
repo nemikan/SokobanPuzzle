@@ -3,10 +3,14 @@
 // so walking costs nothing and a solution is short in actions (pushes and tool uses).
 //
 // Path letters: N S W E are key presses (a press into something solid only turns the player), and digits are the tool
-// keys of the game: 6 Magnet Glove, 7 Repulsor Badge, 8 Oil Dispenser, 9 Glue Pot, 0 Gale Rune.
+// keys of the game: 6 Magnet Glove, 7 Repulsor Badge, 8 Oil Dispenser, 9 Glue Pot, 0 Gale Rune. U uses the thing faced.
+//
+// Water: 'w' is a flooded channel, 'u' a dry one, and a wheel 'V' (or a spindle 'U', with the Valve Handle) swaps them all.
+// '~' is a pool that never drains. A crate in water floats: it cannot be pushed, and the player can stand on it. In a
+// layout 'E', 'F' and 'G' are a crate on 'w', 'u' and '~'.
 //
 // A job: { id, rows, spawn, pieces, oil, glue, gale (charges), magnet, repulsor (true or false),
-//   solve (every plate must hold a crate; default true), smash (a metal crate must break a boulder), reach ([[x, y]], cells
+//   handle (the player has the Valve Handle), solve (every plate must hold a crate; default true), smash (a metal crate must break a boulder), reach ([[x, y]], cells
 //   the player must be able to walk to), hold (stop once a crate sits on every switch), max (nodes), weight }
 // Usage: node room_solver.mjs solve < jobs.json > results.json
 import { readFileSync } from "node:fs";
@@ -14,7 +18,8 @@ import { fileURLToPath } from "node:url";
 
 const DIRS = "NSWE";
 const BOX = 1, METAL = 2, PIT = 4, DEEP = 8, LOG = 16, OIL = 32;               // things that change, one bit each per cell
-const FREE = 1, PLATE = 2, SWITCH = 4, ICE = 8, ARCH = 16, GATE = 32, BOULDER = 64, WALL = 128, INSIDE = 256;  // fixed
+const FREE = 1, PLATE = 2, SWITCH = 4, ICE = 8, ARCH = 16, GATE = 32, BOULDER = 64, WALL = 128, INSIDE = 256,  // fixed
+  CHAN_W = 512, CHAN_U = 1024, POOL = 2048, WHEEL = 4096, CHANNEL = CHAN_W | CHAN_U;
 
 class Heap {
   constructor() { this.a = []; }
@@ -45,7 +50,11 @@ export class Room {
       if (ch === "o") fix[c] |= BOULDER;
       if (!x || !y || x === W - 1 || y === H - 1) continue;
       fix[c] |= INSIDE | FREE;
-      if (ch === "b" || ch === "P" || ch === "S" || ch === "a") cells[c] = BOX;
+      if (ch === "b" || ch === "P" || ch === "S" || ch === "a" || "EFG".includes(ch)) cells[c] = BOX;
+      if (ch === "w" || ch === "E") fix[c] |= CHAN_W;
+      if (ch === "u" || ch === "F") fix[c] |= CHAN_U;
+      if (ch === "~" || ch === "G") fix[c] |= POOL;
+      if (ch === "V" || (ch === "U" && j.handle)) { fix[c] |= WHEEL; this.wheel = true; }
       if (ch === "m" || ch === "M") cells[c] = METAL;
       if (ch === "p" || ch === "P") { fix[c] |= PLATE; this.plates.push(c); }
       if (ch === "s" || ch === "S" || ch === "M") { fix[c] |= SWITCH; this.switches.push(c); }
@@ -55,7 +64,7 @@ export class Room {
       if (ch === "h") cells[c] = PIT;
       if (ch === "D") cells[c] = DEEP;
       if (ch === "L") cells[c] = LOG;
-      if (!".@TbPSampsMigAhDL".includes(ch)) fix[c] &= ~FREE;
+      if (!".@TbPSampsMigAhDLwu~EFG".includes(ch)) fix[c] &= ~FREE;
       if (ch === "#") fix[c] |= WALL;
       if (ch === "z") this.emit.push([c, 0]);
     }
@@ -64,7 +73,7 @@ export class Room {
       if (sides.length !== 1) throw new Error(`${j.id}: the laser at ${e[0] % W},${(e[0] / W) | 0} needs exactly one wall side`);
       e[1] = sides[0] ^ 1;
     }
-    this.start = { cells, player: j.spawn[1] * W + j.spawn[0], glue: j.glue, gale: j.gale, oil: j.oil, smashed: false, fused: [],
+    this.start = { cells, player: j.spawn[1] * W + j.spawn[0], glue: j.glue, gale: j.gale, oil: j.oil, smashed: false, turned: false, fused: [],
       pieces: (j.pieces ?? []).map(([x, y, o]) => [y * W + x, o === "V" ? W : 1]) };  // [first cell, step to the second]
     this.prune = j.solve && !j.glue && !j.magnet;
     this.dist = this.prune ? this.plates.map(p => this.pushesTo(p)) : [];
@@ -116,7 +125,11 @@ export class Room {
   }
 
   base(c, n) { return this.fix[n] & FREE && (c.open || !(this.fix[n] & GATE)); }                       // not solid
-  walk(s, c, n) { return this.base(c, n) && !(this.fix[n] & ARCH) && !(s.cells[n] & ~OIL) && !c.pc?.has(n); }
+  wet(s, n) { return (this.fix[n] & (POOL | (s.turned ? CHAN_U : CHAN_W))) !== 0; }
+  walk(s, c, n) {
+    if (this.wet(s, n)) return (s.cells[n] & (BOX | METAL)) !== 0;  // a floating crate is a stepping stone
+    return this.base(c, n) && !(this.fix[n] & ARCH) && !(s.cells[n] & ~OIL) && !c.pc?.has(n);
+  }
   plain(s, c, n) { return (this.fix[n] & ~INSIDE) === FREE && !s.cells[n] && !c.pc?.has(n); }
 
   flood(s, c = this.context(s)) {
@@ -138,7 +151,7 @@ export class Room {
     if (!this.base(c, to) || cells[to] & (BOX | METAL) || (c.lit && c.beam.has(to))) return null;
     if (cells[to] & DEEP) { cells[at] &= ~BOX; return "lost"; }
     if (cells[to] & PIT) { cells[at] &= ~BOX; cells[to] &= ~PIT; return "fill"; }
-    let ev = c.beam?.has(to) ? "beam_pass" : "push";
+    let ev = c.beam?.has(to) ? "beam_pass" : this.wet(s, to) ? "float" : "push";
     if (c.pc?.has(to)) { ev = this.movePiece(s, c, to, d, at); if (!ev) return null; }
     else if (cells[to] & LOG) {
       if (d < 2 || !this.plain(s, c, to + o)) return null;
@@ -168,6 +181,7 @@ export class Room {
     let [a, t] = s.fused[k], ev = null;
     for (;;) {
       const own = [a, a + t], to = [a + o, a + t + o];
+      if (own.includes(s.player)) break;  // nobody pushes the raft they stand on
       const bad = to.some(n => !own.includes(n) && (!this.base(c, n) || this.fix[n] & ARCH || cells[n] & (LOG | BOX | METAL | (ev ? PIT | DEEP : 0)) || c.pc?.has(n) || (c.lit && !ev && c.beam.has(n))));
       if (bad) break;
       for (const n of own) cells[n] &= ~BOX;
@@ -187,10 +201,14 @@ export class Room {
   // One key press that is more than a step, from s.player facing d. Changes s; returns the event, or null when nothing happens.
   act(s, c, key, d) {
     const { fix, off, job } = this, cells = s.cells, o = off[d], n = s.player + o, n2 = n + o;
+    if (key === "U") {
+      if (!(fix[n] & WHEEL) || fix[s.player] & CHANNEL) return null;
+      s.turned = !s.turned; return "turn";
+    }
     if (key === "m") {
       let ev = null;
       if (c.pc?.has(n)) { ev = this.movePiece(s, c, n, d, -1); if (ev) s.player = n; return ev; }
-      if (!(cells[n] & BOX) || !this.base(c, n)) return null;
+      if (!(cells[n] & BOX) || !this.base(c, n) || this.wet(s, n)) return null;
       ev = c.fu?.has(n) ? this.moveFused(s, c, n, d) : this.moveCrate(s, c, n, d);
       if (ev && !(fix[n] & ARCH)) s.player = n;
       return ev;
@@ -226,7 +244,7 @@ export class Room {
   }
 
   key(s, min) {
-    let k = String.fromCharCode(min + 1, s.glue + 8 * s.gale + 64 * s.oil + (s.smashed ? 4096 : 0));
+    let k = String.fromCharCode(min + 1, s.glue + 8 * s.gale + 64 * s.oil + (s.smashed ? 4096 : 0) + (s.turned ? 8192 : 0));
     for (let c = 0; c < s.cells.length; c++) if (s.cells[c]) k += String.fromCharCode(c | s.cells[c] << 8);
     for (const [a, t] of s.fused) k += String.fromCharCode(a, t, 1);
     for (const [a, t] of s.pieces) k += String.fromCharCode(a, t, 2);
@@ -256,6 +274,7 @@ export class Room {
       for (let cell = W; cell < s.cells.length - W; cell++) if (seen[cell]) for (let d = 0; d < 4; d++) {
         const n = cell + off[d];
         if (s.cells[n] & BOX || c.pc?.has(n)) { const t = this.copy(s, cell); if (this.act(t, c, "m", d)) add(t, i, cell, "m", d); }
+        if (this.fix[n] & WHEEL) { const t = this.copy(s, cell); if (this.act(t, c, "U", d)) add(t, i, cell, "U", d); }
         // the player can face d here if something stops the step, after walking in from behind, or if already facing it
         if (!tools || (this.walk(s, c, n) && !seen[cell - off[d]] && !(cell === s.player && node.d === d))) continue;
         for (const k of tools) { const t = this.copy(s, cell); if (this.act(t, c, k, d)) add(t, i, cell, k, d); }
@@ -288,6 +307,7 @@ export class Room {
     const chain = []; for (let k = i; k > 0; k = nodes[k].from) chain.unshift(nodes[k]);
     let s = this.copy(this.start, this.start.player), facing = 3, path = "", keys, last = -1; out.events = {}; out.switches = 0;
     for (const { cell, key, d } of chain) {
+      out.turns ??= 0; if (key === "U") out.turns++;
       [keys, facing] = this.walkTo(s, facing, cell, key === "m" ? -1 : d); path += keys; s.player = cell;
       const ev = this.act(s, this.context(s), key, d); out.events[ev] = (out.events[ev] ?? 0) + 1; out.actions++;
       if (cell + this.off[d] !== last) out.switches++;
@@ -295,7 +315,7 @@ export class Room {
       if (this.job.hold && this.held(s)) break;
     }
     if (this.job.reach && !this.job.hold) { const [x, y] = this.job.reach[0]; [keys] = this.walkTo(s, facing, y * this.W + x, -1); path += keys; s.player = y * this.W + x; }
-    out.path = path; out.solved = true; out.final = this.show(s);
+    out.path = path; out.solved = true; out.turned = s.turned; out.final = this.show(s);
   }
 
   show(s) {
@@ -304,6 +324,8 @@ export class Room {
       const c = y * this.W + x, v = s.cells[c];
       if (c === s.player) return "@";
       if (v & METAL) return "m";
+      const water = fix[c] & POOL ? "~G" : fix[c] & CHANNEL ? (this.wet(s, c) ? "wE" : "uF") : "";
+      if (water) return water[v & BOX ? 1 : 0];
       if (v & BOX) return fix[c] & ARCH ? "a" : fix[c] & PLATE ? "P" : fix[c] & SWITCH ? "S" : "b";
       if (pc.has(c)) return "T";
       if (v & LOG) return "L";

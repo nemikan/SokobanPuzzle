@@ -87,3 +87,14 @@ holds it, and undo copies it):
 A save should store the rooms' `tiles`, `boxes`, `fused`, `pieces`, `oil_left` and `glue_left`, plus each
 room's collected chests and the player's inventory. A deep gap is "D" in the tiles; a lost crate is simply absent
 from `boxes`. `Vector2i` values must be written as [x, y] and read back.
+
+## Water (zone 2)
+Tiles: `w` flooded channel, `u` dry channel, `~` pool, `V` sluice wheel, `U` bare spindle (turns with the `handle` item).
+- Turning a wheel swaps every `w` and `u` in the room's `tiles`, so the letters always say how the water stands now, and
+  undo, reset and saves need nothing extra. It does not turn while the player stands in a channel.
+- `u` is floor for the player and for crates, but not plain floor: oil, dropped items and logs do not go on it.
+- A crate pushed, gusted, pulled or shoved into water floats there. It cannot be pushed by hand, and the player can stand
+  on it. A fused crate floats as a raft of two, and nobody pushes the raft they stand on.
+- `zone.gd _can_stand` answers where the player can stand. `tools/room_solver.mjs` follows the same rules; its key for using
+  the thing faced is `U`. In layouts `E`, `F` and `G` are a crate on `w`, `u` and `~` (solver only).
+- Rooms carry `"zone": 2` in `zone2_rooms.json`; the zone picks the stone (`w2_` images) and the title shown on entry.

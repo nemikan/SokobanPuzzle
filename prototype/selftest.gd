@@ -3,6 +3,7 @@ extends SceneTree
 ## Crate rooms replay the solver's verified solutions. Chests are opened by applying each room's stored
 ## light-panel solution. Everything else is walked with a breadth-first planner over the current room.
 ## Run: Godot --headless --path . -s res://prototype/selftest.gd
+## The two halves can run at the same time: add "-- routes" or "-- checks". With neither, everything runs.
 
 const ZONE := preload("res://prototype/zone.gd")
 const SaveGame := preload("res://prototype/game/save_game.gd")
@@ -18,6 +19,7 @@ var failures: Array = []
 func load_solutions() -> void:
 	var data = JSON.parse_string(FileAccess.get_file_as_string("res://prototype/rooms.json"))
 	data.merge(JSON.parse_string(FileAccess.get_file_as_string("res://prototype/side_rooms.json")))
+	data.merge(JSON.parse_string(FileAccess.get_file_as_string("res://prototype/zone2_rooms.json")))
 	for id in data:
 		if data[id]["solution"] != null:
 			solutions[id] = data[id]["solution"]
@@ -25,11 +27,13 @@ func load_solutions() -> void:
 			chest_solutions[id] = data[id]["chest"]["solution"]
 
 
-# Presses keys the way a player does: N S W E move or turn, and a digit uses that tool in the direction faced.
+# Presses keys the way a player does: N S W E move or turn, U uses the thing faced (a wheel), and a digit uses that tool.
 func play_keys(z, keys: String) -> void:
 	for k in keys:
 		if ZONE.DIR_VEC.has(k):
 			z._move(k)
+		elif k == "U":
+			z._interact()
 		else:
 			z._use_tool(ZONE.USE_TOOLS[(int(k) + 9) % 10])
 
@@ -46,16 +50,27 @@ func in_room(id: String, tools: Array = []) -> Object:
 
 
 func plan(z, goal: Vector2i) -> Array:
-	# breadth-first search over the current room; the goal may be a gap or an object's neighbour
+	# breadth-first search over the current room; the goal may be a gap or an object's neighbour. A step is a direction,
+	# or "U" and a direction: turn the wheel on that side. The third coordinate says whether the water is swapped.
 	var room: Dictionary = z.rooms[z.cur]
-	var start: Vector2i = z.pos
+	var now := {"tiles": room["tiles"], "boxes": room["boxes"]}
+	var swapped := {"tiles": room["tiles"].duplicate(), "boxes": room["boxes"]}
+	var wheels := {}
+	for p in room["tiles"]:
+		var t: String = room["tiles"][p]
+		if t == "w" or t == "u":
+			swapped["tiles"][p] = "u" if t == "w" else "w"
+		elif t == "V" or (t == "U" and int(z.inv.get("handle", 0)) > 0):
+			wheels[p] = true
+	var start := Vector3i(z.pos.x, z.pos.y, 0)
 	var prev := {start: null}
 	var queue: Array = [start]
 	while not queue.is_empty():
-		var p: Vector2i = queue.pop_front()
+		var at: Vector3i = queue.pop_front()
+		var p := Vector2i(at.x, at.y)
 		if p == goal:
 			var moves: Array = []
-			var c: Vector2i = goal
+			var c := at
 			while prev[c] != null:
 				var pr: Dictionary = prev[c]
 				moves.push_front(pr["dir"])
@@ -63,14 +78,29 @@ func plan(z, goal: Vector2i) -> Array:
 			return moves
 		for d in ZONE.DIR_VEC:
 			var n: Vector2i = p + ZONE.DIR_VEC[d]
-			if prev.has(n):
+			if wheels.has(n) and not room["tiles"][p] in ["w", "u"]:
+				var turned := Vector3i(p.x, p.y, 1 - at.z)
+				if not prev.has(turned):
+					prev[turned] = {"from": at, "dir": "U" + d}
+					queue.append(turned)
+				continue
+			var to := Vector3i(n.x, n.y, at.z)
+			if prev.has(to):
 				continue
 			if n != goal:
-				if z._is_edge(n) or not z._floor(room, n) or room["boxes"].has(n):
+				if z._is_edge(n) or not z._can_stand(swapped if at.z else now, n):
 					continue
-			prev[n] = {"from": p, "dir": d}
-			queue.append(n)
+			prev[to] = {"from": at, "dir": d}
+			queue.append(to)
 	return []
+
+
+# Plays the steps of plan().
+func follow(z, moves: Array) -> void:
+	for d in moves:
+		z._move(d[-1])
+		if d.length() == 2:
+			z._interact()
 
 
 func goto_cell(z, goal: Vector2i) -> bool:
@@ -80,8 +110,7 @@ func goto_cell(z, goal: Vector2i) -> bool:
 	if moves.is_empty():
 		failures.append("no path in %s from %s to %s" % [z.cur, z.pos, goal])
 		return false
-	for d in moves:
-		z._move(d)
+	follow(z, moves)
 	return true
 
 
@@ -109,7 +138,8 @@ func stand_next_to(z, ch: String) -> bool:
 	var room: Dictionary = z.rooms[z.cur]
 	for d in ZONE.DIR_VEC:
 		var n: Vector2i = o + -ZONE.DIR_VEC[d]
-		if z._is_edge(n) or not z._floor(room, n) or room["boxes"].has(n):
+		# a drained channel counts, as plan() can turn the wheels
+		if z._is_edge(n) or not (z._can_stand(room, n) or room["tiles"].get(n, "#") in ["w", "u"]):
 			continue
 		if z.pos != n and plan(z, n).is_empty():
 			continue
@@ -166,8 +196,7 @@ func run_step(z, step: String) -> bool:
 		if moves.is_empty():
 			failures.append("no path to gap %s in %s" % [d, z.cur])
 			return false
-		for m in moves:
-			z._move(m)
+		follow(z, moves)
 		if z.cur == before and not z.won:
 			z._move(d)
 		if z.cur == before and not z.won:
@@ -235,6 +264,8 @@ func run_step(z, step: String) -> bool:
 
 
 func run_route(label: String, steps: Array, expect_win: bool = true) -> void:
+	if OS.get_cmdline_user_args().has("checks"):
+		return
 	failures.clear()
 	var z = ZONE.new()
 	root.add_child(z)
@@ -272,26 +303,33 @@ func _process(_delta: float) -> bool:
 	# The North Pass chest holds the only rope, so routes that need rope visit it first.
 	var rope: Array = ["gap:N", "solve:r4", "chest", "gap:S"]
 
+	# Zone 2, the Waterworks. Each bag-board tool opens its own way from the Valve Hall to the Deep Sluice.
+	var hall: Array = ["solve:r15", "gap:E", "solve:r16", "gap:E", "solve:r17", "chest"]
+	var last: Array = ["gap:E", "solve:r21", "gap:E"]
+	var by_hammer: Array = hall + ["door:N", "T1", "gap:N", "solve:r18", "chest"] + last
+	var by_saw: Array = hall + ["door:S", "T2", "gap:S", "solve:r20", "chest"] + last
+	var by_cutter: Array = hall + ["door:E", "T3", "gap:E", "solve:r19", "chest"] + last
+
 	var hammer: Array = common + [
 		"obj:W", "I", "C0", "gap:N",
 		"door:N", "T1", "gap:N",
 		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
 	]
-	run_route("hammer", hammer)
+	run_route("hammer", hammer + by_hammer)
 
 	var saw: Array = common + rope + [
 		"obj:W", "I", "C1", "C3", "gap:S", "solve:r6", "check:r6",
 		"door:S", "T2", "gap:S",
 		"solve:r7", "chest", "obj:B", "I", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
-	run_route("saw", saw)
+	run_route("saw", saw + by_saw)
 
 	var cutter: Array = common + rope + [
 		"obj:W", "I", "C2", "gap:E", "solve:r5", "chest",
 		"door:E", "T3", "gap:E",
 		"solve:r7", "chest", "obj:B", "I", "BAG:cutter:0:3,1", "BAGCLOSE", "gap:E",
 	]
-	run_route("cutter", cutter)
+	run_route("cutter", cutter + by_cutter)
 
 	# Two-tool combinations. Shafts: 2. Heads: 1. Ropes: 1.
 	var hammer_saw: Array = common + rope + [
@@ -299,13 +337,13 @@ func _process(_delta: float) -> bool:
 		"door:N", "T1", "gap:N",
 		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
-	run_route("hammer+saw", hammer_saw)
+	run_route("hammer+saw", hammer_saw + by_saw)
 	var saw_hammer: Array = common + rope + [
 		"obj:W", "I", "C1", "C0", "gap:N",
 		"door:N", "T1", "gap:N",
 		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAG:saw:0:2,0", "BAGCLOSE", "gap:E",
 	]
-	run_route("saw+hammer (saw crafted first)", saw_hammer)
+	run_route("saw+hammer (saw crafted first)", saw_hammer + by_hammer)
 	# Cutter + Saw: both need the one rope, so the second craft is refused and the route cannot reach the exit.
 	var cutter_saw: Array = common + rope + ["obj:W", "I", "C2", "C1"]
 	run_route("cutter+saw", cutter_saw, false)
@@ -319,12 +357,12 @@ func _process(_delta: float) -> bool:
 		"door:S", "U:tether", "gap:S",
 		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
 	]
-	run_route("tether (hammer for the bag)", tether)
+	run_route("tether (hammer for the bag)", tether + hall + ["door:E", "U:tether", "gap:E", "solve:r19", "chest"] + last)
 	var ladder: Array = common + rope + [
 		"obj:W", "I", "C0", "C5", "gap:N", "door:N", "U:ladder", "gap:N",
 		"solve:r7", "chest", "obj:B", "I", "BAG:hammer:1:0,0", "BAGCLOSE", "gap:E",
 	]
-	run_route("ladder (hammer for the bag)", ladder)
+	run_route("ladder (hammer for the bag)", ladder + hall + ["door:S", "U:ladder", "gap:S", "solve:r20", "chest"] + last)
 
 	# Lodestone: no iron crate exists in the rooms yet, so these check the crate effect in r0 and do not win.
 	var magnet: Array = ["grant:lodestone", "C6", "goto:2,1", "dir:E", "inject:4,1:metal", "U:magnet", "expect_box:3,1", "expect_empty:4,1"]
@@ -333,7 +371,12 @@ func _process(_delta: float) -> bool:
 	run_route("repulsor (crate effect only)", repulsor, false)
 	if OS.get_cmdline_user_args().has("backpack"):
 		backpack_checks()
+	if OS.get_cmdline_user_args().has("routes"):
+		_remove_test_folder()
+		return true
 	log_checks()
+	water_checks()
+	zone_two_checks()
 	side_checks()
 	motion_checks()
 	lodestone_replays()
@@ -388,6 +431,112 @@ func log_checks() -> void:
 
 
 # Metal crates and the backpack drag.
+# Water, one rule at a time, in a small made-up room.
+func _water_room(rows: Array, pos: Vector2i, facing: String = "E") -> Object:
+	var z = in_room("r15")
+	z.ROOMS["r15"] = z.ROOMS["r15"].duplicate(true)
+	z.ROOMS["r15"].merge({"rows": rows, "w": (rows[0] as String).length(), "h": rows.size(), "spawn": pos, "gale": 1, "glue": 1}, true)
+	z.rooms["r15"] = z._fresh_room("r15")
+	z.pos = pos
+	z.facing = facing
+	return z
+
+
+func water_checks() -> void:
+	var z = _water_room(["#########", "#.b.wu..#", "#...V...#", "#...U...#", "#########"], Vector2i(1, 1))
+	var tiles := func(p: Vector2i) -> String: return z.rooms["r15"]["tiles"][p]
+	var boxes := func(p: Vector2i) -> bool: return z.rooms["r15"]["boxes"].has(p)
+	z._move("E")
+	z._move("E")
+	_check("a crate pushed into a flooded channel floats there", boxes.call(Vector2i(4, 1)) and z.pos == Vector2i(3, 1))
+	z._move("E")
+	_check("the player steps onto the floating crate and does not push it", z.pos == Vector2i(4, 1) and boxes.call(Vector2i(4, 1)))
+	z._move("S")
+	z._interact()
+	_check("a wheel does not turn while the player stands in a channel", tiles.call(Vector2i(4, 1)) == "w")
+	z._move("W")
+	z._move("S")
+	z._move("E")
+	z._interact()
+	_check("a wheel drains the full channel and fills the dry one", tiles.call(Vector2i(4, 1)) == "u" and tiles.call(Vector2i(5, 1)) == "w")
+	z._undo()
+	_check("undo brings the water back", tiles.call(Vector2i(4, 1)) == "w" and tiles.call(Vector2i(5, 1)) == "u")
+	z._interact()
+	z._move("N")
+	z._move("E")
+	_check("a crate in a drained channel is pushed like any other", z.pos == Vector2i(4, 1) and boxes.call(Vector2i(5, 1)))
+	z.pos = Vector2i(3, 3)
+	z._move("E")
+	z._interact()
+	_check("a bare spindle does nothing without the Valve Handle", tiles.call(Vector2i(4, 1)) == "u")
+	z.inv["handle"] = 1
+	z._interact()
+	_check("the Valve Handle turns a bare spindle", tiles.call(Vector2i(4, 1)) == "w")
+	z._reset_room()
+	_check("a room reset puts the water and the crate back", tiles.call(Vector2i(4, 1)) == "w" and boxes.call(Vector2i(2, 1)))
+	z.queue_free()
+
+	var g = _water_room(["#########", "#.~b~.~.#", "#..bb...#", "#.~m.m~.#", "#########"], Vector2i(1, 1))
+	g._move("E")
+	_check("nobody walks into open water", g.pos == Vector2i(1, 1))
+	for t in ["gale", "glue", "repulsor", "magnet"]:
+		g.inv[t] = 1
+	g._use_tool("gale")
+	_check("a gust crosses water and moves a crate into it", g.rooms["r15"]["boxes"].has(Vector2i(4, 1)) and g.rooms["r15"]["tiles"][Vector2i(4, 1)] == "~")
+	g.pos = Vector2i(4, 3)
+	g.facing = "E"
+	g._use_tool("repulsor")
+	_check("the Repulsor Badge shoves a metal crate into water as a step", g._can_stand(g.rooms["r15"], Vector2i(6, 3)))
+	g.rooms["r15"]["tiles"][Vector2i(2, 3)] = "~"
+	g.pos = Vector2i(1, 3)
+	g._use_tool("magnet")
+	_check("the Magnet Glove pulls a metal crate into water as a step", g._can_stand(g.rooms["r15"], Vector2i(2, 3)))
+	g.rooms["r15"]["tiles"][Vector2i(5, 2)] = "~"
+	g.rooms["r15"]["tiles"][Vector2i(6, 2)] = "~"
+	g.pos = Vector2i(2, 2)
+	g._use_tool("glue")
+	g._move("E")
+	g._move("E")
+	_check("a fused crate goes into water and floats as a raft of two", g.rooms["r15"]["boxes"].has(Vector2i(5, 2)) and g.rooms["r15"]["boxes"].has(Vector2i(6, 2)) and g.pos == Vector2i(4, 2), str(g.pos))
+	g._move("E")
+	g._move("E")
+	g._move("E")
+	_check("the player crosses on the raft", g.pos == Vector2i(7, 2), str(g.pos))
+	g.queue_free()
+
+
+# Zone 2 as a whole: its chests that wait for a tool, the backtrack with the Valve Handle, and a save in mid-puzzle.
+func zone_two_checks() -> void:
+	for tool in ["magnet", "repulsor"]:
+		failures.clear()
+		var z = in_room("r16", [tool])
+		play_keys(z, solutions["r16"])
+		var ok := goto_cell(z, Vector2i(18, 10) if tool == "magnet" else Vector2i(10, 10))
+		z._move("W" if tool == "magnet" else "E")
+		z._use_tool(tool)
+		ok = ok and run_step(z, "chest")
+		_check("the %s opens its own way to the Stepping Stones chest" % ZONE.ITEM_NAMES[tool], ok and z.inv.get("shaft", 0) == 1, str(failures))
+		z.queue_free()
+	failures.clear()
+	var b = in_room("r15", ["handle"])
+	play_keys(b, solutions["r15"])
+	_check("the Valve Handle opens the Spillway chest", run_step(b, "chest") and b.inv.get("rope", 0) == 1, str(failures))
+	_check("and the player can walk back out of it", goto_cell(b, Vector2i(1, 5)) and goto_cell(b, Vector2i(19, 5)), str(failures))
+	b.queue_free()
+	var a = in_room("r17")
+	var keys: String = solutions["r17"]
+	play_keys(a, keys.substr(0, keys.length() / 2))
+	SaveGame.write(a, 0)
+	var c = ZONE.new()
+	root.add_child(c)
+	var err := SaveGame.load_slot(c, 0)
+	play_keys(c, keys.substr(keys.length() / 2))
+	_check("a save in the middle of a water puzzle loads and can be finished", err == "" and c._solved("r17"), err)
+	SaveGame.delete_slot(0)
+	a.queue_free()
+	c.queue_free()
+
+
 func side_checks() -> void:
 	# the Magnet Glove pulls a metal crate two cells away one cell closer
 	var z4 = in_room("r9", ["magnet"])
@@ -930,7 +1079,8 @@ func save_checks() -> void:
 	_save_check("chests and rooms save and load the same", err == "" and SaveGame.capture(cont) == SaveGame.capture(prog), err + _field_diff(SaveGame.capture(prog), SaveGame.capture(cont)))
 	for step in tail:
 		run_step(cont, step)
-	_save_check("a loaded game still wins the route", cont.won, str(failures))
+	_save_check("a loaded game still gets through the bag door into the Waterworks", cont.cur == "r15" and failures.is_empty(), str(failures))
+	old_ending_checks(cont)
 
 	# refused files: the game is left exactly as it was
 	var g = ZONE.new()
@@ -964,6 +1114,33 @@ func save_checks() -> void:
 	for n in nodes:
 		n.queue_free()
 	_remove_test_folder()
+
+
+# A save made at the old ending: the player stood in the bag door with the zone won. It loads into the next room, with
+# everything kept, and the way back is open.
+func old_ending_checks(done) -> void:
+	var old = ZONE.new()
+	root.add_child(old)
+	SaveGame.apply(old, SaveGame.capture(done))
+	old.cur = "r7"
+	old.pos = Vector2i(20, 5)
+	old.rooms["r7"]["tiles"][old.pos] = "k"
+	old.won = true
+	for id in ["r15", "r16", "r17", "r18", "r19", "r20", "r21"]:
+		old.rooms.erase(id)  # rooms that the save of that time did not know
+	SaveGame.write(old, 0)
+	var w = ZONE.new()
+	root.add_child(w)
+	var err := SaveGame.load_slot(w, 0)
+	_save_check("a save from the old ending continues in the Waterworks", err == "" and w.cur == "r15" and w.pos == Vector2i(1, 5) and not w.won, "%s in %s at %s" % [err, w.cur, w.pos])
+	_save_check("it keeps the items and opened chests", w.inv == old.inv and w.collected == old.collected)
+	w._move("W")
+	_save_check("and the way back to the Gatehouse is open", w.cur == "r7" and w.pos == Vector2i(19, 5))
+	w.inv["cutter"] = 1  # a tool that is not on the bag board
+	w._move("E")
+	_save_check("a tool made later does not shut the bag door again", w.cur == "r15")
+	old.queue_free()
+	w.queue_free()
 
 
 # The home screen: Continue, New game (which asks before replacing a save), the hero choice and Main menu.
@@ -1203,7 +1380,7 @@ func describe_checks() -> void:
 	zc._inspect()
 	_check("inspect names the crate the player faces", zc.message.begins_with("Crate."), "message '%s'" % zc.message)
 	# every image the game draws loads from art/assets.json (none falls back to the placeholder)
-	var tile_names := ["floor0", "floor1", "floor2", "floor3", "floor4", "floor5", "wall_face", "wall_face_w", "wall_face_e", "wall_face_we", "wall_block", "wall_cap", "gate", "bagdoor", "plate", "exit", "crate", "crate_on", "chest", "chest_open", "boulder", "vine", "log", "bench", "bagboard", "ice", "pit", "roll_log", "laser", "switch", "decor_pebble", "decor_grass", "decor_flower"]
+	var tile_names := ["floor0", "floor1", "floor2", "floor3", "floor4", "floor5", "wall_face", "wall_face_w", "wall_face_e", "wall_face_we", "wall_block", "wall_cap", "gate", "bagdoor", "plate", "exit", "crate", "crate_on", "chest", "chest_open", "boulder", "vine", "log", "bench", "bagboard", "ice", "pit", "roll_log", "laser", "switch", "water0", "water1", "water2", "water3", "pool0", "pool1", "pool2", "pool3", "bed", "wheel", "wheel_turn", "spindle", "crate_float", "w2_gate", "w2_exit", "w2_floor0", "w2_floor1", "w2_floor2", "w2_floor3", "w2_floor4", "w2_floor5", "w2_wall_face", "w2_wall_face_w", "w2_wall_face_e", "w2_wall_face_we", "w2_wall_block", "w2_wall_cap", "decor_pebble", "decor_grass", "decor_flower"]
 	var no_art := []
 	for n in tile_names:
 		if not zc.art_tex.has(n) or zc.art_tex[n] == zc.placeholder_tex:

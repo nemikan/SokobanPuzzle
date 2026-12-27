@@ -18,6 +18,7 @@ If a file is missing, the game draws a black and magenta check in its place, so 
 (it records the hash of each generated file in `generated.json`), so a rerun will not undo your swap.
 Tiles that came from Kenney's Tiny Dungeon (walls and the chest) are written by `tools/pack_import.py`, which
 recolours them to our palette. See `CREDITS.md`.
+Zone 2's images (`w2_*`, water, wheels, the Valve Handle) are written by `tools/zone2_art.py`, which always overwrites them.
 
 ## Files
 

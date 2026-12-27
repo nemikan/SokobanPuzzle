@@ -183,3 +183,29 @@ checks that every reachable state can still reach the ending (no drop action, si
 again). It currently reports no dead ends.
 
 Metal crates cannot be pushed by hand, by the player or a crate. Only the Magnet Glove and the Repulsor Badge move them (zone.gd `_move`, crate_solver.py treats 'm' as a solid cell).
+
+## Zone 2: the Waterworks (r15 to r21)
+
+The Gatehouse's bag door leads into it, and stays open once passed. Built and proven by `tools/build_rooms.py` into
+`zone2_rooms.json`; the art is made by `tools/zone2_art.py`.
+
+The idea: a sluice wheel swaps the flooded and the dry channels of its room. A dry channel is floor. In a flooded one a
+crate floats, and the player can stand on it. Pools never drain. The rules are in INTERFACES.md.
+
+| Room | Name | What it asks | Actions | Chest |
+|---|---|---|---|---|
+| r15 | Spillway | Teaches the wheel. The chest is behind an airlock whose spindle needs the Valve Handle | 11 | Coiled Rope |
+| r16 | Stepping Stones | Teaches floating crates: cross on one, drain the channel, fetch it back. The chest has one way in for the Magnet Glove and one for the Repulsor Badge | 33 | Wooden Shaft |
+| r17 | Valve Hall | Both channels and one wheel on the near side. Workbench. Three blocked ways on | 27 | Valve Handle |
+| r18 | Reservoir | North, past the boulder. A pool that needs a crate for good | 21 | Resin |
+| r19 | Overgrown Cistern | East, past the vines. Three channels, two wheels | 24 | Lodestone |
+| r20 | Frozen Sluice | South, past the log. Crates slide over ice into the water | 18 | Hardened Steel Head |
+| r21 | Deep Sluice | The three ways meet. Its spindle needs the Valve Handle. The exit is behind the plates | 29 | none |
+
+Every player who passes the bag door has a Heavy Hammer, a Hand Saw or a Precision Cutter, so at least one way out of the
+Valve Hall is always open (checked by `tools/route_harness.py`). The spare parts in the chests allow the tools that zone 1's
+scarcity ruled out, which opens the other ways and zone 1's side rooms.
+
+Next for this zone: uses for the oil, the glue and the Gale Rune (each room already gives one charge of glue and of gale),
+and more rooms after the Deep Sluice. A save made at today's ending will step through once that exit leads on, as saves
+from the old ending at the bag door do now (`_step_past_old_ending` in save_game.gd).

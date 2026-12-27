@@ -2,7 +2,7 @@
 // Usage: node room_gen.mjs spec.json      prints the best rooms as JSON
 // The spec: job (see room_solver.mjs; its rows hold digits for zone cells), put ([{ch, zone, n}]), before and after (cells
 // that can be walked to at the start and after the solution), fail (jobs that must have no solution), drop (tiles turned
-// into floor, or into wall with a leading "#", with no solution left), max_actions, seconds, seed, show.
+// into floor, or into wall with a leading "#", with no solution left), max_actions, turns (the fewest wheel turns a solution must take), seconds, seed, show.
 import { readFileSync } from "node:fs";
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { fileURLToPath } from "node:url";
@@ -36,7 +36,8 @@ function climb(sp, seed) {
     if (sp.before?.some(([x, y]) => !seen[y * W + x])) return null;
     const res = room.solve();
     if (!res.solved || res.actions > sp.max_actions) return null;
-    const v = res.actions + 3 * res.switches + Math.log2(res.states);
+    const v = res.actions + 3 * res.switches + 4 * (res.turns ?? 0) + Math.log2(res.states);
+    if ((sp.turns ?? 0) > (res.turns ?? 0)) return null;
     if (v < than) return null;
     if (sp.after) {
       const y = res.final.findIndex(q => q.includes("@")), end = new Room({ ...sp.job, pieces: [], rows: res.final.map(q => q.replaceAll("j", ".").replaceAll("T", "#")), spawn: [res.final[y].indexOf("@"), y] });
@@ -48,7 +49,7 @@ function climb(sp, seed) {
       const to = d[0] === "#" ? "#" : ".";
       if (!none({ ...sp.job, rows: rows.map(q => [...q].map((c, i) => i && i < W - 1 && c !== "#" && d.includes(c) ? to : c).join("")) })) return null;
     }
-    return { score: v, rows, actions: res.actions, switches: res.switches, states: res.states, events: res.events };
+    return { score: v, rows, actions: res.actions, switches: res.switches, states: res.states, events: res.events, turns: res.turns };
   };
   while (Date.now() < until) {
     let cur = []; for (const p of slots) cur.push(pick(p, cur));

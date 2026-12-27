@@ -23,6 +23,9 @@ Chests and their parts (side areas need a tool first):
   r9 head (side): needs the Repulsor Badge; r10 rope (side): needs the Magnet Glove.
   second door (r7): a Pyre Crystal; needs a shaft and a rope held at that time, once.
 
+Zone 2 (the Waterworks): the Valve Hall (r17) has three ways on, a boulder, a log and vines, and all three lead to the
+last room. Every state that wins zone 1 is checked to open at least one of them. The Valve Handle needs no tool.
+
 Run from the project root:  python prototype/tools/route_harness.py
 """
 import sys
@@ -118,6 +121,11 @@ def won(s):
     return s["gate"] and any(t in s["tools"] for t in BAG_TOOLS)
 
 
+def hall_open(tools, aug):
+    """The Valve Hall's three blockers: the boulder (r18), the log (r20) and the vines (r19)."""
+    return bool({"hammer", "ladder"} & tools or {"saw", "tether", "ladder"} & tools or {"cutter", "tether"} & tools or ("saw" in tools and aug))
+
+
 def main():
     start = {"parts": (0, 0, 0, 0, 0, 0), "tools": frozenset(), "aug": False, "lode_taken": False,
              "gate": False, "collected": 0}
@@ -157,7 +165,11 @@ def main():
         for s in dead[:10]:
             print("  dead:", dict(zip(PARTS, s["parts"])), sorted(s["tools"]), "aug" if s["aug"] else "", "gate" if s["gate"] else "")
         return 1
-    print("every reachable state can still reach the ending")
+    stuck = [s for s in seen.values() if won(s) and not hall_open(s["tools"], s["aug"])]
+    if stuck:
+        print(f"STUCK IN THE VALVE HALL: {len(stuck)}, for example {sorted(stuck[0]['tools'])}")
+        return 1
+    print("every reachable state can still reach the ending, and every one that enters zone 2 can cross the Valve Hall")
     return 0
 
 

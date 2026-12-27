@@ -82,6 +82,18 @@ static func banner(z, font: Font, room_name: String) -> void:
 	u.draw_string(font, r.position + Vector2(14, 22), room_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(GOLD.r, GOLD.g, GOLD.b, a))
 
 
+# The name of a zone, in the middle of the room, on the first step into it. Fades like the room banner.
+static func zone_title(z, font: Font, title: String) -> void:
+	if z.zone_title_time <= 0.0:
+		return
+	var a := clampf(z.zone_title_time, 0.0, 1.0)
+	var w: float = font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 64.0
+	var u := Surface.new(z, z.layout().over_room_origin(), z.layout().m)
+	var r := Rect2(504.0 - w * 0.5, 180, w, 72)
+	frame(u, r, z.ui_stone, Color(1, 1, 1, a))
+	u.draw_string(font, r.position + Vector2(32, 48), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(GOLD.r, GOLD.g, GOLD.b, a))
+
+
 static func draw(z, font: Font) -> void:
 	var l = z.layout()
 	_column(z, Surface.new(z, l.column.position, l.col_k), font, l.column_metrics())
@@ -184,7 +196,7 @@ static func prompt(z, font: Font) -> void:
 	var target: Vector2i = z.pos + z.DIR_VEC[z.facing]
 	var t: String = z.rooms[z.cur]["tiles"].get(target, ".")
 	var label := ""
-	if t in ["W", "B", "C"]:
+	if t in ["W", "B", "C", "V"] or (t == "U" and int(z.inv.get("handle", 0)) > 0):
 		label = "E"
 	elif z.TOOL_FOR.has(t):
 		var idx: int = z.USE_TOOLS.find(z.TOOL_FOR[t])

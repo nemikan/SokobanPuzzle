@@ -114,7 +114,23 @@ static func load_slot(z, slot: int = 0) -> String:
 	apply(z, state)
 	for id in changed:
 		z._return_room_items(id)
+	_step_past_old_ending(z)
 	return ""
+
+
+# A save made at an ending that now leads on (the Gatehouse's bag door, before there was a zone 2): the player stands
+# in that doorway, so they step through it into the next room. The door stays open behind them.
+static func _step_past_old_ending(z) -> void:
+	if not z.won:
+		return
+	for d in z.DIR_VEC:
+		var key: String = z._door_key(z.cur, d, z.pos)
+		if z._is_side_cell(z.cur, z.pos, d) and z.exits.has(key):
+			z.rooms[z.cur]["tiles"][z.pos] = "."
+			z.won = false
+			z.pos = z.exits[key]["arrive"]
+			z.cur = z.exits[key]["to"]
+			return
 
 
 # A short fingerprint of every room's layout, stored with a save to notice rooms that were redesigned since.
@@ -158,6 +174,7 @@ static func apply(z, s: Dictionary) -> void:
 	z.anim_t = 1.0
 	z.box_anim = {}
 	z.fx = []
+	z.water_t = 1.0
 	z.solved_seen = {}  # a loaded room that is already solved must not sparkle again
 	z.home = ""
 	z._bp_sync()

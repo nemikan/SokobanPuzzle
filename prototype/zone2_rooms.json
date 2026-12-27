@@ -1,0 +1,323 @@
+{
+ "r15": {
+  "name": "Spillway",
+  "spawn": [
+   1,
+   5
+  ],
+  "hint": "Water bars the way. The brass wheel drains one channel and fills the other.",
+  "rows": [
+   "#####################",
+   "###...w...###.u....##",
+   "#.....w.......u.....#",
+   "#..V..w..b.#..u..b..#",
+   "#.....w.......u.....#",
+   "#.....w....V..u.....#",
+   "#.....w.......u.#...#",
+   "##....w..p....u...p.#",
+   "###...w#.############",
+   "####..w#.#U##########",
+   "#####.w#.u.w.C#######",
+   "#####################"
+  ],
+  "solution": "NNNEESUEEEEEESSSSNNEESUENNEEEEESSSSNWWSSEE",
+  "pushes": 11,
+  "zone": 2,
+  "chest": {
+   "type": "toggle_chain",
+   "item": "rope",
+   "start": [
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0
+   ],
+   "solution": [
+    0,
+    3
+   ]
+  },
+  "pieces": [],
+  "glue": 1,
+  "gale": 1
+ },
+ "r16": {
+  "name": "Stepping Stones",
+  "spawn": [
+   1,
+   5
+  ],
+  "hint": "Crates float. The wheel is on the far bank. Two metal crates guard the chest below.",
+  "rows": [
+   "#####################",
+   "####...w.....u....###",
+   "#.....#w.....u......#",
+   "#..b...w.#...u..p...#",
+   "#......w.....u...#..#",
+   "#......w...V.u......#",
+   "#.#....w.....u..p...#",
+   "#..b...w#....u......#",
+   "#.....#w##.#######.##",
+   "##....#w##.#######.##",
+   "####...w##.m~.C.m~.##",
+   "#####################"
+  ],
+  "solution": "NNNEESWSEEEEEEEEESUWSWWWWNEEEEEEWSUEEEEWWWWSUWSSWWWSWWSWWWNEEEEWSSSEENNNWNEEEEEEEENEENSSWWWWNNWSUESSEEE",
+  "pushes": 33,
+  "zone": 2,
+  "chest": {
+   "type": "rotate",
+   "item": "shaft",
+   "start": [
+    3,
+    2,
+    0,
+    1,
+    3,
+    1,
+    2,
+    3,
+    1
+   ],
+   "solution": [
+    0,
+    1,
+    1,
+    3,
+    3,
+    3,
+    4,
+    5,
+    5,
+    5,
+    6,
+    6,
+    7,
+    8,
+    8,
+    8
+   ]
+  },
+  "pieces": [],
+  "glue": 1,
+  "gale": 1
+ },
+ "r17": {
+  "name": "Valve Hall",
+  "spawn": [
+   1,
+   5
+  ],
+  "hint": "A bench, and three blocked ways on. The chest opens up once every plate holds a crate.",
+  "rows": [
+   "#####################",
+   "###C#####..#.bu..w..#",
+   "###.#####..#.bu..w..#",
+   "###g####...#.bu..w..#",
+   "#..........V..u..wp.#",
+   "#............#u..w#.#",
+   "#..........#..u.#wp.#",
+   "###.#####..#..u..wp.#",
+   "#W...####..#.bu..w..#",
+   "#....####..##.u..w.##",
+   "###.#####..##########",
+   "#####################"
+  ],
+  "solution": "EEEEEEEEEEESSSEEESENWNEWNNNWWWNEEEEWWWWNESSWSWWNEUSEENNNEEESEESSWWSSEENNNNNWWWWSSWSWWNEUSEENNEEENNWSSWSENESWSENNNWWWNESSSESEENWWWWSWWNEUSEENNNNEEESSSEESSEESSWNSWWNENNNNNES",
+  "pushes": 27,
+  "zone": 2,
+  "chest": {
+   "type": "count_match",
+   "item": "handle",
+   "start": [
+    4,
+    1,
+    5,
+    3
+   ],
+   "solution": [
+    0,
+    2
+   ]
+  },
+  "pieces": [],
+  "glue": 1,
+  "gale": 1
+ },
+ "r18": {
+  "name": "Reservoir",
+  "spawn": [
+   10,
+   10
+  ],
+  "hint": "The north pool never drains. A crate left in it is a step you can keep.",
+  "rows": [
+   "#####################",
+   "########C..##########",
+   "####..........#######",
+   "#######~~~~~#########",
+   "####....b......######",
+   "###V.p....p..#......#",
+   "####.......b....#####",
+   "####wwwwwwwwwwww#####",
+   "####...#...#...######",
+   "####....b..b....#####",
+   "#########...#########",
+   "#####################"
+  ],
+  "solution": "NEENEESWWWSWNNNNNNWWSWWWWUSSEEEESEENNWNWWWWWUEEEENEEESESWWWWWWNWWUSSENENENNNEEN",
+  "pushes": 21,
+  "zone": 2,
+  "chest": {
+   "type": "lights",
+   "item": "resin",
+   "start": [
+    0,
+    0,
+    1,
+    1,
+    0,
+    0,
+    1,
+    1,
+    0
+   ],
+   "solution": [
+    0,
+    2,
+    3,
+    6,
+    7,
+    8
+   ]
+  },
+  "pieces": [],
+  "glue": 1,
+  "gale": 1
+ },
+ "r19": {
+  "name": "Overgrown Cistern",
+  "spawn": [
+   1,
+   5
+  ],
+  "hint": "Three channels, two wheels. The middle one drains when the others fill.",
+  "rows": [
+   "#####################",
+   "####..u...w...u..####",
+   "#.###.u..bw.#.u..##C#",
+   "#.....u...w...u..##.#",
+   "#.....u#..wb#.u.....#",
+   "#.....u...w...u.p...#",
+   "#.....u...w..#u.....#",
+   "#...V.ub..V#..u.....#",
+   "##....u...w#..up#####",
+   "####b.u...w...u..####",
+   "#####################",
+   "#####################"
+  ],
+  "solution": "NNEEEENEEEEEESSNNWWSSSSSEUNNEEEEWSWWWSEUNNNNNEESSSEEENNWWWNWWSSSSWWWSESENENNNNNEESEESEESSNNNWWWWNWWSSSWWSENNNNEEESSSEEESESNNNNWWWWNWWSSSWSSENSEUNWNEEEEEWSWWWSEUNNNNNEESSSEEEE",
+  "pushes": 24,
+  "zone": 2,
+  "chest": {
+   "type": "sequence",
+   "item": "lodestone",
+   "start": [
+    3,
+    2,
+    1,
+    0
+   ],
+   "solution": [
+    3,
+    2,
+    1,
+    0
+   ]
+  },
+  "pieces": [],
+  "glue": 1,
+  "gale": 1
+ },
+ "r20": {
+  "name": "Frozen Sluice",
+  "spawn": [
+   10,
+   1
+  ],
+  "hint": "Ice between two channels. A crate that slides into water stops there and floats.",
+  "rows": [
+   "#####################",
+   "####...#....#...#####",
+   "####.b.......#..V####",
+   "####uuuuuuuuuuuu#####",
+   "####i....b......#####",
+   "###Vb.#.............#",
+   "####...i..i.....#####",
+   "####wwwwwwwwwwww#####",
+   "####.p.........######",
+   "####.p..........#####",
+   "#########C###########",
+   "#####################"
+  ],
+  "solution": "SWWWWNWSSSSSWNWUSESNEENEEENWSSWWWWNWUNENEEESSESWWWENNWWSSSSNNNWUSES",
+  "pushes": 18,
+  "zone": 2,
+  "chest": {
+   "type": "toggle_chain",
+   "item": "head",
+   "start": [
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1,
+    0,
+    1
+   ],
+   "solution": [
+    3,
+    6
+   ]
+  },
+  "pieces": [],
+  "glue": 1,
+  "gale": 1
+ },
+ "r21": {
+  "name": "Deep Sluice",
+  "spawn": [
+   9,
+   5
+  ],
+  "hint": "The last sluice. Its spindle has lost its wheel, but a Valve Handle would fit.",
+  "rows": [
+   "#####################",
+   "####~~###....u.bw..##",
+   "###~~~##.....u..w.p##",
+   "##~~~~##...b.u..wp.##",
+   "##...........u.#w..##",
+   "#...........bu.bw.g.#",
+   "##...........u..w..##",
+   "##~~~~##...U.u..w..##",
+   "###~~~##.....u..w..##",
+   "####~~###..#.u..w.p##",
+   "#########..##########",
+   "#####################"
+  ],
+  "solution": "NEEEESEESWWWWNEWSUNEEEEESENNSWWWWWWSUNNEESSSSWSEEENNNNWNWWWWNESSSUNNNEEESSSSSSEEENNNNNWNNNWSSWWWSSWSUNNNEEEEEESENWWWNNWSSSSWWWSUNNNNNEEESSEE",
+  "pushes": 29,
+  "zone": 2,
+  "chest": {},
+  "pieces": [],
+  "glue": 1,
+  "gale": 1
+ }
+}

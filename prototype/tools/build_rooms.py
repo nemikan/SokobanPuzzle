@@ -1,4 +1,4 @@
-"""Checks every layout in room_layouts.py and writes it, with a solution, into rooms.json and side_rooms.json.
+"""Checks every layout in room_layouts.py and writes it, with a solution, into rooms.json, side_rooms.json or zone2_rooms.json.
 
 For every room:
   - it is 21 by 12 (or smaller), and the edge is wall (the doorways come from LINKS in zone.gd),
@@ -23,7 +23,9 @@ from rooms_tool import solve_jobs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 # doorways that can only be walked to after the room's own puzzle is solved, on purpose
-BEHIND_PUZZLE = {("r0", "E"), ("r6", "S"), ("r11", "E"), ("r12", "N")}
+BEHIND_PUZZLE = {("r0", "E"), ("r6", "S"), ("r11", "E"), ("r12", "N"),
+                 ("r15", "E"), ("r16", "E"), ("r17", "E"), ("r18", "E"), ("r19", "E"), ("r20", "E"), ("r21", "E")}
+FILES = ("rooms.json", "side_rooms.json", "zone2_rooms.json")
 
 
 def door_cells():
@@ -82,7 +84,7 @@ def play(rid, room):
             for x, c in enumerate(r):
                 was = room["rows"][y][x]
                 if c == "@":
-                    spawn, c = [x, y], ("p" if was == "p" else "s" if was == "s" else "i" if was == "i" else ".")
+                    spawn, c = [x, y], standing_on(was, res["turned"])
                 row += rows[y][x] if not lo <= x <= hi and rows[y][x] in "bPpSm" else c
             after.append(row)
         rows = after
@@ -91,22 +93,37 @@ def play(rid, room):
     return path, actions, rows, spawn
 
 
-def walkable(rows, start):
-    """Cells the player can walk to without pushing anything. A solved room's inner gates are open."""
+def standing_on(was, turned):
+    """The tile under the player at the end of a stage, from the letter the layout started with."""
+    if was in "wEuF":
+        return "w" if (was in "wE") != turned else "u"
+    return {"p": "p", "s": "s", "i": "i", "~": "~", "G": "~"}.get(was, ".")
+
+
+def walkable(rows, start, handle=False):
+    """Cells the player can walk to without pushing anything, turning any wheel on the way (a spindle needs the handle).
+    A solved room's inner gates are open."""
     solved = not any("p" in r for r in rows)
-    seen, todo = {tuple(start)}, [tuple(start)]
+    w, h, wheels = len(rows[0]), len(rows), "VU" if handle else "V"
+    states = [rows, [r.translate(str.maketrans("wEuF", "uFwE")) for r in rows]]  # as it stands, and with the water swapped
+    seen, todo = {(*start, 0)}, [(*start, 0)]
     while todo:
-        x, y = todo.pop()
-        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
-            if (nx, ny) not in seen and rows[ny][nx] in (".psij" + ("g" if solved else "")) and 0 < nx < len(rows[0]) - 1 and 0 < ny < len(rows) - 1:
-                seen.add((nx, ny))
-                todo.append((nx, ny))
-    return seen
+        x, y, turned = todo.pop()
+        near = ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))
+        nexts = [(nx, ny, turned) for nx, ny in near if 0 < nx < w - 1 and 0 < ny < h - 1
+                 and states[turned][ny][nx] in ".psijuEG" + ("g" if solved else "")]
+        if any(rows[ny][nx] in wheels for nx, ny in near) and rows[y][x] not in "wEuF":
+            nexts.append((x, y, 1 - turned))
+        for n in nexts:
+            if n not in seen:
+                seen.add(n)
+                todo.append(n)
+    return {(x, y) for x, y, _ in seen}
 
 
 def check_doors(rid, room, rows, start, doors, when):
     w, h = len(rows[0]), len(rows)
-    seen = walkable(rows, start)
+    seen = walkable(rows, start, rid == "r21")
     for side, cell, _ in doors:
         x, y = cell or middle(side, w, h)
         assert (y in (0, h - 1)) if side in "NS" else (x in (0, w - 1)), f"{rid}: doorway {side} {x},{y} is not on its side"
@@ -152,6 +169,7 @@ def check_proofs(rid, room):
 CHEST_ITEM_BY_ROOM = {
     "r0": "shaft", "r1": "lodestone", "r2": "head", "r3": "shaft",
     "r4": "rope", "r5": "pyre", "r6": "resin", "r7": "pyre",
+    "r15": "rope", "r16": "shaft", "r17": "handle", "r18": "resin", "r19": "lodestone", "r20": "head",
 }
 
 
@@ -168,6 +186,7 @@ def light_press(state, i):
 PANEL_TYPE_BY_ROOM = {
     "r0": "lights", "r1": "count_match", "r2": "rotate", "r3": "lights",
     "r4": "sequence", "r5": "toggle_chain", "r6": "lights", "r7": "sequence",
+    "r15": "toggle_chain", "r16": "rotate", "r17": "count_match", "r18": "lights", "r19": "sequence", "r20": "toggle_chain",
 }
 COLOUR_NAMES = ["red", "blue", "green", "gold"]
 CHAIN_TARGET = [1, 0, 1] * 3
@@ -297,7 +316,8 @@ def make_panel(rid):
 
 
 def main():
-    files = {name: json.loads((ROOT / name).read_text(encoding="utf-8")) for name in ("rooms.json", "side_rooms.json")}
+    files = {name: json.loads((ROOT / name).read_text(encoding="utf-8")) for name in FILES if (ROOT / name).exists()}
+    files.setdefault("zone2_rooms.json", {})
     doors = door_cells()
     only = sys.argv[1:]
     for rid, room in LAYOUTS.items():
@@ -310,13 +330,18 @@ def main():
         check_doors(rid, room, rows, room["spawn"], doors[rid], "before")
         path, actions, after, end = play(rid, room)
         check_doors(rid, room, after, end, doors[rid], "after")
-        check_objects(rid, after, end)
+        if not room.get("nook"):
+            check_objects(rid, after, end)
+        zone2 = room.get("zone") == 2
         side = rid in files["side_rooms.json"]
-        entry = files["side_rooms.json" if side else "rooms.json"][rid]
+        entry = files["zone2_rooms.json" if zone2 else "side_rooms.json" if side else "rooms.json"].setdefault(rid, {})
         entry.pop("shortest_moves", None)
         entry.update({"name": room["name"], "spawn": room["spawn"], "hint": room["hint"], "rows": rows,
                       "solution": path, "pushes": actions})
-        if side:
+        if zone2:
+            entry["zone"] = 2
+            entry["chest"] = make_panel(rid) if rid in CHEST_ITEM_BY_ROOM else {}
+        if side or zone2:
             entry["pieces"] = room.get("pieces", [])
             for t in ("glue", "gale"):
                 if t in room.get("tools", {}):

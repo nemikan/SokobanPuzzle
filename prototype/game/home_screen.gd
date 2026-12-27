@@ -3,6 +3,7 @@ extends RefCounted
 # ("" while playing, "main", "replace" or "hero") and z.home_cursor the choice on it. Keyboard, controller and
 # mouse all end in confirm() and back(). Drawn in 1280x720 design units, over a hall that fills the window.
 
+const Controls := preload("res://prototype/game/controls.gd")
 const Surface := preload("res://prototype/game/surface.gd")
 const PlayHud := preload("res://prototype/game/play_hud.gd")
 const SaveGame := preload("res://prototype/game/save_game.gd")
@@ -74,9 +75,9 @@ static func rects(z) -> Array:
 
 static func update(z) -> void:
 	var step := 0
-	if Input.is_action_just_pressed("move_down") or Input.is_action_just_pressed("move_right"):
+	if Controls.menu_just("down") or Controls.menu_just("right"):
 		step = 1
-	elif Input.is_action_just_pressed("move_up") or Input.is_action_just_pressed("move_left"):
+	elif Controls.menu_just("up") or Controls.menu_just("left"):
 		step = -1
 	if step != 0:
 		move(z, step)

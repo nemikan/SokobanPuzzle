@@ -765,10 +765,10 @@ func _process(delta: float) -> void:
 		queue_redraw()
 		return
 	if menu_open:
-		if Input.is_action_just_pressed("move_down"):
+		if Controls.menu_just("down"):
 			menu_cursor = (menu_cursor + 1) % RECIPES.size()
 			craft_confirm = -1
-		if Input.is_action_just_pressed("move_up"):
+		if Controls.menu_just("up"):
 			menu_cursor = (menu_cursor + RECIPES.size() - 1) % RECIPES.size()
 			craft_confirm = -1
 		for i in mini(RECIPES.size(), USE_TOOLS.size()):
@@ -826,6 +826,10 @@ func _process(delta: float) -> void:
 		if Input.is_action_just_pressed("tool_%d" % (i + 1)):
 			tool_sel = i  # the number key also selects that slot, so the bar's frame follows it
 			_use_slot(i)
+	# the D-pad picks the current quick slot without using it: up, right, down, left are slots 1 to 4
+	for i in 4:
+		if Input.is_action_just_pressed(["dpad_up", "dpad_right", "dpad_down", "dpad_left"][i]):
+			tool_sel = i
 	if Input.is_action_just_pressed("tool_next"):
 		tool_sel = (tool_sel + 1) % QUICK_SLOTS
 	if Input.is_action_just_pressed("tool_prev"):
@@ -1273,9 +1277,9 @@ func _pause_input() -> void:
 		if Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("interact"):
 			pause_view = false
 		return
-	if Input.is_action_just_pressed("move_down"):
+	if Controls.menu_just("down"):
 		pause_cursor = (pause_cursor + 1) % PauseMenu.ENTRIES.size()
-	if Input.is_action_just_pressed("move_up"):
+	if Controls.menu_just("up"):
 		pause_cursor = (pause_cursor + PauseMenu.ENTRIES.size() - 1) % PauseMenu.ENTRIES.size()
 	if Input.is_action_just_pressed("cancel") or Input.is_action_just_pressed("pause"):
 		pause_open = false
@@ -1430,13 +1434,13 @@ func _bag_input() -> void:
 		bag_open = false
 		return
 	var mv := Vector2i.ZERO
-	if Input.is_action_just_pressed("move_up"):
+	if Controls.menu_just("up"):
 		mv = Vector2i(0, -1)
-	elif Input.is_action_just_pressed("move_down"):
+	elif Controls.menu_just("down"):
 		mv = Vector2i(0, 1)
-	elif Input.is_action_just_pressed("move_left"):
+	elif Controls.menu_just("left"):
 		mv = Vector2i(-1, 0)
-	elif Input.is_action_just_pressed("move_right"):
+	elif Controls.menu_just("right"):
 		mv = Vector2i(1, 0)
 	if mv != Vector2i.ZERO:
 		bag_cursor = Vector2i(clampi(bag_cursor.x + mv.x, 0, BAG_W - 1), clampi(bag_cursor.y + mv.y, 0, BAG_H - 1))
@@ -1733,13 +1737,13 @@ func _bp_input() -> void:
 				bp_combine = first
 				_show("Combining the %s. Move to another item and press E, or click it. T or Esc cancels." % ITEM_NAMES[first])
 	var mv := Vector2i.ZERO
-	if Input.is_action_just_pressed("move_up"):
+	if Controls.menu_just("up"):
 		mv = Vector2i(0, -1)
-	elif Input.is_action_just_pressed("move_down"):
+	elif Controls.menu_just("down"):
 		mv = Vector2i(0, 1)
-	elif Input.is_action_just_pressed("move_left"):
+	elif Controls.menu_just("left"):
 		mv = Vector2i(-1, 0)
-	elif Input.is_action_just_pressed("move_right"):
+	elif Controls.menu_just("right"):
 		mv = Vector2i(1, 0)
 	if mv != Vector2i.ZERO:
 		if bp_sel != "":
@@ -1898,13 +1902,13 @@ func _panel_input() -> void:
 	var ch: Dictionary = ROOMS[panel_room]["chest"]
 	var kind: String = ch["type"]
 	var mv := Vector2i.ZERO
-	if Input.is_action_just_pressed("move_up"):
+	if Controls.menu_just("up"):
 		mv = Vector2i(0, -1)
-	elif Input.is_action_just_pressed("move_down"):
+	elif Controls.menu_just("down"):
 		mv = Vector2i(0, 1)
-	elif Input.is_action_just_pressed("move_left"):
+	elif Controls.menu_just("left"):
 		mv = Vector2i(-1, 0)
-	elif Input.is_action_just_pressed("move_right"):
+	elif Controls.menu_just("right"):
 		mv = Vector2i(1, 0)
 	if mv != Vector2i.ZERO:
 		# gems and counter buttons are one row; lights and switches 3 by 3; a pipe board gives its own size

@@ -1,6 +1,6 @@
 extends RefCounted
 # Gamepad bindings (Xbox layout), added to the same input actions as the keyboard so both share one path.
-# Left stick and the d-pad move; A uses; B cancels; X inspects; Y opens the backpack; Back undoes; Start opens the pause menu
+# Left stick moves the hero; the D-pad picks a quick slot in a room and moves the cursor in menus; A uses; B cancels; X inspects; Y opens the backpack; Back undoes; Start opens the pause menu
 # (the pause menu comes later); the bumpers pick a tool and the right trigger uses it. Deadzone 0.35 on the stick.
 
 const DEADZONE := 0.35
@@ -14,10 +14,11 @@ const BUTTONS := {
 	"pause": JOY_BUTTON_START,  # the pause menu: Resume, Reset room, Controls
 	"tool_prev": JOY_BUTTON_LEFT_SHOULDER,
 	"tool_next": JOY_BUTTON_RIGHT_SHOULDER,
-	"move_up": JOY_BUTTON_DPAD_UP,
-	"move_down": JOY_BUTTON_DPAD_DOWN,
-	"move_left": JOY_BUTTON_DPAD_LEFT,
-	"move_right": JOY_BUTTON_DPAD_RIGHT,
+	# the D-pad: in menus and panels it moves the cursor; in a room one press picks a quick slot (up, right, down, left)
+	"dpad_up": JOY_BUTTON_DPAD_UP,
+	"dpad_down": JOY_BUTTON_DPAD_DOWN,
+	"dpad_left": JOY_BUTTON_DPAD_LEFT,
+	"dpad_right": JOY_BUTTON_DPAD_RIGHT,
 	"rotate": JOY_BUTTON_X,  # inside the backpack and bag board: X turns a piece (inspect is X in the room)
 	"flip": JOY_BUTTON_LEFT_STICK,  # inside the backpack: pressing the left stick flips a piece
 	"pickup": JOY_BUTTON_Y,  # inside the backpack: Y drops an item (it closes the backpack in the room)
@@ -43,6 +44,11 @@ const PANEL_BUTTONS := {
 	"panel_reset": [JOY_BUTTON_Y],
 	"panel_leave": [JOY_BUTTON_B],
 }
+
+
+# A menu direction was pressed: on the keys, the stick or the D-pad. The room's walking uses move_* (keys and stick only).
+static func menu_just(dir: String) -> bool:
+	return Input.is_action_just_pressed("move_" + dir) or Input.is_action_just_pressed("dpad_" + dir)
 
 
 static func add_bindings() -> void:

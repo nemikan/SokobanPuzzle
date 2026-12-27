@@ -36,8 +36,11 @@
  "tiles/pit.png": "dc5c8490d22a67c11ad7203a6a05437a3cbab531dcec7da218f524fd29ed2913",
  "tiles/roll_log.png": "00ddcf78d6f67072ea06518f111e8823bbce51926d13fdc7df24b1a915cb933f",
  "tiles/laser.png": "033632cb29ee9037d419f249df4a001e43a1edb19c8a9d14348c3bf3445e6851",
- "tiles/switch.png": "9634a0d86e516b41a5459616cd971c6a7a88e5557b9779a7e15d99cbc3a2df70",
+ "tiles/switch.png": "0088959a387f8f17375ba5f7d1e47a9452a5ccbdfab62568ea2d33b4f7586521",
  "tiles/ui_stone.png": "9c235b63c4a6905e41fb4fe0d74da97a9c454b26dc014b222dd167c80861a0cd",
  "tiles/ui_wood.png": "6327bcc906895c2cbf2ba3ab627cf4a9200cd6dd1294147ee934104563883915",
- "items/gale.png": "52ef66ec0dbedc4d2483ea6e472ca686543746e6e54aaec2853aaa190da60696"
+ "items/gale.png": "52ef66ec0dbedc4d2483ea6e472ca686543746e6e54aaec2853aaa190da60696",
+ "tiles/spindle.png": "30c2e1e882eaaf7170f3833c026b8f562221622d82ddbf38869cd256916ccaeb",
+ "tiles/wheel.png": "6b73b343d753e496b9085f8ec870a32f42aeac0d0b0aa8085a63d89af666d735",
+ "tiles/wheel_turn.png": "baeba3914606e33bad5bcb6613c934bd53fa94d69ed59a4261ede5a87b7f03d6"
 }

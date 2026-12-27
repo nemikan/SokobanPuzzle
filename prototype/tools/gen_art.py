@@ -568,14 +568,71 @@ def laser_tile():
     return floor_with(p)
 
 
+LAMP_OFF = hexc("#d9483b")
+LAMP_OFF_D = hexc("#6e1f1a")
+
+
+def _pedestal(t):
+    # the steel base shared by the Waterworks controls: a squat block with a dark seam and four bolts
+    t.fill(2, 12, 12, 3, OUTLINE)
+    t.fill(3, 12, 10, 2, STEEL_D)
+    t.set(4, 12, STEEL)
+    t.set(11, 12, STEEL)
+
+
 def switch_tile():
-    # a floor switch: a round gold dish with a lever standing up from it. Round and tall, so it is not a plate.
+    # a floor lever switch: a steel plate with four bolts, a dark slot and a lever standing up in it, and a red lamp.
+    # Lever up and lamp red means off. A crate on it presses the lever down (the crate frame is green).
     t = Img(S, S)
-    t.circle(8, 10, 4, GOLD_D)
-    t.circle(8, 10, 3, GOLD)
-    t.line(8, 10, 8, 3, STEEL, 2)
-    t.circle(8, 3, 2, GOLD_L)
+    t.fill(1, 1, 14, 14, OUTLINE)
+    t.fill(2, 2, 12, 12, STEEL_D)
+    t.fill(3, 3, 10, 10, STEEL)
+    for x, y in ((3, 3), (12, 3), (3, 12), (12, 12)):
+        t.set(x, y, STEEL_D)
+    t.fill(6, 7, 4, 6, OUTLINE)  # the slot the lever moves in
+    t.line(8, 10, 8, 5, hexc("#f4f1ea"), 2)  # the lever, bright so it stands out of the slot
+    t.circle(8, 4, 2, GOLD)  # the gold knob
+    t.set(7, 3, GOLD_L)
+    t.fill(11, 4, 2, 2, LAMP_OFF)  # the lamp
+    t.set(11, 4, (255, 255, 255, 255))
     return t
+
+
+def spindle_tile():
+    # a valve stem with its wheel taken off: a square flange on a steel column, a notch in the top
+    t = Img(S, S)
+    _pedestal(t)
+    t.fill(6, 6, 4, 6, OUTLINE)
+    t.fill(7, 6, 2, 6, STEEL)
+    t.fill(4, 4, 8, 2, OUTLINE)
+    t.fill(5, 4, 6, 1, STEEL)
+    t.fill(7, 2, 2, 2, STEEL_D)  # the stub where the wheel sat
+    return t
+
+
+def _wheel(spoke_diag):
+    # a brass valve wheel on a pedestal: a gold rim, four spokes and a steel hub. The turning frame turns the spokes 45 degrees.
+    t = Img(S, S)
+    t.circle(8, 6, 5, OUTLINE)
+    t.circle(8, 6, 4, GOLD)
+    t.circle(8, 6, 2, GOLD_D)
+    if spoke_diag:
+        for dx, dy in ((-3, -3), (3, 3), (-3, 3), (3, -3)):
+            t.line(8, 6, 8 + dx, 6 + dy, GOLD_L, 1)
+    else:
+        for dx, dy in ((0, -4), (0, 4), (-4, 0), (4, 0)):
+            t.line(8, 6, 8 + dx, 6 + dy, GOLD_L, 1)
+    t.circle(8, 6, 1, STEEL)
+    _pedestal(t)
+    return t
+
+
+def wheel_tile():
+    return _wheel(False)
+
+
+def wheel_turn_tile():
+    return _wheel(True)
 
 
 # ---------- item icons: one silhouette per part, shaded (light top-left, shadow bottom-right) and outlined ----------
@@ -807,6 +864,9 @@ TILES = [
     ("roll_log", roll_log_tile),
     ("laser", laser_tile),
     ("switch", switch_tile),
+    ("spindle", spindle_tile),
+    ("wheel", wheel_tile),
+    ("wheel_turn", wheel_turn_tile),
     ("ui_stone", ui_stone),
     ("ui_wood", ui_wood),
 ]

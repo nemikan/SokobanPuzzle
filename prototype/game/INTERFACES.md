@@ -29,6 +29,9 @@ Each kind implements:
 - `state(kind, start, history) -> Variant`
 - `solved(kind, start, history) -> bool`
 - `press_count_limit(kind, start) -> int`
+`rotate` (pipes) stores its `start` as `{w, h, tiles, in, out, fixed, links}`; see `panels/pipe_panel.gd`. Its
+boards are picked and checked in `tools/pipe_boards.py`.
+
 A press is an int index. Undo drops the last press. Reset empties the history. Adding a kind means
 adding a match arm to each function and a `type` in build_rooms.py that stores `start` and `solution`.
 

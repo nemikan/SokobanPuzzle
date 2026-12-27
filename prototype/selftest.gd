@@ -1416,6 +1416,7 @@ func hero_checks() -> void:
 
 # Every chest panel's title and instruction fit inside the panel, at its width and with three lines at most.
 func panel_checks() -> void:
+	pipe_checks()
 	var PlayHud := preload("res://prototype/game/play_hud.gd")
 	var ChestPanel := preload("res://prototype/game/chest_panel.gd")
 	var zc = ZONE.new()
@@ -1431,6 +1432,68 @@ func panel_checks() -> void:
 			too_long.append("title " + k)
 	_check("every chest panel title and instruction fits its panel", too_long.is_empty(), "too long: %s" % str(too_long))
 	zc.queue_free()
+
+
+# The pipe boards: unsolved and dry at the drains when first shown, solved by the stored presses (also after a
+# trip through JSON), bolted pieces stay put, linked pieces turn together, and a mouse click turns a piece.
+func pipe_checks() -> void:
+	var Pipe := preload("res://prototype/game/panels/pipe_panel.gd")
+	var ChestPanel := preload("res://prototype/game/chest_panel.gd")
+	var view := SubViewport.new()
+	view.size = Vector2i(1280, 720)
+	root.add_child(view)
+	var z = ZONE.new()
+	view.add_child(z)
+	var bad := []
+	var boards := 0
+	for id in z.ROOMS:
+		var ch: Dictionary = z.ROOMS[id]["chest"]
+		if ch.get("type", "") != "rotate":
+			continue
+		boards += 1
+		var start: Dictionary = ch["start"]
+		var sol: Array = ch["solution"].map(func(i): return int(i))
+		if Pipe.solved(start, []) or not Pipe.flow(start, Pipe.state(start, []))["fed"].is_empty():
+			bad.append("%s starts fed" % id)
+		if not Pipe.solved(start, sol) or not Pipe.solved(JSON.parse_string(JSON.stringify(start)), JSON.parse_string(JSON.stringify(sol))):
+			bad.append("%s solution does not solve it" % id)
+		var bolt := int(start["fixed"][0])
+		if Pipe.state(start, [bolt]) != Pipe.state(start, []):
+			bad.append("%s bolted piece turned" % id)
+		for g in start["links"]:
+			var now: Array = Pipe.state(start, [int(g[1])])
+			if now[int(g[0])] == int(start["tiles"][int(g[0])]) and not int(start["tiles"][int(g[0])]) == 15:
+				bad.append("%s linked piece did not turn" % id)
+		# from any half-finished state (and any saved history) the board can still be solved: four presses on a
+		# piece undo themselves, so finishing every piece's round of four leads back to the start
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		for trial in 200:
+			var hist := []
+			for n in rng.randi_range(1, 40):
+				hist.append(rng.randi_range(0, start["tiles"].size() - 1))
+			var back := hist.duplicate()
+			for i in hist:
+				back.append_array([i, i, i])
+			if not Pipe.solved(start, back + sol):
+				bad.append("%s stuck after %s" % [id, hist])
+				break
+		# a click on a piece turns it, and a click on a bolted one records nothing
+		z.cur = id
+		z.panel_room = id
+		z.panel_open = true
+		z.panels = {}
+		var l = z.layout()
+		for cell in [sol[0], bolt]:
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = true
+			click.position = l.over_room_origin() + ChestPanel.pipe_cell(start, cell).get_center() * l.m
+			z._input(click)
+		if z.panels.get(id, []) != [sol[0]]:
+			bad.append("%s clicks gave %s" % [id, z.panels.get(id, [])])
+	_check("the pipe boards start unsolved, solve by their stored presses, and take mouse clicks", boards == 2 and bad.is_empty(), "boards %d, %s" % [boards, str(bad)])
+	view.queue_free()
 
 
 # Every action the game uses has a gamepad binding (buttons or sticks), so the controller works on every screen.

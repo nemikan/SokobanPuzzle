@@ -12,15 +12,15 @@ const KINDS := {
 }
 
 
-static func state(kind: String, start: Array, history: Array) -> Variant:
+static func state(kind: String, start: Variant, history: Array) -> Variant:
 	return KINDS[kind].state(start, history)
 
 
-static func solved(kind: String, start: Array, history: Array) -> bool:
+static func solved(kind: String, start: Variant, history: Array) -> bool:
 	return KINDS[kind].solved(start, history)
 
 
-static func press_limit(kind: String, start: Array) -> int:
+static func press_limit(kind: String, start: Variant) -> int:
 	return KINDS[kind].press_limit(start)
 
 

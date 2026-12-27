@@ -25,6 +25,7 @@
   "chest": {
    "type": "lights",
    "item": "shaft",
+   "also": [],
    "start": [
     0,
     0,
@@ -70,7 +71,11 @@
   "pushes": 48,
   "chest": {
    "type": "count_match",
-   "item": "lodestone",
+   "item": "rope",
+   "also": [
+    "jar",
+    "glove"
+   ],
    "start": [
     6,
     2,
@@ -109,6 +114,7 @@
   "chest": {
    "type": "rotate",
    "item": "head",
+   "also": [],
    "start": {
     "w": 4,
     "h": 4,
@@ -186,6 +192,9 @@
   "chest": {
    "type": "lights",
    "item": "shaft",
+   "also": [
+    "blade"
+   ],
    "start": [
     1,
     1,
@@ -230,7 +239,10 @@
   "pushes": 46,
   "chest": {
    "type": "sequence",
-   "item": "rope",
+   "item": "lodestone",
+   "also": [
+    "shield"
+   ],
    "start": [
     3,
     1,
@@ -270,7 +282,8 @@
   "pushes": 56,
   "chest": {
    "type": "toggle_chain",
-   "item": "pyre",
+   "item": "feather",
+   "also": [],
    "start": [
     0,
     1,
@@ -313,7 +326,10 @@
   "pushes": 49,
   "chest": {
    "type": "lights",
-   "item": "resin",
+   "item": "hook",
+   "also": [
+    "resin"
+   ],
    "start": [
     0,
     1,
@@ -360,6 +376,9 @@
   "chest": {
    "type": "sequence",
    "item": "pyre",
+   "also": [
+    "shaft"
+   ],
    "start": [
     1,
     3,

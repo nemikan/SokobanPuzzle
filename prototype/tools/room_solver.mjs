@@ -3,14 +3,14 @@
 // so walking costs nothing and a solution is short in actions (pushes and tool uses).
 //
 // Path letters: N S W E are key presses (a press into something solid only turns the player), and digits are the tool
-// keys of the game: 6 Magnet Glove, 7 Repulsor Badge, 8 Oil Dispenser, 9 Glue Pot, 0 Gale Rune. U uses the thing faced.
+// keys of the game: 6 Magnet Glove, 7 Repel Shield, 8 Oil Flask, 9 Glue Pot, 0 Feather Fan. U uses the thing faced.
 //
-// Water: 'w' is a flooded channel, 'u' a dry one, and a wheel 'V' (or a spindle 'U', with the Valve Handle) swaps them all.
+// Water: 'w' is a flooded channel, 'u' a dry one, and a wheel 'V' (or a spindle 'U', with the Valve Wheel) swaps them all.
 // '~' is a pool that never drains. A crate in water floats: it cannot be pushed, and the player can stand on it. In a
 // layout 'E', 'F' and 'G' are a crate on 'w', 'u' and '~'.
 //
 // A job: { id, rows, spawn, pieces, oil, glue, gale (charges), magnet, repulsor (true or false),
-//   handle (the player has the Valve Handle), solve (every plate must hold a crate; default true), smash (a metal crate must break a boulder), reach ([[x, y]], cells
+//   handle (the player has the Valve Wheel), solve (every plate must hold a crate; default true), smash (a metal crate must break a boulder), reach ([[x, y]], cells
 //   the player must be able to walk to), hold (stop once a crate sits on every switch), max (nodes), weight }
 // Usage: node room_solver.mjs solve < jobs.json > results.json
 import { readFileSync } from "node:fs";
@@ -100,7 +100,7 @@ export class Room {
     const best = this.dist.map(() => 999); let live = 0;
     for (let c = 0; c < s.cells.length; c++) {
       if (!(s.cells[c] & (BOX | METAL))) continue;
-      const stuck = s.cells[c] & METAL && !this.job.repulsor;  // a Repulsor Badge moves metal the way a push moves wood
+      const stuck = s.cells[c] & METAL && !this.job.repulsor;  // a Repel Shield moves metal the way a push moves wood
       let ok = false;
       for (let i = 0; i < best.length; i++) { const v = stuck && this.plates[i] !== c ? 999 : this.dist[i][c]; if (v < 999) ok = true; if (v < best[i]) best[i] = v; }
       if (ok) live++;

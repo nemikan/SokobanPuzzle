@@ -167,11 +167,18 @@ def check_proofs(rid, room):
 # One chest per screen. Each chest's item, and a 3x3 light panel that opens it.
 # Panel rule: pressing a light flips it and its neighbours. A panel starts from a random set of
 # presses on a dark board, so the stored solution (the same presses) always clears it.
-CHEST_ITEM_BY_ROOM = {
-    "r0": "shaft", "r1": "lodestone", "r2": "head", "r3": "shaft",
-    "r4": "rope", "r5": "pyre", "r6": "resin", "r7": "pyre",
-    "r15": "rope", "r16": "shaft", "r17": "handle", "r18": "resin", "r19": "lodestone", "r20": "head",
+# What each chest holds: the first item is the one drawn above it.
+CHEST_ITEMS = {
+    "r0": ["shaft"], "r1": ["rope", "jar", "glove"], "r2": ["head"], "r3": ["shaft", "blade"],
+    "r4": ["lodestone", "shield"], "r5": ["feather"], "r6": ["hook", "resin"], "r7": ["pyre", "shaft"],
+    "r8": ["shaft", "oilnut"], "r9": ["head", "blade"], "r10": ["hook", "rope"], "r13": ["feather", "pyre"], "r14": ["lodestone", "pyre"],
+    "r15": ["rope"], "r16": ["shaft"], "r17": ["handle"], "r18": ["resin", "jar"], "r19": ["lodestone", "glove"], "r20": ["blade", "hook"],
 }
+
+
+def chest_items(rid):
+    first, *also = CHEST_ITEMS[rid]
+    return {"item": first, "also": also}
 
 
 def light_press(state, i):
@@ -305,7 +312,7 @@ def make_panel(rid):
         start = [target] + steps
     else:
         raise ValueError(kind)
-    panel = {"type": kind, "item": CHEST_ITEM_BY_ROOM[rid], "start": start, "solution": presses}
+    panel = {"type": kind, **chest_items(rid), "start": start, "solution": presses}
     assert replay(panel), rid
     return panel
 
@@ -335,9 +342,11 @@ def main():
                       "solution": path, "pushes": actions})
         if zone2:
             entry["zone"] = 2
-            entry["chest"] = make_panel(rid) if rid in CHEST_ITEM_BY_ROOM else {}
+            entry["chest"] = make_panel(rid) if rid in CHEST_ITEMS else {}
         if side or zone2:
             entry["pieces"] = room.get("pieces", [])
+            if side and rid in CHEST_ITEMS:
+                entry["chest"].update(chest_items(rid))
             for t in ("glue", "gale"):
                 if t in room.get("tools", {}):
                     entry[t] = room["tools"][t]

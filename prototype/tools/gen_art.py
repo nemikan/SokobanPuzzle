@@ -731,19 +731,18 @@ def icon_hammer():
 
 
 def icon_saw():
-    # a hand saw: a wide blade across the full height of the cell, teeth along its bottom edge, and a handle on the right
-    blade = _mask(); blade.fill(0, 3, 12, 8, MASK)
-    teeth = _mask()
-    for x in range(0, 12, 2):
-        teeth.fill(x, 11, 1, 3, MASK)
-    handle = _mask(); handle.fill(12, 1, 4, 13, MASK)
-    return finish_icon([(blade, STEEL_M), (teeth, STEEL_M), (handle, WOOD)])
+    # an axe: a long handle on the diagonal and a broad curved blade at its top
+    handle = _mask(); handle.line(3, 14, 11, 3, MASK, 2)
+    blade = _mask(); blade.poly([(8, 1), (15, 3), (15, 10), (12, 8), (9, 7), (7, 4)], MASK)
+    return finish_icon([(handle, WOOD), (blade, STEEL_M)])
 
 
 def icon_cutter():
-    blades = _mask(); blades.line(2, 2, 10, 10, MASK, 2); blades.line(14, 2, 6, 10, MASK, 2)
-    rings = _mask(); rings.ring(4, 12, 2, MASK); rings.ring(12, 12, 2, MASK)
-    return finish_icon([(blades, STEEL_M), (rings, hexc("#4f8f4f"))])
+    # a sickle: most of a ring of steel, open at the lower left, on a short handle
+    blade = _mask(); blade.ring(8, 6, 5, MASK); blade.ring(8, 6, 4, MASK)
+    blade.fill(0, 6, 7, 6, (0, 0, 0, 0))
+    grip = _mask(); grip.line(8, 11, 4, 15, MASK, 2)
+    return finish_icon([(blade, STEEL_M), (grip, WOOD)])
 
 
 def icon_lodestone():
@@ -811,10 +810,69 @@ def ui_wood():
 
 
 def icon_gale():
-    # the Gale Rune: a teal stone disc with a wind arrow across it, shaded and outlined like the other icons
-    disc = _mask(); disc.circle(8, 8, 6, MASK)
-    arrow = _mask(); arrow.line(3, 8, 11, 8, MASK, 2); arrow.line(8, 4, 12, 8, MASK, 2); arrow.line(8, 12, 12, 8, MASK, 2)
-    return finish_icon([(disc, hexc("#4fa6b8")), (arrow, hexc("#0c1820"))])
+    # a feather fan: three feathers spread from one short handle
+    left = _mask(); left.poly([(7, 11), (1, 6), (2, 2), (5, 3)], MASK)
+    right = _mask(); right.poly([(9, 11), (15, 6), (14, 2), (11, 3)], MASK)
+    mid = _mask(); mid.poly([(6, 10), (6, 2), (8, 0), (10, 2), (10, 10)], MASK)
+    grip = _mask(); grip.fill(7, 10, 2, 6, MASK)
+    return finish_icon([(left, hexc("#5fb0c4")), (right, hexc("#5fb0c4")), (mid, hexc("#dfe8ea")), (grip, WOOD)])
+
+
+def icon_blade():
+    # a bare axe blade: a wide curved edge narrowing to the socket
+    m = _mask(); m.poly([(3, 6), (9, 4), (14, 1), (14, 14), (9, 11), (3, 9)], MASK)
+    edge = _mask(); edge.fill(13, 2, 2, 12, MASK)
+    return finish_icon([(m, STEEL_M), (edge, hexc("#e8f0f6"))])
+
+
+def icon_hook():
+    eye = _mask(); eye.ring(8, 3, 2, MASK)
+    shank = _mask(); shank.fill(7, 5, 2, 6, MASK); shank.line(8, 11, 6, 13, MASK, 2); shank.line(6, 13, 3, 11, MASK, 2); shank.line(3, 11, 3, 8, MASK, 2)
+    return finish_icon([(eye, STEEL_M), (shank, STEEL_M)])
+
+
+def icon_feather():
+    vane = _mask(); vane.poly([(5, 12), (4, 7), (8, 2), (14, 1), (13, 7), (9, 11)], MASK)
+    quill = _mask(); quill.line(2, 15, 11, 4, MASK)
+    return finish_icon([(vane, hexc("#dfe8ea")), (quill, hexc("#5fb0c4"))])
+
+
+def icon_glove():
+    hand = _mask(); hand.fill(4, 5, 8, 6, MASK)
+    for x in (4, 7, 10):
+        hand.fill(x, 1, 2, 5, MASK)
+    hand.line(12, 9, 14, 6, MASK, 2)
+    cuff = _mask(); cuff.fill(4, 11, 8, 4, MASK)
+    return finish_icon([(hand, hexc("#b07a45")), (cuff, hexc("#6f4524"))])
+
+
+def icon_shield():
+    rim = _mask(); rim.circle(8, 8, 7, MASK)
+    face = _mask(); face.circle(8, 8, 5, MASK)
+    boss = _mask(); boss.circle(8, 8, 2, MASK)
+    return finish_icon([(rim, STEEL_M), (face, hexc("#7a4a3a")), (boss, STEEL_M)])
+
+
+def icon_jar():
+    glass = _mask(); glass.fill(3, 5, 10, 10, MASK)
+    lid = _mask(); lid.fill(4, 2, 8, 3, MASK)
+    shine = _mask(); shine.fill(5, 7, 1, 5, MASK)
+    return finish_icon([(glass, hexc("#8fc0ca")), (lid, WOOD), (shine, hexc("#f0fbff"))])
+
+
+def icon_oilnut():
+    a = _mask(); a.circle(5, 10, 3, MASK)
+    b = _mask(); b.circle(11, 10, 3, MASK)
+    c = _mask(); c.circle(8, 5, 3, MASK)
+    drop = _mask(); drop.set(7, 4, MASK); drop.set(4, 9, MASK); drop.set(10, 9, MASK)
+    return finish_icon([(a, hexc("#6d7f2f")), (b, hexc("#6d7f2f")), (c, hexc("#8aa03c")), (drop, hexc("#f4f6c8"))])
+
+
+def icon_torch():
+    handle = _mask(); handle.line(3, 15, 8, 8, MASK, 2)
+    flame = _mask(); flame.poly([(6, 8), (6, 4), (9, 0), (11, 3), (13, 4), (12, 8), (9, 10)], MASK)
+    core = _mask(); core.circle(9, 6, 1, MASK)
+    return finish_icon([(handle, WOOD), (flame, hexc("#f0812c")), (core, hexc("#ffe58a"))])
 
 
 TILES = [
@@ -860,6 +918,14 @@ TILES = [
     ("icon_magnet", icon_magnet),
     ("icon_repulsor", icon_repulsor),
     ("icon_gale", icon_gale),
+    ("icon_blade", icon_blade),
+    ("icon_hook", icon_hook),
+    ("icon_feather", icon_feather),
+    ("icon_glove", icon_glove),
+    ("icon_shield", icon_shield),
+    ("icon_jar", icon_jar),
+    ("icon_oilnut", icon_oilnut),
+    ("icon_torch", icon_torch),
     ("pit", pit_tile),
     ("roll_log", roll_log_tile),
     ("laser", laser_tile),

@@ -80,7 +80,15 @@
   "oil": "items/oil.png",
   "glue": "items/glue.png",
   "gale": "items/gale.png",
-  "handle": "items/handle.png"
+  "handle": "items/handle.png",
+  "blade": "items/blade.png",
+  "hook": "items/hook.png",
+  "feather": "items/feather.png",
+  "glove": "items/glove.png",
+  "shield": "items/shield.png",
+  "jar": "items/jar.png",
+  "oilnut": "items/oilnut.png",
+  "torch": "items/torch.png"
  },
  "player": "player.png",
  "heroes": {

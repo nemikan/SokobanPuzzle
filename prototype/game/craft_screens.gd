@@ -30,28 +30,14 @@ const READY := Color(0.96, 0.94, 0.90)
 const MISSING := Color(0.46, 0.44, 0.52)
 const RULED := Color(0.62, 0.42, 0.44)
 const ROW_X := 200.0  # every description starts at this x, measured from the row's left edge
-# one short line per recipe (about 20 characters, so it never wraps): the name is on the line above it
-const SHORT := {
-	"hammer": "breaks boulders", "saw": "cuts logs", "cutter": "snips vines", "augment": "burns vines too",
-	"tether": "hooks over gaps", "ladder": "climbs boulders", "magnet": "pulls crates in", "repulsor": "pushes crates away",
-	"oil": "crates slide", "glue": "joins two crates", "gale": "gusts crates away",
-}
 
 
 # ready (bright), missing a part (dim), ruled out by an earlier permanent choice (red-grey), or already made.
 static func recipe_state(z, i: int) -> Dictionary:
 	var rec: Dictionary = z.RECIPES[i]
 	var out: String = rec["out"]
-	if rec.get("augment", false):
-		if z.aug_saw:
-			return {"state": "done", "why": "Already applied."}
-	elif int(z.inv.get(out, 0)) >= 1:
+	if int(z.inv.get(out, 0)) >= 1:
 		return {"state": "done", "why": "Already made."}
-	for other in z.RECIPES:
-		# exclusive pairs: two recipes that each take one and the same part (lodestone, resin, coiled rope)
-		if other["out"] != out and rec["ins"].size() == 1 and other["ins"].size() == 1 and other["ins"][0] == rec["ins"][0] and not other.get("augment", false):
-			if int(z.inv.get(other["out"], 0)) >= 1:
-				return {"state": "ruled", "why": "Ruled out by %s" % z.ITEM_NAMES[other["out"]].split(" ")[-1]}
 	for ing in rec["ins"]:
 		if int(z.inv.get(ing, 0)) < 1:
 			return {"state": "missing", "why": "Needs %s." % z.ITEM_NAMES[ing]}
@@ -91,7 +77,7 @@ static func workbench(z, font: Font) -> void:
 		if i == z.menu_cursor:
 			u.draw_rect(row.grow(2), Color.WHITE, false, 2.0)
 		var dim := 1.0 if st["state"] == "ready" else 0.5
-		u.draw_string(font, row.position + Vector2(8, 31), str((i + 1) % 10), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+		u.draw_string(font, row.position + Vector2(8, 31), z.Items.use_key(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
 		var cx := row.position.x + 34.0
 		for ing in rec["ins"]:
 			u.draw_texture_rect(z.item_tex.get(ing, z.placeholder_tex), Rect2(cx, y + 8, 32, 32), false, Color(1, 1, 1, dim))
@@ -101,8 +87,8 @@ static func workbench(z, font: Font) -> void:
 		u.draw_texture_rect(z.item_tex.get(rec["out"], z.placeholder_tex), Rect2(cx, y + 8, 32, 32), false, Color(1, 1, 1, dim))
 		# two lines in every row, at the same x: the name, then the short description (or why it is not ready)
 		var colour := READY if st["state"] == "ready" else (RULED if st["state"] == "ruled" else MISSING)
-		var name_s: String = z.ITEM_NAMES[rec["out"]] if not rec.get("augment", false) else "Hand Saw (fire)"
-		var second: String = SHORT["augment" if rec.get("augment", false) else rec["out"]]
+		var name_s: String = z.ITEM_NAMES[rec["out"]]
+		var second: String = rec["desc"]
 		second = second.substr(0, 1).to_upper() + second.substr(1)
 		if st["state"] != "ready":
 			second = st["why"]

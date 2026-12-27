@@ -143,8 +143,6 @@ static func _extras(z, item: String) -> Array:
 			for ing in r["ins"]:
 				parts.append(z.ITEM_NAMES[ing])
 			var made := "Made from " + " + ".join(parts) + "."
-			if r.get("augment", false):
-				made = "Adds fire to your Hand Saw, so it also cuts vines."
 			out.append([made, GOOD])
 			break
 	if z.USE_TOOLS.has(item):

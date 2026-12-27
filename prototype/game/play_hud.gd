@@ -218,17 +218,40 @@ const PAD_LABEL := {"E": "A", "Esc": "B", "C": "X", "I": "Y", "Z": "BACK", "R": 
 const PAD_COLOR := {"A": Color(0.36, 0.72, 0.36), "B": Color(0.84, 0.30, 0.30), "X": Color(0.30, 0.52, 0.90), "Y": Color(0.92, 0.80, 0.30)}
 
 
-static func key_bar(z, g, font: Font, keys: Array, y: float) -> void:
+# Where each prompt of a key bar sits (chip and words together), in the same units as y, so a screen can let the
+# mouse click them. A key is [keyboard label, words] with an optional third entry: its controller label.
+static func key_rects(z, font: Font, keys: Array, y: float) -> Array:
 	var pad: bool = z.last_device == "pad"
+	var widths := []
 	var total := 0.0
 	for k in keys:
-		total += _chip_width(font, k[0], pad) + 8.0 + font.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28.0
+		var cw := _chip_width(font, _label(k, pad), pad)
+		widths.append(cw + 8.0 + font.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x)
+		total += widths[-1] + 28.0
 	var x := 504.0 - (total - 28.0) * 0.5  # centred on the room area the menu sits over
+	var out := []
+	for width in widths:
+		out.append(Rect2(x, y, width, 30))
+		x += width + 28.0
+	return out
+
+
+static func _label(k: Array, pad: bool) -> String:
+	if not pad:
+		return k[0]
+	return k[2] if k.size() > 2 else PAD_LABEL.get(k[0], k[0])
+
+
+static func key_bar(z, g, font: Font, keys: Array, y: float) -> void:
+	var pad: bool = z.last_device == "pad"
+	var rects := key_rects(z, font, keys, y)
 	# a plate behind the prompts, so they read where they sit over the tool bar or the room
-	g.draw_rect(Rect2(x - 14.0, y - 8.0, total, 46.0), Color(0.08, 0.07, 0.12, 0.97))
-	for k in keys:
-		var label: String = PAD_LABEL.get(k[0], k[0]) if pad else k[0]
-		var cw := _chip_width(font, k[0], pad)
+	g.draw_rect(Rect2(rects[0].position.x - 14.0, y - 8.0, rects[-1].end.x - rects[0].position.x + 28.0, 46.0), Color(0.08, 0.07, 0.12, 0.97))
+	for i in keys.size():
+		var k: Array = keys[i]
+		var x: float = rects[i].position.x
+		var label := _label(k, pad)
+		var cw := _chip_width(font, label, pad)
 		if pad and PAD_COLOR.has(label):
 			g.draw_circle(Vector2(x + 15, y + 15), 15.0, PAD_COLOR[label])
 			g.draw_circle(Vector2(x + 15, y + 15), 15.0, Color(0.09, 0.07, 0.10), false, 2.0)
@@ -239,10 +262,9 @@ static func key_bar(z, g, font: Font, keys: Array, y: float) -> void:
 			g.draw_rect(r, GOLD, false, 2.0)
 			g.draw_string(font, r.position + Vector2(7, 22), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
 		g.draw_string(font, Vector2(x + cw + 8, y + 22), k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT)
-		x += cw + 8.0 + font.get_string_size(k[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28.0
 
 
-static func _chip_width(font: Font, key: String, pad: bool) -> float:
-	if pad and PAD_COLOR.has(PAD_LABEL.get(key, key)):
+static func _chip_width(font: Font, label: String, pad: bool) -> float:
+	if pad and PAD_COLOR.has(label):
 		return 30.0
-	return 14.0 + font.get_string_size(PAD_LABEL.get(key, key) if pad else key, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	return 14.0 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x

@@ -1417,6 +1417,7 @@ func hero_checks() -> void:
 # Every chest panel's title and instruction fit inside the panel, at its width and with three lines at most.
 func panel_checks() -> void:
 	pipe_checks()
+	panel_control_checks()
 	var PlayHud := preload("res://prototype/game/play_hud.gd")
 	var ChestPanel := preload("res://prototype/game/chest_panel.gd")
 	var zc = ZONE.new()
@@ -1432,6 +1433,81 @@ func panel_checks() -> void:
 			too_long.append("title " + k)
 	_check("every chest panel title and instruction fits its panel", too_long.is_empty(), "too long: %s" % str(too_long))
 	zc.queue_free()
+
+
+# Every chest panel with the mouse: a click presses the thing under it and the prompts under the panel work; a
+# right click turns a pipe back. The panel keys match their actions, and Y is not also the room's reset.
+func panel_control_checks() -> void:
+	var ChestPanel := preload("res://prototype/game/chest_panel.gd")
+	var view := SubViewport.new()
+	view.size = Vector2i(1280, 720)
+	root.add_child(view)
+	var z = ZONE.new()
+	view.add_child(z)
+	var bad := []
+	var seen := {}
+	var l = z.layout()
+	var click := func(p: Vector2, button: int) -> void:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = button
+		ev.pressed = true
+		ev.position = l.over_room_origin() + p * l.m
+		z._input(ev)
+	for device in ["key", "pad"]:
+		for id in z.ROOMS:
+			var ch: Dictionary = z.ROOMS[id]["chest"]
+			var kind: String = ch.get("type", "")
+			if kind == "" or seen.has(device + kind):
+				continue
+			seen[device + kind] = true
+			var keys: Array = ChestPanel.keys_for(kind)
+			var actions: Array = ChestPanel.PIPE_ACTIONS if kind == "rotate" else ChestPanel.ACTIONS
+			z.cur = id
+			z.panel_room = id
+			z.panel_open = true
+			z.panels = {}
+			z.last_device = device
+			var cell := 0
+			while kind == "rotate" and z.PipePanel.is_fixed(ch["start"], cell):
+				cell += 1
+			var centre: Vector2 = ChestPanel.cell_rect(kind, ch["start"], cell).get_center()
+			click.call(centre, MOUSE_BUTTON_LEFT)
+			if z.panels.get(id, []) != [cell]:
+				bad.append("%s click gave %s" % [kind, z.panels.get(id, [])])
+			click.call(centre, MOUSE_BUTTON_RIGHT)
+			if kind == "rotate" and z._panel_state(id, z.panels[id]) != z._panel_state(id, []):
+				bad.append("a right click does not turn the pipe back")
+			elif kind != "rotate" and z.panels[id].size() != 1:
+				bad.append("%s right click pressed something" % kind)
+			z.last_device = device
+			var rects: Array = z.PlayHud.key_rects(z, z._ui_font, keys, ChestPanel.KEYS_Y)
+			if rects[0].position.x < 14.0 or rects[-1].end.x > 994.0:
+				bad.append("%s %s prompts are wider than the room" % [kind, device])
+			for what in ["undo", "reset", "leave"]:
+				z.last_device = device
+				z.panel_open = true
+				z.panels = {id: [cell]}
+				rects = z.PlayHud.key_rects(z, z._ui_font, keys, ChestPanel.KEYS_Y)
+				var r: Rect2 = rects[actions.find(what)]
+				# a click reads the prompts as drawn for the last device
+				if ChestPanel.key_at(z, z._ui_font, kind, r.get_center()) != what:
+					bad.append("%s prompt %s not found" % [kind, what])
+				z._panel_do(what)
+				if what == "leave" and z.panel_open or what != "leave" and not z.panels[id].is_empty():
+					bad.append("%s %s did nothing" % [kind, what])
+	for pair in [[KEY_SPACE, "panel_press"], [KEY_ENTER, "panel_press"], [KEY_E, "panel_press"], [KEY_Q, "panel_back"], [KEY_BACKSPACE, "panel_undo"], [KEY_R, "panel_reset"], [KEY_ESCAPE, "panel_leave"]]:
+		var key := InputEventKey.new()
+		key.keycode = pair[0]
+		key.pressed = true
+		if not InputMap.event_is_action(key, pair[1]):
+			bad.append("key for " + pair[1])
+	var y := InputEventJoypadButton.new()
+	y.button_index = JOY_BUTTON_Y
+	y.pressed = true
+	if InputMap.event_is_action(y, "reset") or not InputMap.event_is_action(y, "panel_reset"):
+		bad.append("Y resets the room")
+	_check("every chest panel takes mouse clicks and its own keys, and its prompts work", seen.size() == 10 and bad.is_empty(), "seen %d, %s" % [seen.size(), str(bad)])
+	view.queue_free()
 
 
 # The pipe boards: unsolved and dry at the drains when first shown, solved by the stored presses (also after a
@@ -1501,7 +1577,7 @@ func gamepad_checks() -> void:
 	var zc = ZONE.new()
 	root.add_child(zc)
 	var missing := []
-	for a in ["move_up", "move_down", "move_left", "move_right", "interact", "cancel", "inspect", "inventory", "undo", "reset", "tool_prev", "tool_next", "tool_use", "rotate", "flip", "pickup"]:
+	for a in ["move_up", "move_down", "move_left", "move_right", "interact", "cancel", "inspect", "inventory", "undo", "panel_press", "panel_back", "panel_undo", "panel_reset", "panel_leave", "tool_prev", "tool_next", "tool_use", "rotate", "flip", "pickup"]:
 		var pad := false
 		for ev in InputMap.action_get_events(a):
 			if ev is InputEventJoypadButton or ev is InputEventJoypadMotion:

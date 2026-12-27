@@ -17,15 +17,65 @@ const GEM_COLORS := [Color(0.90, 0.30, 0.30), Color(0.35, 0.55, 1.00), Color(0.3
 const TITLES := {"lights": "Light Panel", "rotate": "Pipe Panel", "sequence": "Color Panel", "toggle_chain": "Switch Panel", "count_match": "Counter Panel"}
 # the goal first, then how a press works; the rules are the ones the solver checks (see game/panels/)
 const HINTS := {
-	"lights": "Goal: turn every light off. A press flips a light and its neighbors.",
-	"rotate": "Goal: water every drain with no spills. A press turns a pipe. Bolted pipes stay put.",
-	"rotate_linked": "Goal: water every drain, no spills. Bolted pipes stay put. Matching marks turn together.",
-	"sequence": "Goal: press the colors in the order the room gives.",
-	"toggle_chain": "Goal: each row reads on, off, on. A press flips its row and the row below.",
-	"count_match": "Goal: make the display show the target. Each button adds its step.",
+	"lights": "Goal: turn every light off. Click or press a tile to flip it and its neighbors.",
+	"rotate": "Goal: water every drain with no spills. Click turns a pipe, right-click turns it back.",
+	"rotate_linked": "Goal: water every drain, no spills. Click or right-click to turn. Matching marks turn as one.",
+	"sequence": "Goal: click or press the colors in the Lock order shown at the top of the room.",
+	"toggle_chain": "Goal: each row reads on, off, on. Click or press to flip that row and the one below.",
+	"count_match": "Goal: make the display show the target. Click or press a button to add its number.",
 }
 const KEYS_Y := 540.0
-const KEYS := [["Z", "Undo"], ["R", "Reset"], ["E", "Press"], ["Esc", "Leave"]]
+# [keyboard, words, controller]; a click on a prompt does what it says (see zone.gd _panel_mouse)
+const KEYS := [["Arrows", "Move", "D-pad"], ["Space", "Press", "A"], ["Z", "Undo", "X"], ["R", "Reset", "Y"], ["Esc", "Leave", "B"]]
+const PIPE_KEYS := [["Arrows", "Move", "D-pad"], ["Q", "Left", "LB"], ["E", "Right", "A"], ["Z", "Undo", "X"], ["R", "Reset", "Y"], ["Esc", "Leave", "B"]]
+# what each prompt past "Move" does, in order
+const ACTIONS := ["", "press", "undo", "reset", "leave"]
+const PIPE_ACTIONS := ["", "back", "press", "undo", "reset", "leave"]
+
+
+static func keys_for(kind: String) -> Array:
+	return PIPE_KEYS if kind == "rotate" else KEYS
+
+
+# The action of the prompt at point p (design units), or "".
+static func key_at(z, font: Font, kind: String, p: Vector2) -> String:
+	var rects := PlayHud.key_rects(z, font, keys_for(kind), KEYS_Y)
+	for i in rects.size():
+		if (rects[i] as Rect2).grow(6).has_point(p):
+			return (PIPE_ACTIONS if kind == "rotate" else ACTIONS)[i]
+	return ""
+
+
+# How many things the cursor can be on: tiles, gems, buttons or pipe cells.
+static func cell_count(kind: String, start: Variant) -> int:
+	match kind:
+		"sequence": return 4
+		"count_match": return 3
+		"rotate": return int(start["w"]) * int(start["h"])
+		_: return 9
+
+
+# Where thing i sits, for drawing and for the mouse.
+static func cell_rect(kind: String, start: Variant, i: int) -> Rect2:
+	match kind:
+		"sequence":
+			return Rect2(BOX.position.x + 68 + i * 124, BOX.position.y + 230, 96, 96)
+		"count_match":
+			return Rect2(BOX.position.x + 60 + i * 150, BOX.position.y + 230, 120, 96)
+		"rotate":
+			return pipe_cell(start, i)
+		_:
+			var step := 94.0
+			var gx := BOX.position.x + (BOX.size.x - 3 * step + 10.0) * 0.5
+			return Rect2(gx + (i % 3) * step, BOX.position.y + 78.0 + (i / 3) * step, 84, 84)
+
+
+# The thing at point p, or -1.
+static func cell_at(kind: String, start: Variant, p: Vector2) -> int:
+	for i in cell_count(kind, start):
+		if cell_rect(kind, start, i).has_point(p):
+			return i
+	return -1
 
 
 static func draw(z, font: Font) -> void:
@@ -52,7 +102,7 @@ static func draw(z, font: Font) -> void:
 	if kind == "rotate" and not z.ROOMS[z.panel_room]["chest"]["start"]["links"].is_empty():
 		hint = "rotate_linked"
 	PlayHud.paragraph(u, font, Vector2(x, BOX.end.y - 92), HINTS.get(hint, ""), w, 16, MUTED, 3)
-	PlayHud.key_bar(z, u, font, KEYS, KEYS_Y)
+	PlayHud.key_bar(z, u, font, keys_for(kind), KEYS_Y)
 
 
 static func _gem(z, u, r: Rect2, col: Color, selected: bool) -> void:
@@ -93,29 +143,23 @@ static func _colors(z, u, font: Font, st, x: float, w: float, hist: Array) -> vo
 		if k < int(st):
 			z._draw_glyph(u, int(z.ROOMS[z.panel_room]["chest"]["start"][k]), sr.get_center(), 22.0)
 	# the four gem buttons
-	var by := sy + 150.0
 	for k in 4:
-		var br := Rect2(x + 40 + k * 124, by, 96, 96)
+		var br := cell_rect("sequence", null, k)
 		_gem(z, u, br, GEM_COLORS[k], k == z.panel_cursor)
 		z._draw_glyph(u, k, br.get_center() + Vector2(0, 4 if k == z.panel_cursor else 0), 22.0)
 
 
 static func _tiles(z, u, font: Font, st, x: float, w: float) -> void:
 	# lights and switches: a 3 by 3 grid of stone tiles
-	var step := 94.0
-	var gx := BOX.position.x + (BOX.size.x - 3 * step + 10.0) * 0.5
-	var gy := BOX.position.y + 78.0
 	for i in 9:
-		var r := i / 3
-		var c := i % 3
-		var tr := Rect2(gx + c * step, gy + r * step, 84, 84)
+		var tr := cell_rect("lights", null, i)
 		PlayHud.frame(u, tr.grow(4), z.ui_stone)  # the frame first: its centre would hide the tile's content
 		var on := int(st[i]) == 1
 		u.draw_rect(tr, Color(0.95, 0.80, 0.30) if on else Color(0.18, 0.15, 0.30))
 		if on:
 			u.draw_rect(tr.grow(-14), Color(1.0, 0.96, 0.7))
 	# the cursor is drawn last, so the tiles beside it cannot cover it
-	var cr := Rect2(gx + (z.panel_cursor % 3) * step, gy + (z.panel_cursor / 3) * step, 84, 84).grow(8)
+	var cr := cell_rect("lights", null, z.panel_cursor).grow(8)
 	u.draw_rect(cr, Color(1, 1, 1, 0.95), false, 3.0)
 
 
@@ -130,14 +174,6 @@ static func pipe_cell(start: Dictionary, i: int) -> Rect2:
 	var w := int(start["w"])
 	var origin := Vector2(BOX.position.x + (BOX.size.x - w * CELL) * 0.5, BOX.position.y + 66.0)
 	return Rect2(origin + Vector2(i % w, i / w) * CELL, Vector2(CELL, CELL))
-
-
-# The cell at a point, or -1 off the board.
-static func pipe_cell_at(start: Dictionary, p: Vector2) -> int:
-	for i in int(start["w"]) * int(start["h"]):
-		if pipe_cell(start, i).has_point(p):
-			return i
-	return -1
 
 
 # One straight run of pipe, outlined: water blue when wet, dull iron when dry.
@@ -221,6 +257,6 @@ static func _counter(z, u, font: Font, st, x: float, w: float) -> void:
 	u.draw_string(font, dr.position + Vector2(0, 74), str(int(st)), HORIZONTAL_ALIGNMENT_CENTER, dr.size.x, 48, Color(0.95, 0.85, 0.45))
 	u.draw_string(font, Vector2(x, dr.end.y + 30), "Target %d" % target, HORIZONTAL_ALIGNMENT_CENTER, w, 16, MUTED)
 	for k in 3:
-		var br := Rect2(BOX.position.x + 60 + k * 150, BOX.position.y + 230, 120, 96)
+		var br := cell_rect("count_match", null, k)
 		_gem(z, u, br, GEM_COLORS[k], k == z.panel_cursor)
 		u.draw_string(font, br.get_center() + Vector2(-20, 14 + (4 if k == z.panel_cursor else 0)), "+%d" % int(z.ROOMS[z.panel_room]["chest"]["start"][1 + k]), HORIZONTAL_ALIGNMENT_LEFT, 120, 24, TEXT)

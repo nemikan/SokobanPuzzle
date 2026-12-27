@@ -24,7 +24,43 @@ const BUTTONS := {
 }
 
 
+# Chest puzzle panels have their own actions, so their keys can follow what a puzzle player expects without
+# changing anything in the room: E, Enter, Space or A presses; Q or LB turns a pipe the other way (RB turns it
+# forward); Z, Backspace or X undoes; R or Y resets; Esc or B leaves.
+const PANEL_KEYS := {
+	"panel_press": [KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE],
+	"panel_back": [KEY_Q],
+	"panel_undo": [KEY_Z, KEY_BACKSPACE],
+	"panel_reset": [KEY_R],
+	"panel_leave": [KEY_ESCAPE],
+}
+const PANEL_BUTTONS := {
+	"panel_press": [JOY_BUTTON_A, JOY_BUTTON_RIGHT_SHOULDER],
+	"panel_back": [JOY_BUTTON_LEFT_SHOULDER],
+	"panel_undo": [JOY_BUTTON_X],
+	"panel_reset": [JOY_BUTTON_Y],
+	"panel_leave": [JOY_BUTTON_B],
+}
+
+
 static func add_bindings() -> void:
+	for action in PANEL_KEYS:
+		_ensure(action)
+		InputMap.action_erase_events(action)
+		for key in PANEL_KEYS[action]:
+			var k := InputEventKey.new()
+			k.keycode = key
+			InputMap.action_add_event(action, k)
+		for button in PANEL_BUTTONS[action]:
+			var b := InputEventJoypadButton.new()
+			b.button_index = button
+			InputMap.action_add_event(action, b)
+	# the project's input map also puts "reset" on Y, which opens the backpack: one press did both. On a pad the
+	# room is reset from the pause menu.
+	_ensure("reset")
+	for ev in InputMap.action_get_events("reset"):
+		if ev is InputEventJoypadButton:
+			InputMap.action_erase_event("reset", ev)
 	for action in BUTTONS:
 		_ensure(action)
 		var ev := InputEventJoypadButton.new()

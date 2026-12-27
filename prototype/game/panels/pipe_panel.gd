@@ -7,17 +7,21 @@ extends RefCounted
 
 const STEP := {1: Vector2i(0, -1), 2: Vector2i(1, 0), 4: Vector2i(0, 1), 8: Vector2i(-1, 0)}
 const BACK := {1: 4, 2: 8, 4: 1, 8: 2}
+const BACKWARD := 100  # added to a cell index for a counter-clockwise turn
 
 
 static func state(start: Dictionary, history: Array) -> Array:
 	var tiles: Array = start["tiles"].map(func(m): return int(m))
-	for i in history:
-		if is_fixed(start, int(i)):
+	for press in history:
+		# a press is a cell; a turn the other way is stored as the cell plus BACKWARD
+		var i := int(press) % BACKWARD
+		var quarters := 3 if int(press) >= BACKWARD else 1
+		if is_fixed(start, i):
 			continue
-		for c in group(start, int(i)):
-			# a saved press from a smaller board may name any cell of this one
+		for c in group(start, i):
 			if c < tiles.size():
-				tiles[c] = ((tiles[c] << 1) | (tiles[c] >> 3)) & 15
+				for q in quarters:
+					tiles[c] = ((tiles[c] << 1) | (tiles[c] >> 3)) & 15
 	return tiles
 
 

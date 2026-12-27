@@ -23,6 +23,7 @@ const CONTROLS := [
 	"Y backpack   Back undo   Start pause",
 	"LB RB pick a tool   RT use it",
 	"Keyboard: E use, C inspect, I backpack, Z undo, R reset",
+	"Chest puzzles: click, or move and press",
 ]
 const TEXT := Color(0.94, 0.92, 0.88)
 const GOLD := Color(0.93, 0.77, 0.38)

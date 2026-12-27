@@ -18,7 +18,7 @@ const GOOD := Color(0.56, 0.94, 0.56)
 const CHIP_BG := Color(0.16, 0.14, 0.22)
 
 # bottom row prompts, in keyboard form (controller prompts come with the controller pass)
-const PROMPTS := [["E", "Pick up / put down"], ["F", "Rotate"], ["G", "Flip"], ["X", "Drop"], ["T", "Combine two"], ["1-0", "Quick slot"], ["I", "Close"]]
+const PROMPTS := [["E", "Pick up"], ["F", "Rotate"], ["G", "Flip"], ["X", "Drop"], ["T", "Combine"], ["1-0", "Quick slot"], ["I", "Close"]]
 const COMBINING_PROMPTS := [["E", "Combine with this"], ["T", "Cancel"]]
 # the controller button each keyboard key is on, inside the backpack (see game/controls.gd)
 const PAD_LABEL := {"E": "A", "F": "X", "G": "L3", "X": "Y", "T": "R3", "1-0": "BK", "I": "B"}
@@ -130,21 +130,24 @@ static func _used_in(z, u, focus: String, x: float, y: float, w: float) -> void:
 static func _prompts(z, u, font: Font) -> void:
 	var list: Array = COMBINING_PROMPTS if z.bp_combine != "" else PROMPTS
 	var pad: bool = z.last_device == "pad"
-	var widths := []
+	# each prompt is a keycap (wider for "1-0" or a pad word) and its words; the row is centred
+	var chips := []
 	var total := 0.0
 	for p in list:
+		var key: String = PAD_LABEL.get(p[0], p[0]) if pad else p[0]
+		var cw: float = maxf(30.0, font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 10.0)
 		var tw: float = font.get_string_size(p[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
-		widths.append(tw)
-		total += 30.0 + 8.0 + tw + 28.0
-	total -= 28.0
+		chips.append([key, cw, tw])
+		total += cw + 8.0 + tw + 22.0
+	total -= 22.0
 	var x := (1280.0 - total) * 0.5
 	var y := 664.0
 	for i in list.size():
-		var p = list[i]
-		var r := Rect2(x, y, 30, 30)
+		var key: String = chips[i][0]
+		var cw: float = chips[i][1]
+		var r := Rect2(x, y, cw, 30)
 		u.draw_rect(r, CHIP_BG)
 		u.draw_rect(r, GOLD, false, 2.0)
-		var key: String = PAD_LABEL.get(p[0], p[0]) if pad else p[0]
-		u.draw_string(font, r.position + Vector2(7, 22), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 16 if key.length() == 1 else 12, GOLD)
-		u.draw_string(font, r.position + Vector2(38, 22), p[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT)
-		x += 30.0 + 8.0 + widths[i] + 28.0
+		u.draw_string(font, r.position + Vector2((cw - font.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x) * 0.5, 22), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, GOLD)
+		u.draw_string(font, r.position + Vector2(cw + 8.0, 22), list[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT)
+		x += cw + 8.0 + float(chips[i][2]) + 22.0

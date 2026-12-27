@@ -232,5 +232,67 @@
   "pieces": [],
   "glue": 1,
   "gale": 1
+ },
+ "e1": {
+  "name": "Ember Caves",
+  "biome": "ember",
+  "spawn": [
+   1,
+   8
+  ],
+  "rows": [
+   "##############################",
+   "###########.......############",
+   "###########......C############",
+   "###########.......############",
+   "##############G###############",
+   "##############.###############",
+   "###MMMMKKKMMMMKKMMMMMKKFKKMM##",
+   "#..MMMMKKKMMMMMKMMMMMKMMKKMM##",
+   "#..KKKKKMKKKKKMKMKFKKKKKKKMM##",
+   "#..KMKMMMKMKKKMKMKKMMMMKMMMM##",
+   "###KMKKKMKMKKKKKKKKKKFKKMMMM##",
+   "###KKMMKMKMKMMKKMKKKMKMKMMMM##",
+   "###KKKKKMKMKFKKKKKMKKKKKMMMM##",
+   "###MMMMMMKMKKKMMMKMKMKKKMMMM##",
+   "###MMMMMMKKKFKKKKKKKMKKKMMMM##",
+   "###MMMMMMMMMMMMMMMMMMMMMMMMM##",
+   "##############################",
+   "##############################"
+  ],
+  "hint": "The crust holds you once, then it is gone. A gate waits for the braziers.",
+  "solution": "EESSSSEEEENNWWNNEENNEESSSSSSSSEEEEEEEEEENNNNEESSSSEENNNNNNEENNWWWWSSWWWWSSSSWWWWWWNNNNEESSEENNNNWNNNNEE",
+  "cross": "NWW",
+  "back": "SSSSSESSSSWWNNWWWWNWWSWWWWWW",
+  "pushes": 5,
+  "chest": {
+   "type": "lights",
+   "item": "pyre",
+   "also": [
+    "glove"
+   ],
+   "start": [
+    0,
+    1,
+    1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0
+   ],
+   "solution": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    8
+   ]
+  },
+  "pieces": [],
+  "glue": 1,
+  "gale": 1
  }
 }

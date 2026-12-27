@@ -73,7 +73,15 @@ stores three proven key strings for each: to the chest, on to the far door, and 
 | q1 | Round boulders roll until something stops them. One has to jam in the cut to make a crossing | behind a rockfall that a rolling boulder smashes |
 | h1 | The player slides on glare ice until something stops them | out on the ice |
 
-Still to build: the Ember Caves, between the Quarry and Frost Hollow.
+## The Ember Caves (e1) and the look of the indoor rooms
+
+The caves run under the Quarry and Frost Hollow, from the Quarry's near side to Frost Hollow's far shore, so they are a second way
+past both. Crust breaks behind the player; five braziers have to be lit in one crossing, and then the gate to the chest and the far
+door stays open for good (`collected["e1:gate"]`). From the far side the gate lifts by hand. `tools/ember_layouts.py` lays a winning
+walk first, so every map can be solved, and keeps only maps where always running to the nearest brazier fails.
+
+Indoor rooms wear the look of the biome they lie in and keep their own rules (`LOOK` in game/wild.gd): the Quarry for r4, r9, r10
+and r12, the forest for r5, r8 and r14, frost for r6, r13 and r20. The keep (r0 to r3, r7, r11) stays stone, and the Waterworks keeps its own.
 
 ## Items and recipes
 

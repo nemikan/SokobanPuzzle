@@ -325,6 +325,42 @@ def ore():
     return t
 
 
+def lava(f):
+    t = Img(16, 16)
+    t.fill(0, 0, 16, 16, hexc("#d9481c"))
+    for y, x0, n in ((2, 1, 6), (6, 9, 5), (9, 3, 7), (13, 10, 6)):
+        for k in range(n):
+            x = (x0 + k + f * (3 if y % 2 else 2)) % 16
+            t.set(x, y, hexc("#ffb03a"))
+            t.set(x, (y + 1) % 16, hexc("#f47b25"))
+    for x, y in ((5, 4), (13, 11), (1, 14)):
+        t.set((x + f) % 16, y, hexc("#ffe58a"))
+    return t
+
+
+def crust():
+    """A thin dark plate on the fire: bright seams show through, so it reads as something that will not last."""
+    t = Img(16, 16)
+    t.fill(0, 0, 16, 16, hexc("#e2632a"))
+    t.fill(1, 1, 14, 14, hexc("#4d3a3c"))
+    t.fill(1, 1, 14, 1, hexc("#6b5250"))
+    t.fill(1, 13, 14, 2, hexc("#35272b"))
+    for a, b in (((4, 1), (7, 7)), ((7, 7), (13, 9)), ((7, 7), (5, 14))):
+        t.line(*a, *b, hexc("#c9502a"))
+    return t
+
+
+def brazier(lit):
+    t = Img(16, 16)
+    t.fill(1, 1, 14, 14, hexc("#5b4a50"))
+    t.fill(2, 2, 12, 11, hexc("#776369"))
+    t.circle(8, 8, 4, hexc("#2b2227"))
+    t.circle(8, 8, 3, hexc("#f7a531") if lit else hexc("#4a3c40"))
+    if lit:
+        t.circle(8, 7, 1, hexc("#ffe58a"))
+    return t
+
+
 def main():
     made = {f"fo_floor{v}": ground(v) for v in range(6)}
     made |= {f"fo_dense{v}": dense(v) for v in range(3)}
@@ -336,6 +372,11 @@ def main():
              "fo_paving": paving(), "fo_cliff": cliff(), "fo_ladder": ladder(), "fo_post": post(), "fo_lily": lily(), "fo_reeds": reeds(), "fo_bird0": bird(False), "fo_bird1": bird(True)}
     made |= {"qu_floor": speckled("#b89468", "#9a7850", "#cdaa7c", 1), "qu_boulder0": boulder(0), "qu_boulder1": boulder(1), "qu_ore": ore(),
              "fr_floor": speckled("#e4eef3", "#c8dae4", "#ffffff", 2, 9), "fr_ice": glare()}
+    made |= {f"em_lava{f}": lava(f) for f in range(4)}
+    made |= {"em_floor": speckled("#54464c", "#40343a", "#6b5b60", 5), "em_crust": crust(), "em_brazier0": brazier(False), "em_brazier1": brazier(True)}
+    for v in range(3):
+        made[f"em_dense{v}"] = crag(v, 20, 23, ("#2a2028", "#4a3a44", "#6a5560"))
+        made[f"em_bush{v % 2}"] = crag(v, 19, 17, ("#2a2028", "#4a3a44", "#6a5560"))
     for v in range(3):
         made[f"qu_dense{v}"] = crag(v, 20, 23, ("#54403a", "#8a6650", "#b98d66"))
         made[f"fr_dense{v}"] = snow_pine(v)

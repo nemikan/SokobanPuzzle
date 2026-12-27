@@ -143,7 +143,7 @@ LAYOUTS = {
         ],
     },
     "r6": {
-        "name": "South Creek", "spawn": [10, 1],
+        "name": "Frozen Creek", "spawn": [10, 1],
         "hint": "Crates slide on ice. The creek needs filling, and a fallen log blocks the south.",
         "stages": [(0, 9), (11, 20)],
         "proofs": [
@@ -300,7 +300,7 @@ LAYOUTS = {
         ],
     },
     "r13": {
-        "name": "Glue Cellar", "spawn": [19, 5], "tools": {"glue": 1},
+        "name": "Ice Cellar", "spawn": [19, 5], "tools": {"glue": 1},
         "hint": "The plates open the chest's gate. A deep gap lies before it, two cells wide.",
         "stages": [(11, 20), (0, 10, {"glue": 1, "solve": False, "reach": [[3, 5]]})],
         "proofs": [

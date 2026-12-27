@@ -173,7 +173,8 @@ CHEST_ITEMS = {
     "r4": ["lodestone", "shield"], "r5": ["feather"], "r6": ["hook", "resin"], "r7": ["pyre", "shaft"],
     "r8": ["shaft", "oilnut"], "r9": ["head", "blade"], "r10": ["hook", "rope"], "r13": ["feather", "pyre"], "r14": ["lodestone", "pyre"],
     "f1": ["feather", "shaft"], "f2": ["oilnut", "rope"],  # the forest (tools/wild_layouts.py)
-    "q1": ["lodestone", "head"], "h1": ["pyre", "jar"],  # the Quarry and Frost Hollow (tools/ring_layouts.py)
+    "q1": ["lodestone", "head"], "h1": ["feather", "jar"],  # the Quarry and Frost Hollow (tools/ring_layouts.py)
+    "e1": ["pyre", "glove"],  # the Ember Caves (tools/ember_layouts.py)
     "r15": ["rope"], "r16": ["shaft"], "r17": ["handle"], "r18": ["resin", "jar"], "r19": ["lodestone", "glove"], "r20": ["blade", "hook"],
 }
 
@@ -196,7 +197,7 @@ def light_press(state, i):
 PANEL_TYPE_BY_ROOM = {
     "r0": "lights", "r1": "count_match", "r2": "rotate", "r3": "lights",
     "r4": "sequence", "r5": "toggle_chain", "r6": "lights", "r7": "sequence",
-    "f1": "lights", "f2": "count_match", "q1": "sequence", "h1": "toggle_chain",
+    "f1": "lights", "f2": "count_match", "q1": "sequence", "h1": "toggle_chain", "e1": "lights",
     "r15": "toggle_chain", "r16": "rotate", "r17": "count_match", "r18": "lights", "r19": "sequence", "r20": "toggle_chain",
 }
 COLOUR_NAMES = ["red", "blue", "green", "gold"]

@@ -1,6 +1,11 @@
 {
  "_about": "Tooltip and inspect text for tiles and crates. Each entry: name (short), line (what it is), nudge (a hint, never the solution). Item text is in items.json.",
  "tiles": {
+  "K": {"name": "Thin crust", "line": "Cooled rock over fire. It will hold you once.", "nudge": "It breaks when you step off it, so think about the way back."},
+  "M": {"name": "Lava", "line": "Not a place to stand."},
+  "F": {"name": "Cold brazier", "line": "A bowl of dry coals set in solid stone.", "nudge": "The heat of your boots would be enough to start it."},
+  "f": {"name": "Lit brazier", "line": "Burning well. The stone under it is solid."},
+  "G": {"name": "Barred gate", "line": "Barred from the far side, and carved with braziers.", "nudge": "It is waiting for all of them."},
   "O": {"name": "Round boulder", "line": "Worn as round as a ball. One push sets it rolling.", "nudge": "It will not stop until something stops it."},
   "I": {"name": "Glare ice", "line": "Smooth as glass. There is no stopping on it.", "nudge": "Look for what will catch you."},
   "t": {"name": "Pine", "line": "Tall and slim, with a bare trunk.", "nudge": "It would fall straight away from whoever cuts it, and knock down anything like it."},

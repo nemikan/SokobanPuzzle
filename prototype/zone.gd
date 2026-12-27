@@ -43,6 +43,8 @@ var LINKS := [
 	# the long way round to the Waterworks, past the Gatehouse: the Quarry, then Frost Hollow, down into the Frozen Sluice
 	["r4", "N", "q1", "S", ".", [17, 0], [14, 17]],
 	["q1", "N", "h1", "S", "."],
+	["q1", "E", "e1", "W", ".", [29, 10], [0, 8]],  # the Ember Caves run under both, from one to the other
+	["e1", "N", "h1", "E", ".", [14, 0], [29, 3]],
 	["h1", "N", "r20", "N", ".", [14, 0], [5, 0]],
 	["r3", "S", "r6", "N", "."],
 	["r4", "N", "r7", "S", "o"],
@@ -501,7 +503,7 @@ func _wet(t: String) -> bool:
 # Where the player can stand: open floor, or a crate that floats in water.
 func _can_stand(r: Dictionary, p: Vector2i) -> bool:
 	var t: String = r["tiles"].get(p, "#")
-	if t in Wild.WALK:
+	if t in Wild.WALK or (t == "G" and Wild.gate_open(self)):
 		return true
 	return r["boxes"].has(p) if _wet(t) else _floor(r, p) and not r["boxes"].has(p)
 
@@ -947,6 +949,8 @@ func _move(d: String) -> void:
 			_snapshot()
 			_enter(exits[key])
 		return
+	if t == "G" and not Wild.try_gate(self, DIR_VEC[d]):
+		return
 	if t == "O":
 		Wild.roll(self, target, DIR_VEC[d])
 		return
@@ -1049,9 +1053,12 @@ func _move(d: String) -> void:
 	if _can_stand(r, target):
 		_snapshot()
 		_start_anim(pos)
+		var left := pos
 		pos = target
 		_pick_floor_item(cur, target)
 		Wild.slide(self, DIR_VEC[d])
+		if Wild.is_wild(self, cur):
+			Wild.stepped(self, left)
 	elif _wet(t):
 		_show("Too deep to wade. A crate would float here.")
 
@@ -2309,7 +2316,7 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 		_spr("crate", rect, tint)
 		draw_rect(Rect2(rect.position + Vector2(rect.size.x * 0.5 - 1, 4), Vector2(2, rect.size.y - 8)), Color(0.12, 0.09, 0.07))
 		return
-	if ROOMS[cur].get("biome", "") != "":
+	if Wild.look_of(self, cur) != "":
 		pass  # the ground is already painted (game/wild.gd)
 	elif OVERLAY_TILES.has(t):
 		_spr(floor_name, rect, tint)  # overlay images are see-through: the floor goes under them
@@ -2374,7 +2381,7 @@ func _draw_map_tile(p: Vector2i, t: String, rect: Rect2, tiles: Dictionary, tint
 		"s":
 			_spr("switch", rect, tint)
 		"C":
-			if ROOMS[cur].get("biome", "") == "":
+			if Wild.look_of(self, cur) == "":
 				_spr(floor_name, rect, tint)
 			var opened: bool = collected.has(cur + ":chest")
 			_spr("chest_open" if opened else "chest", rect, tint)
@@ -2531,7 +2538,7 @@ func _draw() -> void:
 	draw_rect(Rect2(ORIGIN - Vector2(8, 8), Vector2(_cols() * TILE + 16, _rows() * TILE + 16)), OUTLINE)
 
 	var tint := _room_tint(cur)
-	var outdoors := Wild.is_wild(self, cur)
+	var outdoors: bool = Wild.look_of(self, cur) != ""
 	if outdoors:
 		Wild.ground(self, tiles)
 	for p in ({} if outdoors else tiles):

@@ -10,12 +10,14 @@ extends RefCounted
 ##   Rope Ladder: hangs on one cliff cell at a time. Hanging it elsewhere takes it with you.
 ## Quarry: 'O' is a round boulder. It rolls until something stops it, fills the cut 'D' it drops into, and smashes a rockfall 'o'.
 ## Frost Hollow: 'I' is glare ice, and the player slides across it until something stops them.
+## Ember Caves: crust 'K' breaks into lava 'M' when the player steps off it. Standing on a brazier 'F' lights it ('f'), and the gate
+## 'G' opens for good once all are lit. From its far side the gate can always be lifted.
 ## Everything that changes is in the room's own data, so undo, reset and saves need nothing extra; z.wild only holds what moves
 ## on screen for a moment.
 
 const REACH := 3
 const LINE := 7
-const WALK := ["q", "Q", "e", "H", "I"]  # and glare ice, which carries the player on
+const WALK := ["q", "Q", "e", "H", "I", "K", "F", "f"]  # and glare ice, which carries the player on
 const LIES_ON := [".", ",", "~", "w", "u", "r", "i", "h", "q", "Q", "e"]
 const FLIES_OVER := [".", ",", "~", "w", "u", "r", "i", "h", "p", "s", "q", "Q", "e", "D", "j"]
 const FALL_TIME := 0.45
@@ -27,11 +29,64 @@ const SKIN := {
 	"forest": {"art": "fo_", "floors": 6, "shade": Color(0.42, 0.56, 0.5)},
 	"quarry": {"art": "qu_", "floors": 1, "shade": Color(0.55, 0.48, 0.46)},
 	"frost": {"art": "fr_", "floors": 1, "shade": Color(0.66, 0.76, 0.84)},
+	"ember": {"art": "em_", "floors": 1, "shade": Color(0.5, 0.42, 0.48)},
+}
+# Indoor rooms that lie in a biome wear its look and keep their own rules: the ground, walls and weather are the biome's.
+const LOOK := {
+	"r4": "quarry", "r9": "quarry", "r10": "quarry", "r12": "quarry",
+	"r5": "forest", "r8": "forest", "r14": "forest",
+	"r6": "frost", "r13": "frost", "r20": "frost",
 }
 
 
+# The look a room is drawn in, or "" for the keep's stone and the Waterworks, which zone.gd draws.
+static func look_of(z, id: String) -> String:
+	var biome: String = z.ROOMS[id].get("biome", "")
+	return biome if biome != "" else LOOK.get(id, "")
+
+
 static func _skin(z) -> Dictionary:
-	return SKIN[z.ROOMS[z.cur]["biome"]]
+	return SKIN[look_of(z, z.cur)]
+
+
+static func gate_open(z) -> bool:
+	return z.collected.has(z.cur + ":gate")
+
+
+# The player pushes against the brazier gate. True when it lets them through.
+static func try_gate(z, step: Vector2i) -> bool:
+	if gate_open(z):
+		return true
+	if step.y > 0:
+		z.collected[z.cur + ":gate"] = true
+		z._show("The bar lifts easily from this side. The gate stays open.")
+		return true
+	z._show("Barred from the other side. Cold braziers are carved all over it.")
+	return false
+
+
+# After a step in the caves: the crust left behind breaks, and a brazier underfoot catches.
+static func stepped(z, from: Vector2i) -> void:
+	var r: Dictionary = z.rooms[z.cur]
+	if r["tiles"].get(from, "") == "K" and from != z.pos:
+		r["tiles"][from] = "M"
+		z.Effects.spawn(z, "dust", z._cell_centre(from))
+	if r["tiles"].get(z.pos, "") == "F":
+		r["tiles"][z.pos] = "f"
+		z.Effects.spawn(z, "sparkle", z._cell_centre(z.pos))
+		var cold := 0
+		for c in r["tiles"]:
+			cold += int(r["tiles"][c] == "F")
+		if cold == 0:
+			z.collected[z.cur + ":gate"] = true
+			z._show("The last brazier catches, and somewhere above a bar drops. The gate is open.")
+		else:
+			z._show("The brazier catches. %d still cold." % cold)
+	elif r["tiles"].get(z.pos, "") == "K":
+		for d in z.DIR_VEC:
+			if z._can_stand(r, z.pos + z.DIR_VEC[d]):
+				return
+		z._show("Fire on every side. Undo a few steps, or reset the room.")
 
 
 static func _floor_name(z, h: int) -> String:
@@ -260,7 +315,7 @@ static func _seen(z) -> Rect2i:
 static func ground(z, tiles: Dictionary) -> void:
 	var view := _seen(z)
 	_ground(z, tiles, view)
-	if z.ROOMS[z.cur]["biome"] != "forest":
+	if look_of(z, z.cur) != "forest":
 		return
 	# broad patches of deeper and lighter green lie across the cells, so the meadow has no grid in it
 	for i in 26:
@@ -293,11 +348,23 @@ static func _ground(z, tiles: Dictionary, view: Rect2i) -> void:
 					z._spr("fr_ice", rect)
 				"O":
 					z._spr(_floor_name(z, h), rect)
-				"j":
+				"j" when is_wild(z, z.cur):
 					z.draw_rect(rect, Color(0.16, 0.12, 0.12))
 					z._spr("qu_boulder0", rect.grow(3), Color(0.82, 0.78, 0.76))
-				"D":
+				"D" when is_wild(z, z.cur):
 					_cut(z, p, rect, tiles)
+				"M":
+					z._spr("em_lava%d" % (int(Time.get_ticks_msec() / 320.0) % 4), rect)
+					if not tiles.get(p + Vector2i(0, -1), "#") in ["M", "K"]:
+						z.draw_rect(Rect2(rect.position, Vector2(48, 8)), Color(0.16, 0.10, 0.13))
+				"K":
+					z._spr("em_crust", rect)
+				"F", "f":
+					z._spr("em_brazier1" if t == "f" else "em_brazier0", rect)
+				"G":
+					z._spr(_floor_name(z, h), rect)
+					if not gate_open(z):
+						z._spr("gate", rect)
 				"q", "Q", "e", "H", "c", "t", "y", "r", "#":
 					var under: String = z.rooms[z.cur].get("under", {}).get(p, ".")
 					if t == "e" or t == "t":
@@ -343,7 +410,7 @@ static func _ground(z, tiles: Dictionary, view: Rect2i) -> void:
 							_torch(z, rect.get_center())
 				",":
 					z._spr("fo_ash", rect)
-				"p", "C", "o", "v", "l", "g", "s", "W":
+				"p", "C", "o", "v", "l", "g", "s", "W", "h", "i", "T", "L", "z", "a", "D", "j", "w", "u", "V", "U", "B", "k", "x", "d":
 					z._spr(_floor_name(z, h), rect)
 					z._draw_map_tile(p, t, rect, tiles, Color.WHITE)
 				_:
@@ -355,7 +422,7 @@ static func _ground(z, tiles: Dictionary, view: Rect2i) -> void:
 						if h % 9 == 0:
 							z._spr("qu_ore", rect)
 						continue
-					if _skin(z)["art"] == "fr_":
+					if _skin(z)["art"] in ["fr_", "em_"]:
 						continue
 					_plants(z, p, rect, tiles, h)
 			# the wood throws its shade on the grass south of it
@@ -464,6 +531,8 @@ static func tall(z, tiles: Dictionary, in_front: bool) -> void:
 			var rect := Rect2(Vector2(p) * z.TILE, Vector2(z.TILE, z.TILE))
 			var h: int = z._hash(p)
 			match t:
+				"f":
+					_leaning(z, "fo_fire%d" % (int(Time.get_ticks_msec() / 90.0 + p.x) % 3), Rect2(rect.position - Vector2(0, 14), rect.size), 0.0)
 				"#":
 					# the deep wood: big trees set a little off the grid, so no edge is straight
 					var off := Vector2(float(h % 13) - 6.0, float((h >> 4) % 5))
@@ -529,6 +598,18 @@ static func life(z, tiles: Dictionary) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
 	var view := _seen(z)
 	var size: Vector2 = Vector2(z._room_size(z.cur)) * z.TILE
+	if _skin(z)["art"] == "em_":
+		# the caves are dark away from the fire; the lake throws a slow red light, and embers climb out of it
+		z.draw_rect(Rect2(Vector2.ZERO, size), Color(0.06, 0.02, 0.08, 0.20))
+		for y in range(view.position.y, view.end.y):
+			for x in range(view.position.x, view.end.x):
+				var c := Vector2i(x, y)
+				if tiles.get(c, "#") == "M" and z._hash(c) % 4 == 0:
+					z.draw_circle(z._cell_centre(c), 58.0 + 6.0 * sin(now * 1.4 + x), Color(1.0, 0.45, 0.12, 0.055))
+				if tiles.get(c, "#") == "M" and z._hash(c) % 7 == 0:
+					var up := fposmod(now * 0.5 + float(z._hash(c) % 100) / 25.0, 2.0)
+					z.draw_rect(Rect2(z._cell_centre(c) + Vector2(sin(now * 2.0 + x) * 9.0, -95.0 * up), Vector2(4, 4)), Color(1.0, 0.78, 0.35, 1.0 - up * 0.5))
+		return
 	if _skin(z)["art"] == "fr_":
 		# snow, falling at three depths, and a glint that crosses the ice
 		for i in 90:
@@ -590,7 +671,7 @@ static func life(z, tiles: Dictionary) -> void:
 static func enter(z) -> void:
 	z.wild = {}
 	z.wild_birds = []
-	if not is_wild(z, z.cur) or _skin(z)["art"] != "fo_":
+	if look_of(z, z.cur) != "forest":
 		return
 	for p in z.rooms[z.cur]["tiles"]:
 		if z.rooms[z.cur]["tiles"][p] == "." and z._hash(p + Vector2i(5, 3)) % 37 == 0 and Vector2(p - z.pos).length() > 4.0:

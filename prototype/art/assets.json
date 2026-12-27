@@ -112,7 +112,20 @@
   "qu_bush0": "tiles/qu_bush0.png",
   "fr_bush0": "tiles/fr_bush0.png",
   "qu_bush1": "tiles/qu_bush1.png",
-  "fr_bush1": "tiles/fr_bush1.png"
+  "fr_bush1": "tiles/fr_bush1.png",
+  "em_lava0": "tiles/em_lava0.png",
+  "em_lava1": "tiles/em_lava1.png",
+  "em_lava2": "tiles/em_lava2.png",
+  "em_lava3": "tiles/em_lava3.png",
+  "em_floor": "tiles/em_floor.png",
+  "em_crust": "tiles/em_crust.png",
+  "em_brazier0": "tiles/em_brazier0.png",
+  "em_brazier1": "tiles/em_brazier1.png",
+  "em_dense0": "tiles/em_dense0.png",
+  "em_bush0": "tiles/em_bush0.png",
+  "em_dense1": "tiles/em_dense1.png",
+  "em_bush1": "tiles/em_bush1.png",
+  "em_dense2": "tiles/em_dense2.png"
  },
  "items": {
   "shaft": "items/shaft.png",

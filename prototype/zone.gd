@@ -247,6 +247,8 @@ var last_device := "key"  # "key" or "pad": decides whether prompts show keycaps
 var pause_open := false
 var pause_cursor := 0
 var pause_view := false  # the Controls list inside the pause menu
+var fx := []  # short feedback effects (see game/effects.gd)
+var solved_seen := {}  # room id -> was it solved last frame, so a solve shows once
 var banner_time := 0.0  # room name banner: counts down from 3 seconds after you enter a room
 var banner_room := ""
 var hover_cell := Vector2i(-1, -1)  # room cell under the mouse, for the tooltip (-1 when off the room)
@@ -726,6 +728,14 @@ func _show(text: String) -> void:
 
 
 func _process(delta: float) -> void:
+	Effects.update(self, delta)
+	if not solved_seen.has(cur):
+		solved_seen[cur] = _solved(cur)  # entering a room does not count as solving it
+	elif _solved(cur) and not solved_seen[cur]:
+		Effects.spawn(self, "sparkle", _cell_centre(_room_centre(cur)))
+		solved_seen[cur] = true
+	elif not _solved(cur):
+		solved_seen[cur] = false
 	if save_prompt:
 		queue_redraw()
 		return
@@ -933,6 +943,9 @@ func _move(d: String) -> void:
 			r["boxes"][landing] = kind_of_crate
 		_start_anim(pos)
 		box_anim = {"from": target, "to": landing, "sink": sink}
+		Effects.spawn(self, "dust", _cell_centre(target))
+		if not sink and r["tiles"].get(landing, "") == "p":
+			Effects.spawn(self, "ring", _cell_centre(landing))
 		# under an arch the crate is shoved through and the player stays where they are
 		if r["tiles"].get(target, "") != "a":
 			pos = target
@@ -1617,6 +1630,7 @@ const BackpackScreen := preload("res://prototype/game/backpack_screen.gd")
 const SaveGame := preload("res://prototype/game/save_game.gd")
 const ChestPanel := preload("res://prototype/game/chest_panel.gd")
 const CraftScreens := preload("res://prototype/game/craft_screens.gd")
+const Effects := preload("res://prototype/game/effects.gd")
 const Controls := preload("res://prototype/game/controls.gd")
 const PauseMenu := preload("res://prototype/game/pause_menu.gd")
 const PlayHud := preload("res://prototype/game/play_hud.gd")
@@ -1672,6 +1686,7 @@ func _chest_open(id: String) -> void:
 		return
 	var item: String = ROOMS[id]["chest"]["item"]
 	collected[id + ":chest"] = true
+	Effects.spawn(self, "sparkle", _cell_centre(_find_tile(id, "C")))
 	inv[item] = int(inv.get(item, 0)) + 1
 	panel_open = false
 	_show("The chest opens. Found the %s." % ITEM_NAMES[item])
@@ -2088,6 +2103,24 @@ func _draw_arch(rect: Rect2) -> void:
 	draw_rect(rect, Color(0.12, 0.10, 0.14), false, 2.0)
 
 
+# centre of a cell in screen pixels, and the first cell of a room that holds a given tile character
+func _cell_centre(p: Vector2i) -> Vector2:
+	return ORIGIN + (Vector2(p) + Vector2(0.5, 0.5)) * TILE
+
+
+func _find_tile(id: String, ch: String) -> Vector2i:
+	var rows: Array = ROOMS[id]["rows"]
+	for y in rows.size():
+		var x := (rows[y] as String).find(ch)
+		if x >= 0:
+			return Vector2i(x, y)
+	return Vector2i(_cols(id) / 2, _rows(id) / 2)
+
+
+func _room_centre(id: String) -> Vector2i:
+	return Vector2i(_cols(id) / 2, _rows(id) / 2)
+
+
 func _draw_motes(tint: Color) -> void:
 	# drifting dust motes for ambience; they never cover the floor for long
 	var t := Time.get_ticks_msec() / 1000.0
@@ -2158,11 +2191,19 @@ func _draw() -> void:
 	for p in tiles:
 		var rect := Rect2(ORIGIN + Vector2(p) * TILE, Vector2(TILE, TILE))
 		_draw_map_tile(p, tiles[p], rect, tiles, tint)
+		if tiles[p] == ".":
+			# worn stone: a faint patch, darker or lighter, chosen by position; it keeps the floor from looking stamped
+			var hv := _hash(p * 3 + Vector2i(1, 2)) % 9
+			if hv < 3:
+				draw_rect(rect.grow(-6), Color(0.25, 0.18, 0.1, 0.06))
+			elif hv == 4:
+				draw_rect(rect.grow(-10), Color(1.0, 0.97, 0.9, 0.07))
 	_draw_motes(tint)
 
 	# vignette: darker edges give the room a lit centre
-	for i in 6:
-		draw_rect(Rect2(ORIGIN + Vector2(i, i), Vector2(_cols() * TILE - 2 * i, _rows() * TILE - 2 * i)), Color(0, 0, 0, 0.05), false, 1.0)
+	# a soft falloff toward the walls: more, fainter steps than before, so the light reads as a pool in the middle
+	for i in 16:
+		draw_rect(Rect2(ORIGIN + Vector2(i, i), Vector2(_cols() * TILE - 2 * i, _rows() * TILE - 2 * i)), Color(0, 0, 0, 0.035), false, 1.0)
 
 	# dropped items lie on the floor until you walk over them
 	for p in floor_items.get(cur, {}):
@@ -2199,6 +2240,7 @@ func _draw() -> void:
 	var art_px := TILE / float(TILE_PX)
 	var pf := (Vector2(player_from).lerp(Vector2(pos), _ease()) * TILE / art_px).round() * art_px
 	_draw_player(ORIGIN + pf + Vector2(TILE, TILE) * 0.5, col)
+	Effects.draw(self)
 	draw_set_transform(Vector2.ZERO)
 	_draw_sequence_clue(font)
 

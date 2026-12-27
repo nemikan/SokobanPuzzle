@@ -80,6 +80,11 @@ func _process(_delta: float) -> bool:
 			zone.rooms["big"] = zone._fresh_room("big")
 			zone.cur = "big"
 			zone.pos = Vector2i(2, 2)
+		if args.has("fx"):
+			const EFX := preload("res://prototype/game/effects.gd")
+			EFX.spawn(zone, "dust", zone._cell_centre(Vector2i(5, 4)))
+			EFX.spawn(zone, "ring", zone._cell_centre(Vector2i(8, 4)))
+			EFX.spawn(zone, "sparkle", zone._cell_centre(Vector2i(11, 4)))
 		if args.has("pause"):
 			zone.pause_open = true
 		if args.has("menu"):

@@ -39,7 +39,7 @@ static func draw(z, font: Font) -> void:
 	PlayHud.frame(u, BOX, z.ui_stone)
 	var x := BOX.position.x + 28.0
 	var w := BOX.size.x - 56.0
-	u.draw_string(font, Vector2(x, BOX.position.y + 44), TITLES.get(kind, "Chest Panel"), HORIZONTAL_ALIGNMENT_LEFT, w, 24, TITLE)
+	u.draw_string(font, Vector2(x, BOX.position.y + 44), TITLES.get(kind, "Chest Panel"), HORIZONTAL_ALIGNMENT_LEFT, w, 16, TITLE)
 	if kind == "count_match":
 		_counter(z, u, font, st, x, w)
 	elif kind == "sequence":

@@ -55,6 +55,9 @@ static func recipe_state(z, i: int) -> Dictionary:
 	for ing in rec["ins"]:
 		if int(z.inv.get(ing, 0)) < 1:
 			return {"state": "missing", "why": "Needs %s." % z.ITEM_NAMES[ing]}
+	var via: String = rec.get("via", "")
+	if via != "" and int(z.inv.get(via, 0)) < 1:
+		return {"state": "missing", "why": "Needs %s as the anvil." % z.ITEM_NAMES[via]}
 	return {"state": "ready", "why": ""}
 
 
@@ -75,7 +78,7 @@ static func workbench(z, font: Font) -> void:
 	PlayHud.frame(u, WORK_BOX, z.ui_stone)
 	var x := WORK_BOX.position.x + 24.0
 	var w := WORK_BOX.size.x - 48.0
-	u.draw_string(font, Vector2(x, WORK_BOX.position.y + 40), "Workbench", HORIZONTAL_ALIGNMENT_LEFT, w, 24, GOLD)
+	u.draw_string(font, Vector2(x, WORK_BOX.position.y + 40), "Workbench", HORIZONTAL_ALIGNMENT_LEFT, w, 16, GOLD)
 	# the rows share the box: ten or more recipes take less height each, so the list never runs off the box
 	var step := minf(56.0, (WORK_BOX.size.y - 80.0 - 16.0) / float(maxi(z.RECIPES.size(), 1)))
 	var row_h := step - 4.0
@@ -134,7 +137,7 @@ static func bag(z, font: Font) -> void:
 	PlayHud.frame(u, BAG_BOX, z.ui_stone)
 	var x := BAG_BOX.position.x + 28.0
 	var w := BAG_BOX.size.x - 56.0
-	u.draw_string(font, Vector2(x, BAG_BOX.position.y + 44), "Bag Board", HORIZONTAL_ALIGNMENT_LEFT, w, 24, GOLD)
+	u.draw_string(font, Vector2(x, BAG_BOX.position.y + 44), "Bag Board", HORIZONTAL_ALIGNMENT_LEFT, w, 16, GOLD)
 	var cell := 66.0
 	# the board is centred in the space left of the tool list
 	var room := BAG_BOX.size.x - 56.0 - 230.0

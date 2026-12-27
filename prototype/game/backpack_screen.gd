@@ -18,7 +18,14 @@ const GOOD := Color(0.56, 0.94, 0.56)
 const CHIP_BG := Color(0.16, 0.14, 0.22)
 
 # bottom row prompts, in keyboard form (controller prompts come with the controller pass)
-const PROMPTS := [["E", "Pick up / put down"], ["F", "Rotate"], ["G", "Flip"], ["X", "Drop"], ["I", "Close"]]
+const PROMPTS := [["E", "Pick up / put down"], ["F", "Rotate"], ["G", "Flip"], ["X", "Drop"], ["T", "Combine two"], ["1-0", "Quick slot"], ["I", "Close"]]
+const COMBINING_PROMPTS := [["E", "Combine with this"], ["T", "Cancel"]]
+# the controller button each keyboard key is on, inside the backpack (see game/controls.gd)
+const PAD_LABEL := {"E": "A", "F": "X", "G": "L3", "X": "Y", "T": "R3", "1-0": "BK", "I": "B"}
+# the quick-slot row across the top of the right panel: 10 slots, each 40 px, with the selected one outlined
+const SLOT_ROW := Vector2(684, 88)
+const SLOT_STEP := 52.0
+const SLOT_SIZE := 40.0
 
 
 static func draw(z, font: Font) -> void:
@@ -30,12 +37,32 @@ static func draw(z, font: Font) -> void:
 	z._draw_bp_grid(u, GRID_ORIGIN, CELL)
 	z._draw_bp_items(u, GRID_ORIGIN, CELL, font, true)
 	z._draw_bp_drag(u, GRID_ORIGIN, CELL)
+	if z.bp_combine != "":
+		# the first pick of a combine is outlined in gold; the item under the cursor is outlined in white
+		for c in z._bp_cells(z.bp_combine):
+			u.draw_rect(Rect2(GRID_ORIGIN + Vector2(c) * CELL + Vector2(2, 2), Vector2(CELL - 4, CELL - 4)), GOLD, false, 3.0)
 	u.draw_rect(Rect2(GRID_ORIGIN + Vector2(z.bp_cursor) * CELL, Vector2(CELL, CELL)), TEXT, false, 2.0)
 	_card(z, u, font, _focus(z))
+	_quick_row(z, u, font)
 	_prompts(z, u, font)
 
 
+# The quick slots: the tool in each, and its key. Filled slots are bright; the selected one has a gold outline.
+static func _quick_row(z, u, font: Font) -> void:
+	for i in z.QUICK_SLOTS:
+		var r := Rect2(SLOT_ROW + Vector2(i * SLOT_STEP, 0), Vector2(SLOT_SIZE, SLOT_SIZE))
+		var tool: String = z.quick[i]
+		var have := tool != "" and int(z.inv.get(tool, 0)) > 0
+		u.draw_rect(r, CHIP_BG)
+		u.draw_rect(r, GOLD if i == z.tool_sel else MUTED, false, 3.0 if i == z.tool_sel else 1.0)
+		if tool != "":
+			u.draw_texture_rect(z.item_tex.get(tool, z.placeholder_tex), r.grow(-5), false, Color.WHITE if have else Color(0.5, 0.5, 0.56, 0.5))
+		u.draw_string(font, r.position + Vector2(3, SLOT_SIZE + 14), z._slot_key(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOLD if have else MUTED)
+
+
 static func _focus(z) -> String:
+	if z.bp_combine != "":
+		return z.bp_combine
 	if z.drag_item != "":
 		return z.drag_item
 	if z.hover_bp != "":
@@ -58,7 +85,7 @@ static func _card(z, u, font: Font, focus: String) -> void:
 		PlayHud.paragraph(u, font, Vector2(x, 180), "Pick something up on the left to see it here.", w, 16, MUTED, 3)
 		return
 	var d: Dictionary = Describe.entry("items", focus)
-	u.draw_string(font, Vector2(x, 128), str(d.get("name", focus)), HORIZONTAL_ALIGNMENT_LEFT, w, 24, GOLD)
+	u.draw_string(font, Vector2(x, 128), str(d.get("name", focus)), HORIZONTAL_ALIGNMENT_LEFT, w, 16, GOLD)
 	u.draw_texture_rect(z.item_tex.get(focus, z.placeholder_tex), Rect2(x + (w - 200) * 0.5, 156, 200, 200), false)
 	PlayHud.paragraph(u, font, Vector2(x, 400), d.get("line", ""), w, 16, TEXT, 3)
 	var y := 470.0
@@ -68,9 +95,12 @@ static func _card(z, u, font: Font, focus: String) -> void:
 			y += 76.0
 			break
 	if z.USE_TOOLS.has(focus):
-		var key: int = z.USE_TOOLS.find(focus) + 1
-		PlayHud.paragraph(u, font, Vector2(x, y), "Use in the world: press %d while facing the obstacle." % key, w, 16, MUTED, 3)
+		var slot: int = z.quick.find(focus)
+		var use := "Use in the world: face the obstacle it works on, then use it from its quick slot." if slot >= 0 else "Use in the world: put it in a quick slot (1-0) first, then face the obstacle it works on."
+		PlayHud.paragraph(u, font, Vector2(x, y), use, w, 16, MUTED, 3)
 	_used_in(z, u, focus, x, y + 84.0, w)
+	if z.bp_combine != "":
+		PlayHud.paragraph(u, font, Vector2(x, 600), "Combining the %s. Pick another item in the bag to combine it with." % str(d.get("name", focus)), w, 16, GOLD, 3)
 
 
 # Recipes this item is an input to, shown with icons, only for recipes the player has already made.
@@ -98,20 +128,23 @@ static func _used_in(z, u, focus: String, x: float, y: float, w: float) -> void:
 
 # One centred bar of prompts under both panels.
 static func _prompts(z, u, font: Font) -> void:
+	var list: Array = COMBINING_PROMPTS if z.bp_combine != "" else PROMPTS
+	var pad: bool = z.last_device == "pad"
 	var widths := []
 	var total := 0.0
-	for p in PROMPTS:
+	for p in list:
 		var tw: float = font.get_string_size(p[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 		widths.append(tw)
 		total += 30.0 + 8.0 + tw + 28.0
 	total -= 28.0
 	var x := (1280.0 - total) * 0.5
 	var y := 664.0
-	for i in PROMPTS.size():
-		var p = PROMPTS[i]
+	for i in list.size():
+		var p = list[i]
 		var r := Rect2(x, y, 30, 30)
 		u.draw_rect(r, CHIP_BG)
 		u.draw_rect(r, GOLD, false, 2.0)
-		u.draw_string(font, r.position + Vector2(7, 22), p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GOLD)
+		var key: String = PAD_LABEL.get(p[0], p[0]) if pad else p[0]
+		u.draw_string(font, r.position + Vector2(7, 22), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 16 if key.length() == 1 else 12, GOLD)
 		u.draw_string(font, r.position + Vector2(38, 22), p[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, TEXT)
 		x += 30.0 + 8.0 + widths[i] + 28.0

@@ -562,8 +562,8 @@ func side_checks() -> void:
 	var zb = ZONE.new()
 	root.add_child(zb)
 	zb.bp_layout = {"shaft": {"origin": Vector2i(0, 0), "rot": 0, "flip": false},
-		"head": {"origin": Vector2i(5, 5), "rot": 0, "flip": false}}
-	zb.inv = {"shaft": 1, "head": 1}
+		"lodestone": {"origin": Vector2i(5, 5), "rot": 0, "flip": false}}
+	zb.inv = {"shaft": 1, "lodestone": 1}
 	zb.drag_item = "shaft"
 	zb.drag_from = Vector2i(0, 0)
 	zb.drag_grab = Vector2i(0, 0)
@@ -573,7 +573,16 @@ func side_checks() -> void:
 	zb.drag_from = Vector2i(3, 3)
 	zb.drag_grab = Vector2i(0, 0)
 	zb._bp_end_drag(Vector2i(5, 5))
-	_check("a drag onto another item sends it back", zb.bp_layout["shaft"]["origin"] == Vector2i(3, 3))
+	_check("a drag onto an item that makes nothing sends it back", zb.bp_layout["shaft"]["origin"] == Vector2i(3, 3))
+	# a drop onto the head makes the hammer: both parts are used up and the hammer is held
+	zb.bp_layout["lodestone"]["origin"] = Vector2i(8, 8)
+	zb.bp_layout["head"] = {"origin": Vector2i(5, 5), "rot": 0, "flip": false}
+	zb.inv["head"] = 1
+	zb.drag_item = "shaft"
+	zb.drag_from = Vector2i(3, 3)
+	zb.drag_grab = Vector2i(0, 0)
+	zb._bp_end_drag(Vector2i(5, 5))
+	_check("a drop onto the head combines them into the hammer", int(zb.inv.get("hammer", 0)) == 1 and int(zb.inv.get("shaft", 0)) == 0 and int(zb.inv.get("head", 0)) == 0)
 	zb.queue_free()
 
 

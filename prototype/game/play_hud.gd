@@ -124,12 +124,19 @@ static func _column(z, u, font: Font, at: Dictionary) -> void:
 # What else the column card says about an item, as [text, colour]: its recipe, then its number key.
 static func _extras(z, item: String) -> Array:
 	var out: Array = []
+	# how it is made, in plain words: the parts by name, joined with a plus
 	for r in z.RECIPES:
 		if r["out"] == item:
-			out.append(["Craft: " + r["line"], GOOD])
+			var parts: Array = []
+			for ing in r["ins"]:
+				parts.append(z.ITEM_NAMES[ing])
+			var made := "Made from " + " + ".join(parts) + "."
+			if r.get("augment", false):
+				made = "Adds fire to your Hand Saw, so it also cuts vines."
+			out.append([made, GOOD])
 			break
 	if z.USE_TOOLS.has(item):
-		out.append(["Press %d facing an obstacle to use it." % ((z.USE_TOOLS.find(item) + 1) % 10), MUTED])
+		out.append(["Use: press %d while facing an obstacle." % ((z.USE_TOOLS.find(item) + 1) % 10), MUTED])
 	return out
 
 

@@ -1648,6 +1648,11 @@ func gamepad_checks() -> void:
 	trig.axis_value = 1.0
 	var rt_ok := InputMap.event_is_action(trig, "tool_use")
 	_check("simulated pad input: A, the stick past its deadzone, and the right trigger match their actions", a_ok and stick_ok and dead_ok and rt_ok, "A %s stick %s deadzone %s RT %s" % [a_ok, stick_ok, dead_ok, rt_ok])
+	# the D-pad picks quick slots in a room, so it must not walk the hero: it is on dpad_* and not move_*
+	var dpad := InputEventJoypadButton.new()
+	dpad.button_index = JOY_BUTTON_DPAD_RIGHT
+	dpad.pressed = true
+	_check("the D-pad is a quick-slot key, not a walk key", InputMap.event_is_action(dpad, "dpad_right") and not InputMap.event_is_action(dpad, "move_right"))
 	zc.queue_free()
 
 
